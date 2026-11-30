@@ -11,6 +11,8 @@
      수정 로그(erp_history) · ERP 화면 실시간 반영은 그대로 된다.
    · 접기: 빨간 '재고 미기재 N' 단추로 접힘 — 30분 뒤 · 새 빈칸이 생기면 다시 펼친다. 빈칸이 다 채워지면 사라진다.
    · ERP 화면(erp/)에서는 지금 보고 있는 재고 탭의 빈칸은 그 탭 맨 위 빨간 띠가 이미 보여 주므로 여기선 뺀다.
+   · 2026-11-30 사장님 "모바일에서 하단에 재고미기재 떠서 확인 버튼 안 눌러져 · 위치 이동" — 다른 창(매핑 · 확인 창 등)이 열려 있으면 잠깐 숨고,
+     머리줄 · 빨간 단추를 끌어서 옮길 수 있다 (자리는 이 기기에 기억 · 머리줄 두 번 누르면 원래 자리). 휴대폰 카드는 45vh 로 낮춤.
    index.html · erp/index.html 이 부른다 (오피스 안 iframe 에서는 안 띄움 — 바깥 화면이 띄움). */
 (function () {
   'use strict';
@@ -78,7 +80,8 @@
     s.id = 'stockBlankCss';
     s.textContent = '#stockBlank{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:99980;font:14px/1.5 Pretendard,-apple-system,"Malgun Gothic",sans-serif;color:#111827;text-align:left}'
       + '#stockBlank .sb-card{width:min(400px,calc(100vw - 32px));max-height:min(64vh,560px);display:flex;flex-direction:column;background:#fff;border:1px solid #fecaca;border-left:4px solid #dc2626;border-radius:12px;box-shadow:0 14px 40px rgba(0,0,0,.22);overflow:hidden}'
-      + '#stockBlank .sb-h{display:flex;align-items:center;gap:8px;padding:11px 12px 9px 14px;border-bottom:1px solid #f1f2f4}'
+      + '#stockBlank .sb-h{display:flex;align-items:center;gap:8px;padding:11px 12px 9px 14px;border-bottom:1px solid #f1f2f4;cursor:move;touch-action:none;user-select:none;-webkit-user-select:none}'
+      + '#stockBlank .sb-grip{flex:none;color:#9ca3af;font-size:15px;line-height:1;letter-spacing:-2px}#stockBlank.sb-hide{display:none}'
       + '#stockBlank .sb-h b{font-size:15px}#stockBlank .sb-h b em{font-style:normal;color:#dc2626}'
       + '#stockBlank .sb-h small{flex:1;min-width:0;color:#6b7280;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
       + '#stockBlank button{font:inherit;cursor:pointer}'
@@ -94,9 +97,9 @@
       + '#stockBlank .sb-msg{flex-basis:100%;color:#dc2626;font-size:12px}'
       + '#stockBlank .sb-f{display:flex;align-items:center;gap:8px;padding:8px 12px 10px 14px;border-top:1px solid #f1f2f4;color:#6b7280;font-size:12px}'
       + '#stockBlank .sb-f span{flex:1;min-width:0}#stockBlank .sb-f a{flex:none;color:#1d4ed8;text-decoration:none;font-weight:600}'
-      + '#stockBlank .sb-pill{display:flex;align-items:center;gap:7px;height:38px;padding:0 15px;border:0;border-radius:19px;background:#dc2626;color:#fff;font-size:13.5px;font-weight:700;box-shadow:0 8px 24px rgba(220,38,38,.35)}'
+      + '#stockBlank .sb-pill{display:flex;align-items:center;gap:7px;height:38px;padding:0 15px;border:0;border-radius:19px;background:#dc2626;color:#fff;font-size:13.5px;font-weight:700;box-shadow:0 8px 24px rgba(220,38,38,.35);touch-action:none;user-select:none;-webkit-user-select:none}'
       + '#stockBlank .sb-pill em{font-style:normal;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:#fff;color:#dc2626;font-size:12px;line-height:20px;text-align:center}'
-      + '@media (max-width:600px){#stockBlank{right:12px;left:12px;display:flex;justify-content:flex-end}#stockBlank .sb-card{width:100%;max-height:56vh}#stockBlank .sb-h small{display:none}'
+      + '@media (max-width:600px){#stockBlank{right:12px;left:12px;display:flex;justify-content:flex-end}#stockBlank .sb-card{width:100%;max-height:45vh}#stockBlank .sb-h small{display:none}'
       + '#stockBlank .sb-i{flex-wrap:wrap;row-gap:6px}#stockBlank .sb-t{flex-basis:100%}#stockBlank .sb-in{flex:1;width:auto;min-width:0}}'
       + '@media print{#stockBlank{display:none}}';
     document.head.appendChild(s);
@@ -143,6 +146,8 @@
       box.id = 'stockBlank';
       box.addEventListener('click', onClick);
       box.addEventListener('keydown', onKey);
+      box.addEventListener('pointerdown', onDown);
+      box.addEventListener('dblclick', onDbl);
       document.body.appendChild(box);
     }
     if (mini) {
@@ -150,7 +155,7 @@
     } else {
       var erpHref = IN_ERP ? '' : new URL('erp/', location.origin + location.pathname.replace(/[^/]*$/, '')).href;
       box.innerHTML = '<div class="sb-card" role="dialog" aria-label="재고 미기재 ' + list.length + '건">'
-        + '<div class="sb-h"><b>📦 재고 미기재 <em>' + list.length + '</em>건</b><small>실제 재고를 세어 적어 주세요</small>'
+        + '<div class="sb-h" title="끌어서 옮기기 · 두 번 누르면 원래 자리"><span class="sb-grip" aria-hidden="true">⋮⋮</span><b>📦 재고 미기재 <em>' + list.length + '</em>건</b><small>실제 재고를 세어 적어 주세요</small>'
         + '<button type="button" class="sb-min" data-act="min" title="접기 — 30분 뒤 · 새 빈칸이 생기면 다시 펼쳐요">접기</button></div>'
         + '<div class="sb-list">' + list.map(function (x) {
           return '<div class="sb-i" data-k="' + esc(x.k) + '"><div class="sb-t"><i>' + esc(x.brand) + '</i><b>' + esc(x.n) + '</b>' + (x.o ? '<span>' + esc(x.o) + '</span>' : '') + '</div>'
@@ -162,9 +167,12 @@
       if (focus) { var f = box.querySelector('.sb-in[data-k="' + (window.CSS && CSS.escape ? CSS.escape(focus) : focus) + '"]'); if (f) f.focus({preventScroll: true}); }
     }
     sig = s;
+    place();
+    guard();
   }
 
   function onClick(e) {
+    if (dragMoved) { dragMoved = false; e.preventDefault(); return; }
     var b = e.target.closest('[data-act]');
     if (!b) return;
     var act = b.getAttribute('data-act');
@@ -215,6 +223,73 @@
     });
   }
 
+  // ── 옮기기 (끌기) — 위치는 이 기기에 기억 (st.pos = {t: 위에서 px, r: 오른쪽에서 px}). 휴대폰(좁은 화면)은 위아래만.
+  var drag = null, dragMoved = false;
+  function narrow() { return innerWidth <= 600; }
+  function place() {
+    if (!box) return;
+    var p = st.pos;
+    if (!p) { box.style.top = box.style.bottom = box.style.right = ''; return; }
+    var h = box.offsetHeight || 40, w = box.offsetWidth || 160;
+    var t = Math.max(8, Math.min(p.t, innerHeight - h - 8));
+    box.style.top = t + 'px';
+    box.style.bottom = 'auto';
+    box.style.right = narrow() ? '' : Math.max(8, Math.min(p.r, innerWidth - w - 8)) + 'px';
+  }
+  function onDown(e) {
+    if (!box || (e.button != null && e.button !== 0)) return;
+    var hnd = e.target.closest('.sb-h, .sb-pill');
+    if (!hnd || (e.target.closest('button') && !e.target.closest('.sb-pill'))) return;
+    var r = box.getBoundingClientRect();
+    drag = {x: e.clientX, y: e.clientY, t: r.top, r: innerWidth - r.right, id: e.pointerId, on: false};
+  }
+  function onMove(e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (!drag.on && Math.abs(dx) + Math.abs(dy) < 6) return;
+    drag.on = true;
+    e.preventDefault();
+    st.pos = {t: drag.t + dy, r: drag.r - dx};
+    place();
+  }
+  function onUp(e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (drag.on) { dragMoved = true; setTimeout(function () { dragMoved = false; }, 400); keep(); }
+    drag = null;
+  }
+  function onDbl(e) { if (e.target.closest('.sb-h') && !e.target.closest('button')) { delete st.pos; keep(); place(); } }
+
+  // ── 다른 창(매핑 · 확인 창 · 모달)이 열리면 잠깐 숨김 — 그 창 아래쪽 단추를 가리지 않게.
+  // 화면 가운데 · 아래쪽을 눌렀을 때 맞는 것이 화면을 크게 덮는 고정(fixed) 창이면 '열린 창'으로 본다 (알림 상자들은 빼고 봄).
+  var MINE = ['stockBlank', 'poAlert', 'csInbox'];
+  function modalOpen() {
+    var mine = MINE.map(function (id) { return document.getElementById(id); }).filter(Boolean), old = [];
+    mine.forEach(function (el) { old.push(el.style.pointerEvents); el.style.pointerEvents = 'none'; });
+    var hit = false, pts = [[innerWidth / 2, innerHeight / 2], [innerWidth / 2, innerHeight - 70]];
+    try {
+      for (var i = 0; i < pts.length && !hit; i++) {
+        var el = document.elementFromPoint(pts[i][0], pts[i][1]);
+        for (; el && el !== document.body && el !== document.documentElement; el = el.parentElement) {
+          if (el.tagName === 'DIALOG' && el.open) { hit = true; break; }
+          var cs = getComputedStyle(el);
+          if (cs.position !== 'fixed') continue;
+          var z = parseInt(cs.zIndex, 10), r = el.getBoundingClientRect();
+          hit = z >= 100 && r.width * r.height > innerWidth * innerHeight * 0.3;
+          break;
+        }
+      }
+    } catch (e) { hit = false; }
+    mine.forEach(function (el, i) { el.style.pointerEvents = old[i]; });
+    return hit;
+  }
+  var guardT = 0;
+  function guard() {
+    if (!box) { if (guardT) { clearInterval(guardT); guardT = 0; } return; }
+    var hide = modalOpen();
+    if (box.classList.contains('sb-hide') !== hide) box.classList.toggle('sb-hide', hide);
+    if (!guardT) guardT = setInterval(guard, 500);
+  }
+
   function tick() {
     if (!allowed()) { drop(); return; }
     if (busy) { again = true; return; }
@@ -248,6 +323,10 @@
       if ((st.min || 0) && st.min <= Date.now() && box && sig.charAt(0) === 'm') { sig = ''; draw(); }   // 30분 지나면 다시 펼침
       tick();
     }, TICK_MS);
+    window.addEventListener('pointermove', onMove, {passive: false});
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+    window.addEventListener('resize', place);
     document.addEventListener('visibilitychange', function () { if (!document.hidden && Date.now() - lastTick > 15000) tick(); });
     window.addEventListener('storage', function (e) { if (e.key === 'brightbeed_diary_me') tick(); });   // 다른 탭에서 '나는 ○○○' 를 바꿈
     var tries = 0;

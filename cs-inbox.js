@@ -197,7 +197,7 @@
   function place() {
     if (!root) return;
     var sb = document.getElementById('stockBlank'), off = 16;
-    if (sb && sb.offsetHeight) off = 16 + sb.offsetHeight + 10;
+    if (sb && sb.offsetHeight && sb.getBoundingClientRect().bottom > innerHeight - 120) off = 16 + sb.offsetHeight + 10;   // 위로 옮긴 재고 알림은 안 피함
     root.style.bottom = 'calc(env(safe-area-inset-bottom,0px) + ' + off + 'px)';
   }
   function draw() {
