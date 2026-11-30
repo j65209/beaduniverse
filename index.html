@@ -5248,6 +5248,11 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
   .kko-tabs button[aria-selected="true"]::after{content:'';position:absolute;left:0;right:0;bottom:-1px;height:2px;border-radius:2px;background:var(--kko-ink)}
   .kko-tabs small{min-width:18px;padding:1px 6px;border-radius:999px;background:var(--kko-red);color:#fff;font-size:11px;font-weight:800;line-height:1.4;text-align:center;font-variant-numeric:tabular-nums}
   .kko-pane[hidden]{display:none}
+  .cs-stop{margin:0 0 12px;padding:14px 16px;border-radius:12px;background:#dc2626;color:#fff;box-shadow:0 2px 10px rgba(220,38,38,.25)}
+  .cs-stop b{display:block;font-size:16px;font-weight:800;margin-bottom:4px}
+  .cs-stop ul{margin:6px 0 0;padding-left:18px;font-size:13px;font-weight:600;line-height:1.55}
+  .cs-stop small{display:block;margin-top:8px;font-size:12px;opacity:.9;font-weight:500}
+  @media (max-width:600px){ .cs-stop{padding:12px 13px} .cs-stop b{font-size:15px} }
   .kko-warn{margin:10px 0 0;padding:8px 12px;border-radius:8px;background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;font-size:12.5px;font-weight:700}
   /* 직원 호출 · 답 기다림 두 개만 (사장님 11-20 "2개만" — 카나나 답변 · 안 읽음 · 관리자 호출 칸은 뺌, 관리자 호출은 직원 호출에 들어감).
      카카오톡 채팅 필터처럼 — 누르면 그것만, 한 번 더 누르면 풀림 (먹색 = 지금 거르는 중) */
@@ -14704,6 +14709,8 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
     <!-- 오늘 나갈 재배송 · 교환 · 불량 (2026-11-26 사장님 "에이전트가 매일매일 다 건별로 모아줘" · "마우스오버로") — reship.js, 맥미니 kakao-agent 장부 -->
     <!-- 택배 사고접수 (2026-11-27 사장님 "식스샵프로 주문내역 화면 전체 캡처해서 상단에 툴") — accident.js, 맥미니 cs-accident. 건이 없으면 숨김 -->
     <!-- CS팀 큰 탭 (2026-11-27 사장님 "voc는 그냥 탭으로 이동하게") — 카카오톡 상담 | VOC 전산. VOC 전산 · 개선 요청 보드는 이 탭을 처음 누를 때만 띄움(렉 줄이기) -->
+    <!-- CS 에이전트 멈춤 띠 (2026-11-30 사장님 "cs 에이전트 멈춤은 cs탭에 만약 멈추면 띄워줘. 탭에 바로 보이게") — kkoRender 가 채움, 멀쩡하면 숨김 -->
+    <div class="cs-stop" id="csAgentStop" role="alert" hidden></div>
     <div class="cs-vtabs" role="tablist" aria-label="CS팀 화면">
       <button type="button" role="tab" id="csVtabKko" aria-selected="true" onclick="csVTab('kko')">카카오톡 상담</button>
       <button type="button" role="tab" id="csVtabVoc" aria-selected="false" tabindex="-1" onclick="csVTab('voc')">VOC 전산<small>반품 · 교환 · 문의 · 리뷰 · 개선 요청</small></button>
@@ -18602,6 +18609,25 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
     e.preventDefault();
     kkoTab(e.key==='Home' ? 'chat' : e.key==='End' ? 'learn' : _kko.tab==='chat' ? 'learn' : 'chat', true);
   }
+  // CS 에이전트 멈춤 띠 — 탭 맨 위 빨간 띠 (11-30). 멈춤 = 새 상담을 못 받음(10분) · 로그인 풀림/권한 · 일부 채널 막힘 · 답 만들기 멈춤 · 서버를 못 읽음
+  function _kkoStopPaint(d, age, dr, off, dAge){
+    const el=document.getElementById('csAgentStop'); if(!el) return;
+    const why=[];
+    if(!d){ if(_kko.err) why.push(`CS 에이전트 상태를 못 읽어요 — 맥미니 서버 연결 확인 (${_kko.err})`); }
+    else{
+      const since=d.session && d.session.failedSince ? new Date(d.session.failedSince).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'}) : '';
+      if(d.session && !d.session.ok) why.push(/403/.test(d.session.error||'') ? `카카오 권한 막힘${since ? ` (${since}부터)` : ''} — 맥미니 로그인 창에서 1:1채팅 관리자 추가인증(카톡 인증번호) 필요` : `카카오 로그인 풀림${since ? ` (${since}부터)` : ''} — 맥미니에서 상담 계정으로 다시 로그인 필요`);
+      else if(age>10) why.push(`${age}분째 새 상담을 못 받고 있어요 — 맥미니 카카오 수집이 멈췄을 수 있어요`);
+      const bl=(d.session && d.session.blocked) || [];
+      if(bl.length) why.push(`일부 채널 막힘: ${bl.join(', ')} — 이 채널은 자동 답이 안 나가요 (나머지는 정상)`);
+      if(dr && !off && dAge>KKO_AGENT_STALE_SEC) why.push(`답 만들기가 ${Math.round(dAge/60)}분째 멈췄어요`);
+      if(_kko.err) why.push(`다시 읽기 실패 — ${_kko.err}`);
+    }
+    if(!why.length){ if(!el.hidden){ el.hidden=true; el.innerHTML=''; el._h=''; } return; }
+    const h=`<b>⛔ CS 에이전트 멈춤 — 고객 답이 자동으로 안 나가요</b><ul>${why.map(t=>`<li>${_kkoEsc(t)}</li>`).join('')}</ul><small>그동안은 직원이 카카오톡 상담에서 직접 답해 주세요 · 비드오피스 텔레그램으로도 알림이 가요</small>`;
+    if(el._h!==h){ el.innerHTML=h; el._h=h; }
+    el.hidden=false;
+  }
   function kkoRender(){
     const meta=document.getElementById('kkoMeta'), list=document.getElementById('kkoList');
     if(!meta || !list) return;
@@ -18609,6 +18635,7 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
     const ch=document.getElementById('kkoCh'), sub=document.getElementById('kkoSub'), tabC=document.getElementById('kkoTabChat');
     const d=_kko.data;
     if(!d){
+      _kkoStopPaint(null);
       meta.className='kko-meta'+(_kko.err?' err':'');
       meta.textContent=_kko.err?'불러오지 못했어요':'불러오는 중…';
       list.innerHTML=_kko.err?`<div class="kko-none">${_kkoEsc(_kko.err)}</div>`:'';
@@ -18631,6 +18658,7 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
     const off=!!(dr && dr.off);
     if(dr && !off && dAge>KKO_AGENT_STALE_SEC) w.push(`에이전트 판정이 ${Math.round(dAge/60)}분째 멈췄어요 — 직원 호출 표시와 보낼 답이 늦어요 (맥미니 카카오 에이전트 확인)`);
     warn.innerHTML=w.map(t=>`<div class="kko-warn">${_kkoEsc(t)}</div>`).join('');
+    _kkoStopPaint(d, age, dr, off, dAge);
     // 묶음 (사장님 11-20 "직원호출, 답 기다림 2개만"): 직원 호출(관리자 호출 · 에이전트가 직원 몫으로 본 기다림) → 답 기다림(그 밖에 고객 글이 마지막).
     // 목록 = 답해야 하는 것만. 답이 끝난 방(직원이 답했고 그 뒤 고객 글이 없는 방 · 고객 마무리 인사)은 안 보임 (11-25 사장님 "답 완료는 없애도될듯").
     // 고객이 다시 쓰면 답 기다림 맨 아래로 돌아옴
