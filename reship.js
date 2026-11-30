@@ -328,6 +328,7 @@
       var r = await fetch(base + '/cs/kakao-pickup', {method: 'POST', headers: {'X-Brightbeed-PIN': ghPin(), 'Content-Type': 'application/json', Accept: 'application/json'}, body: JSON.stringify({id: id, act: 'done', by: meName()})});
       if (!r.ok) throw new Error('HTTP ' + r.status);
       ((S.pick || {}).items || []).forEach(function (p) { if (p.id === id) p.state = 'done'; });
+      try { if (window.CsInbox && CsInbox.settle) CsInbox.settle({pick: id}, '수거 처리 끝'); } catch (x) { /* noop */ }
       S.mkErr = '';
     } catch (e) { S.mkErr = '처리 끝을 저장하지 못했어요 — ' + ((e && e.message) || e); b.disabled = false; }
     draw();
@@ -371,6 +372,7 @@
       var j = await res.json().catch(function () { return {}; });
       if ((!res.ok || !j.ok) && res.status !== 409) throw new Error(j.error || 'HTTP ' + res.status);  // 409 = 할 일이 이미 닫힘 — 표시만 적음
       await markSave(id, {sent: Date.now()});
+      try { if (window.CsInbox && CsInbox.settle) CsInbox.settle({chat: r.key}, '재배송 발송함'); } catch (x) { /* noop */ }
       S.mkErr = '';
     } catch (e) { S.mkErr = '발송함으로 적지 못했어요 — ' + ((e && e.message) || e); }
     draw();
@@ -449,6 +451,7 @@
       var base = await loadProxyBase(); if (!base) return;
       await fetch(base + '/cs/kakao-done', {method: 'POST', headers: {'X-Brightbeed-PIN': ghPin(), 'Content-Type': 'application/json', Accept: 'application/json'}, body: JSON.stringify({pid: r.pid, chatId: r.key.split(':')[1], todo: r.todo || '불량 · 오배송 처리', id: 'none', by: 'CJ 출력'})});
     } catch (e) { /* noop */ }
+    try { if (window.CsInbox && CsInbox.settle) CsInbox.settle({chat: r.key}, 'CJ 송장 출력'); } catch (x) { /* noop */ }
   }
   /** 건별 접수가 끝나면 index.html 이 부름 — 바로 이 줄에 적음 */
   async function booked(id, j) {
@@ -533,7 +536,8 @@
     }
     if (b.classList.contains('rs-handdone')) {
       var hm = ((S.marks || {})[b.dataset.id] || {}).hand || {};
-      b.disabled = true; markSave(b.dataset.id, {hand: Object.assign({}, hm, {done: Date.now()})}).then(function () { S.mkErr = ''; }).catch(function (x) { S.mkErr = '저장하지 못했어요 — ' + ((x && x.message) || x); }).then(draw);
+      var hdr = fullRows().filter(function (x) { return x.id === b.dataset.id; })[0];
+      b.disabled = true; markSave(b.dataset.id, {hand: Object.assign({}, hm, {done: Date.now()})}).then(function () { S.mkErr = ''; if (hdr) try { if (window.CsInbox && CsInbox.settle) CsInbox.settle({chat: hdr.key}, '희선님 처리 끝'); } catch (x) { /* noop */ } }).catch(function (x) { S.mkErr = '저장하지 못했어요 — ' + ((x && x.message) || x); }).then(draw);
       return;
     }
     if (b.classList.contains('rs-sent')) { hideTip(); sentClick(b.dataset.id); return; }

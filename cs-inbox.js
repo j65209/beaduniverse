@@ -7,7 +7,11 @@
      [삭제] = 이 창에서만 숨김 (에이전트 쪽은 그대로). 둘 다 app_kv 'cs_inbox_marks' 에 누가 · 언제 → 대표 PC 에도 같이 보임, '완료함' 탭에서 되돌리기.
      같은 건이라도 할 일 내용(sig)이 바뀌면 다시 뜬다.
    · 컴퓨터 알림(크롬)은 kko-urgent.js 가 그대로 보낸다 (희선님만) — 여기서 완료 · 삭제한 건은 알림도 멈춤 (CsInbox.hidden).
-   · 접기 · 펴기는 PC 마다 기억 (localStorage). 화면 오른쪽 아래, 재고 미기재 카드(#stockBlank)가 있으면 그 위. */
+   · 접기 · 펴기는 PC 마다 기억 (localStorage). 화면 오른쪽 아래, 재고 미기재 카드(#stockBlank)가 있으면 그 위.
+   · 다른 곳에서 처리해도 빠짐 (2026-11-30 사장님 "희선님이 처리하거나 버튼누르거나 진행하게되면 알림에서도 지워줘야해"):
+     카톡 창 [처리함] · 답 [복사](직원 호출만) · 수거 [확인 · 끝 · 빼기], 재배송 장부 [발송함] · [처리 끝] · CJ 출력 · 수거 [처리 끝] → CsInbox.settle 이 그 방 건을 완료로 적음 (누가 · 무엇으로).
+     재배송 장부(reship_marks · 에이전트 장부)에서 그 방이 발송함 · 처리 끝이 된 뒤면 표시 없이도 빠짐 (부른 시각 firstAt 뒤에 처리한 것만).
+     같은 방에 고객이 또 써서 에이전트가 다시 부르면(firstAt 바뀜) 다시 뜸. */
 (function () {
   'use strict';
   try { if (window.parent !== window) return; } catch (e) { return; }
@@ -19,7 +23,7 @@
   var POLL = 60000, MK = 'cs_inbox_marks', LSO = 'bb_csinbox_open_v1';
   var RAGE = /화남|욕설|욕|불쾌|신고|바통|발악/;
   var BR = {kop: '코페리', apt: '아페티', koz: '코즈미', '6a': '식스에이', yar: '야르', akoi: '아코이하우스', pp: '프로덕트피알', ct: '클리어타입'};
-  var S = {items: [], marks: {}, tab: 'todo', err: '', note: '', busy: {}, at: 0, more: {}};
+  var S = {items: [], marks: {}, rsRows: [], rsMarks: {}, tab: 'todo', err: '', note: '', busy: {}, at: 0, more: {}};
   var root = null, timer = null, lastN = -1;
 
   function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
@@ -39,8 +43,8 @@
       var td = c.kind === 'todo', hot = !td && RAGE.test(String(c.why || '') + ' ' + String(c.topic || ''));
       var it = {key: 'c:' + c.key, chat: c, kind: td ? 'todo' : hot ? 'hot' : 'call', label: c.label || BR[c.brand] || c.brand || '카톡',
         title: td ? (c.todo || '처리할 일') : hot ? '화난 고객 — 바로 봐 주세요' : '에이전트가 직원을 불렀어요',
-        text: c.brief || [c.topic, c.why].filter(Boolean).join('\n'), at: Number(c.since || c.firstAt || Date.now()),
-        sig: (c.kind || 'call') + '|' + (c.todo || c.topic || ''), picks: []};
+        text: c.brief || [c.topic, c.why].filter(Boolean).join('\n'), at: Number(c.since || c.firstAt || Date.now()), first: Number(c.firstAt || c.since || 0),
+        sig: (c.kind || 'call') + '|' + (c.todo || c.topic || '') + '|' + Number(c.firstAt || c.since || 0), picks: []};
       out.push(it); byChat[c.key] = it;
     });
     ((pick && pick.items) || []).forEach(function (p) {
@@ -48,13 +52,26 @@
       var ck = p.pid && p.chatId ? p.pid + ':' + p.chatId : '';
       if (ck && byChat[ck]) { byChat[ck].picks.push(p); byChat[ck].sig += '|pk:' + p.id + ':' + p.state; return; }
       out.push({key: 'p:' + p.id, chat: ck ? {key: ck, pid: p.pid, chatId: p.chatId, link: p.link} : null, kind: 'pick', label: p.label || BR[p.brand] || '',
-        title: (p.title || '회수') + ' — 수거 ' + (p.state === 'stop' ? '확인 필요' : '접수 대기'), text: '', at: Number(p.at || Date.now()), sig: 'pk|' + p.state, picks: [p]});
+        title: (p.title || '회수') + ' — 수거 ' + (p.state === 'stop' ? '확인 필요' : '접수 대기'), text: '', at: Number(p.at || Date.now()), first: Number(p.at || 0), sig: 'pk|' + p.state, picks: [p]});
     });
     out.sort(function (a, b) { return a.at - b.at; });
     return out;
   }
   function hiddenKey(k, sig) { var m = S.marks[k]; return !!(m && (m.st === 'done' || m.st === 'del') && m.sig === sig); }
-  function live() { return S.items.filter(function (it) { return !hiddenKey(it.key, it.sig); }); }
+  /** 재배송 장부에서 그 방을 처리한 시각 — 발송함(직원 [발송함] · CJ 출력 · 에이전트 장부) · 희선님 [처리 끝]. 없으면 0 */
+  function reshipDoneAt(chatKey) {
+    var t = 0;
+    S.rsRows.forEach(function (r) {
+      if (!r || r.key !== chatKey) return;
+      var m = S.rsMarks[r.id] || {};
+      t = Math.max(t, Number(m.sent) || 0, Number(m.hand && m.hand.done) || 0, r.status === '발송함' ? Number(r.doneAt || r.at) || 0 : 0);
+    });
+    return t;
+  }
+  /** 다른 곳에서 처리됨 — 에이전트가 부른(firstAt) 뒤에 재배송 장부에서 끝낸 방 */
+  function autoDone(it) { return !!(it.chat && it.chat.key && it.kind !== 'pick' && it.first && reshipDoneAt(it.chat.key) >= it.first); }
+  function isHidden(it) { return hiddenKey(it.key, it.sig) || autoDone(it); }
+  function live() { return S.items.filter(function (it) { return !isHidden(it); }); }
 
   async function marksLoad() {
     if (typeof SUPABASE_URL === 'undefined' || typeof _sbHeaders !== 'function') return;
@@ -79,9 +96,40 @@
     var res = await Promise.all([
       fetch(base + '/cs/kakao-drafts', h).then(function (r) { if (!r.ok) throw new Error('에이전트 ' + r.status); return r.json(); }),
       fetch(base + '/cs/kakao-pickup', h).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
-      marksLoad().catch(function () { /* 표시는 다음에 */ })
+      marksLoad().catch(function () { /* 표시는 다음에 */ }),
+      rsMarksLoad().catch(function () { /* 다음에 */ })
     ]);
+    var rs = res[0] && res[0].reship;
+    S.rsRows = Array.isArray(rs) ? rs : rs && typeof rs === 'object' ? Object.values(rs) : [];
     S.items = build(res[0], res[1]); S.off = !!(res[0] && res[0].off); S.at = Date.now(); S.err = '';
+  }
+  async function rsMarksLoad() {
+    if (typeof SUPABASE_URL === 'undefined' || typeof _sbHeaders !== 'function') return;
+    var r = await fetch(SUPABASE_URL + '/rest/v1/app_kv?key=eq.reship_marks&select=value', {headers: _sbHeaders(), cache: 'no-cache'});
+    if (!r.ok) return;
+    var j = await r.json(); S.rsMarks = (j && j[0] && j[0].value) || {};
+  }
+
+  /* ---- 다른 곳에서 처리함 → 알림에서도 빼기 ----
+     CsInbox.settle({chat: 'pid:chatId', callOnly?} 또는 {pick: 수거 id}, '무엇으로') — callOnly = 직원 호출만(답 복사: 할 일은 [처리함]까지 남김) — 버튼이 성공한 뒤에 부름. 그 방 건(말풍선에 합친 수거 줄 포함)을 완료로 적어
+     대표 PC · 컴퓨터 알림(kko-urgent)에서도 같이 빠지게. 보는 사람(VIEW)이 아닌 직원이 눌러도 적는다. 실패해도 버튼 쪽 일은 그대로. */
+  async function settle(q, why) {
+    if (!q || (!q.chat && !q.pick)) return;
+    try {
+      await load();
+      var hit = S.items.filter(function (it) {
+        if (q.pick) return it.key === 'p:' + q.pick || it.picks.some(function (p) { return p && p.id === q.pick; });
+        return !!(it.chat && it.chat.key === q.chat) && !(q.callOnly && (it.kind === 'todo' || it.kind === 'pick'));
+      }).filter(function (it) { return !isHidden(it); });
+      if (!hit.length) { draw(); kick(); return; }
+      await marksLoad();
+      var all = Object.assign({}, S.marks);
+      hit.forEach(function (it) { all[it.key] = Object.assign(snap(it, 'done'), {why: String(why || '').slice(0, 40)}); });
+      Object.keys(all).forEach(function (x) { if (Date.now() - (all[x].at || 0) > 14 * 86400000) delete all[x]; });
+      var r = await fetch(SUPABASE_URL + '/rest/v1/app_kv?on_conflict=key', {method: 'POST', headers: _sbHeaders({'Prefer': 'resolution=merge-duplicates,return=minimal'}), body: JSON.stringify({key: MK, value: all, updated_by: me().slice(0, 20) || 'office'})});
+      if (r.ok) S.marks = all;
+    } catch (e) { /* 다음 갱신 때 다시 봄 */ }
+    draw(); kick();
   }
 
   /* ---- 완료 · 삭제 ---- */
@@ -189,7 +237,7 @@
   function histBubble(k, m) {
     var busy = !!S.busy[k];
     return '<div class="ci-msg"><div class="ci-av" aria-hidden="true">' + (m.st === 'done' ? '✅' : '🗑') + '</div><div class="ci-col">'
-      + '<div class="ci-nm">' + esc(m.label || '') + ' · ' + (m.st === 'done' ? '완료' : '삭제') + ' — ' + esc(m.by || '?') + '</div>'
+      + '<div class="ci-nm">' + esc(m.label || '') + ' · ' + (m.st === 'done' ? '완료' : '삭제') + ' — ' + esc(m.by || '?') + (m.why ? ' · ' + esc(m.why) : '') + '</div>'
       + '<div class="ci-bb gone"><div class="ci-t">' + esc(m.title || '') + '</div>' + (m.text ? '<div class="ci-tx cut">' + esc(m.text) + '</div>' : '')
       + '<div class="ci-bt"><button type="button" data-a="undo" data-k="' + esc(k) + '"' + (busy ? ' disabled' : '') + '>되돌리기</button></div></div>'
       + '<div class="ci-tm">' + esc(hm(m.at)) + '</div></div></div>';
@@ -257,7 +305,9 @@
   window.CsInbox = {
     tick: tick, view: VIEW,
     /* kko-urgent.js 가 묻는다 — 여기서 완료 · 삭제한 openCall 은 컴퓨터 알림도 멈춤 */
-    hidden: function (c) { if (!c || !c.key) return false; var it = find('c:' + c.key); return it ? hiddenKey(it.key, it.sig) : false; },
+    hidden: function (c) { if (!c || !c.key) return false; var it = find('c:' + c.key); return it ? isHidden(it) : false; },
+    /* 다른 화면 버튼이 성공하면 부름 — 카톡 창 · 재배송 장부 (위 머리글) */
+    settle: settle,
     open: function () { ls(LSO, '1'); draw(); }
   };
   document.addEventListener('visibilitychange', function () { if (!document.hidden) tick(); });

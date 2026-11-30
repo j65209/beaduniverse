@@ -18455,6 +18455,7 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
       if(!r.ok || !j.ok) throw new Error(j.error || `HTTP ${r.status}`);
       const p=((_kko.pickup||{}).items||[]).find(x=>x.id===id);
       if(p){ p.state=act==='check' ? 'checked' : act==='done' ? 'done' : 'cancelled'; if(act==='check'){ p.checkedAt=Date.now(); p.checkedBy=me; } }
+      try{ if(window.CsInbox && CsInbox.settle) CsInbox.settle({pick:id}, act==='check' ? '수거 확인' : act==='done' ? '수거 끝' : '수거 목록에서 뺌'); }catch(e){}   // CS 알림에서도 빼기 (11-30)
     }catch(e){ _kko.colErr[id]=(e && e.message) || String(e); }
     finally{ _kko.colBusy=''; kkoRender(); }
   }
@@ -18895,6 +18896,7 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
     else msg(false);
     if(el && !open) el.focus({preventScroll:true});
     _kkoPickLog(open);   // 고른 답 학습 기록 (11-24)
+    if(_kko.chat){ try{ if(window.CsInbox && CsInbox.settle) CsInbox.settle({chat:_kko.chat.key, callOnly:true}, open ? '답 복사 · 파트너센터' : '답 복사'); }catch(e){} }   // 답을 보내러 감 — CS 알림의 직원 호출은 빼기, 처리할 일(환불 · 수거 …)은 [처리함]까지 남김 (11-30)
   }
   /* ===== 처리할 일 [처리함] (2026-11-24 사장님 "만들기") =====
      직원이 손으로 할 일(수거 접수 · 환불 · 입금 확인 …)을 끝내고 결과를 고르면 할 일이 닫히고, 고른 결과에 맞는 완료 안내를 에이전트가 준비한다.
@@ -18934,6 +18936,7 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
       const j=await r.json().catch(()=>({}));
       if(!r.ok || !j.ok) throw new Error(j.error || `HTTP ${r.status}`);
       (_kko.doneAt=_kko.doneAt||{})[c.key]=Date.now();
+      try{ if(window.CsInbox && CsInbox.settle) CsInbox.settle({chat:c.key}, '카톡 창 처리함'); }catch(e){}   // CS 알림에서도 빼기 (11-30)
       // 보내기가 꺼져 있는 동안은 안내 글을 아래 '보낼 답' 칸에 넣어 직원이 복사해 보낼 수 있게
       const opt=id==='none' ? null : (((((_kko.faq||{}).done)||{})[todo])||[]).find(x=>x.id===id), hand=!!opt && (_kko.drafts||{}).sendOff!==false;
       if(hand){ c.pick={key:'done', source:'typed', text:_kkoPickFill(opt.a, c.brand), base:'', intent:'', faqId:''}; c.pickTouched=true; c.dsig=''; }
