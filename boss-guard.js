@@ -27,7 +27,23 @@
   function oldViewer() { return get(KEY) === '1' && get(ROLE) !== 'master' && get(VVER) !== VIEWER_PIN_VER; }
   /* 보기 PIN 으로 들어올 때 PIN 화면이 부른다 (권한 · 잠금 해제 값보다 먼저) */
   function viewerIn() { put(VVER, VIEWER_PIN_VER); }
+  /* 퇴사자 내보내기 (2026-11-30 사장님 "이선아 오늘 퇴사니까 6시에 다 로그아웃시키자") —
+     서버 app_kv 'resigned_out' = {list:[{n:이름, d:[기기 번호(notif-state.js bb_notif_dev)], f:'시작 시각 ISO'}]}.
+     시작 시각이 지나면 그 이름을 고른 기기 · 그 기기 번호는 로그인 · 이름을 지우고, 이 기기에 표(bb_resigned)를 남겨
+     PIN 을 다시 넣어도 5초 안에 다시 내보낸다. 목록은 이 기기에 남겨 두고(bb_resign_list) 1분마다 · 다시 볼 때 새로 받는다. */
+  var DEVK = 'bb_notif_dev', RL = 'bb_resign_list', RF = 'bb_resigned';
+  function rlist() { try { var a = JSON.parse(get(RL) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+  function resigned() {
+    if (get(KEY) !== '1') return false;
+    if (get(RF) === '1') return true;
+    var me = String(get(ME) || '').trim(), dv = get(DEVK) || '', now = Date.now();
+    return rlist().some(function (x) {
+      if (!x || !(Date.parse(x.f) <= now)) return false;
+      return (me && x.n === me) || (dv && Array.isArray(x.d) && x.d.indexOf(dv) >= 0);
+    });
+  }
   function bad() {
+    if (resigned()) { why = '4'; return true; }
     if (oldViewer()) { why = '3'; return true; }
     if (!isBoss(get(ME))) return false;
     var t = get(TOK);
@@ -41,7 +57,8 @@
   function check() {
     if (!bad()) return false;
     var w = why;
-    if (w === '3') { del(KEY); del(ROLE); }   // 이름은 그대로 — 새 PIN 만 다시 넣으면 된다
+    if (w === '4') { put(RF, '1'); del(ME); del(KEY); del(ROLE); del(TOK); }   // 퇴사 — 이 기기는 다시 들어와도 내보낸다
+    else if (w === '3') { del(KEY); del(ROLE); }   // 이름은 그대로 — 새 PIN 만 다시 넣으면 된다
     else { del(ME); del(KEY); del(ROLE); del(TOK); }
     if (bad()) return false;   // 못 지우는 브라우저 — 새로 열기를 되풀이하지 않게
     try { sessionStorage.setItem(FLAG, w); } catch (e) { /* noop */ }
@@ -51,6 +68,7 @@
   function note() {
     var w = '';
     try { w = sessionStorage.getItem(FLAG) || ''; if (!w) return ''; sessionStorage.removeItem(FLAG); } catch (e) { return ''; }
+    if (w === '4') return '로그아웃된 기기예요.\n오피스를 더 이상 쓸 수 없어요.';
     if (w === '3') return '접속 PIN 이 바뀌었어요.\n새 PIN 으로 다시 들어와 주세요.';
     if (w === '2') return '대표 계정을 모두 로그아웃했어요.\n대표 PIN 으로 다시 들어와 주세요.';
     return '대표 이름은 대표 PIN 으로만 쓸 수 있어요.\n다시 로그인해 주세요.';
@@ -107,11 +125,23 @@
       tick();
     }).catch(function () { /* 다음 차례에 다시 */ }).then(function () { asking = false; });
   }
-  function hook() { if (hooked || !window.OfficeLive) return; hooked = true; try { window.OfficeLive.on(['app_kv'], ask); } catch (e) { /* noop */ } }
+  /* 퇴사자 목록 — 로그인한 바깥 화면만, 1분마다 · 다시 볼 때 */
+  var rasking = false, rat = 0;
+  function rask() {
+    if (rasking || get(KEY) !== '1' || Date.now() - rat < 30000) return;
+    rasking = true; rat = Date.now();
+    fetch(URL_.replace('boss_logout', 'resigned_out'), { headers: { apikey: AK, Authorization: 'Bearer ' + AK }, cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      if (!Array.isArray(j)) return;
+      var l = j[0] && j[0].value && j[0].value.list;
+      put(RL, JSON.stringify(Array.isArray(l) ? l : []));
+      tick();
+    }).catch(function () { /* 다음 차례에 다시 */ }).then(function () { rasking = false; });
+  }
+  function hook() { if (hooked || !window.OfficeLive) return; hooked = true; try { window.OfficeLive.on(['app_kv'], function () { ask(); rat = 0; rask(); }); } catch (e) { /* noop */ } }
   if (window.parent === window) {
-    setTimeout(ask, 500); setInterval(function () { hook(); ask(); }, 20000);
+    setTimeout(function () { ask(); rask(); }, 500); setInterval(function () { hook(); ask(); }, 20000); setInterval(rask, 60000);
     window.addEventListener('load', function () { hook(); });
-    document.addEventListener('visibilitychange', function () { if (!document.hidden) ask(); });
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) { ask(); rask(); } });
   }
   document.addEventListener('visibilitychange', function () { if (!document.hidden) tick(); });
   window.addEventListener('pageshow', function (e) { if (e.persisted) tick(); });
