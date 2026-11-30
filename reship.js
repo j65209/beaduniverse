@@ -1,13 +1,13 @@
 /* 오늘 나갈 재배송 · 교환 · 불량 (2026-11-26 사장님 "오늘 불량 · 교환 · 재배송 나가야 하는 건은 에이전트가 매일매일 다 건별로 모아줘",
    같은 날 "대화내용 텍스트로 정리 및 이미지도 정리. 마우스오버로").
    · 장부 = 맥미니 sixshop-collector kakao-agent 의 drafts.json reship (2분, 14일) + 카톡 불량 사진 건 /cs/kakao-defects (장부에 없는 그날 건은 '확인 필요').
-   · CS팀(#rsBoxCs) · 물류팀(#rsBoxLg) 맨 위. 표 하나(11-26 [오늘] · [재배송 목록] 탭 합침) — 아직 안 나간 건만, 날짜 넘기기 없음.
+   · CS팀(#rsBoxCs) 맨 위 — 물류팀에는 띄우지 않음(11-30). 표 하나(11-26 [오늘] · [재배송 목록] 탭 합침) — 아직 안 나간 건만, 날짜 넘기기 없음.
    · 줄에 마우스를 올리면(휴대폰은 누르면) 대화 정리 글 + 고객이 보낸 사진이 크게. 사진 · 글은 사무실 인터넷에서만(프록시가 밖이면 비움).
    · 주문번호 · 받는 분 이름 · 연락처 · 주소는 여기 없다 — [대화]로 채팅방을 열거나 주문 찾기에서. 고객 글은 가린 글. */
 (function () {
   var S = {drafts: null, defects: null, full: null, marks: {}, mkErr: '', at: 0, err: '', loading: false, ret: null, pick: null, lab: {}, labOut: false};
-  var BOX = ['rsBoxCs', 'rsBoxLg'];
-  var PKBOX = ['pkBoxCs', 'pkBoxLg'];   // 자동수거 필요 — 재배송 표에서 뺀 따로 카드, CS팀은 사고접수 밑 (11-27 사장님 "자동수거는 따로 빼줘. 사고접수하는것밑에")
+  var BOX = ['rsBoxCs'];   // CS팀에만 (11-30 사장님 "다 cs팀에서만 띄워" — 물류팀 #rsBoxLg · #pkBoxLg 뺌, 다시 넣지 말 것)
+  var PKBOX = ['pkBoxCs'];   // 자동수거 필요 — 재배송 표에서 뺀 따로 카드, CS팀은 사고접수 밑 (11-27 사장님 "자동수거는 따로 빼줘. 사고접수하는것밑에")
   var ST = {'정보 대기': 'wait', '발송 대기': 'todo', '발송함': 'done', '반품처리': 'done', '확인 필요': 'check'};
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); }
   function kst(ms) { return new Date(ms + 9 * 3600000).toISOString().slice(0, 10); }
