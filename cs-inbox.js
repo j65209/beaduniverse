@@ -11,7 +11,10 @@
    · 다른 곳에서 처리해도 빠짐 (2026-11-30 사장님 "희선님이 처리하거나 버튼누르거나 진행하게되면 알림에서도 지워줘야해"):
      카톡 창 [처리함] · 답 [복사](직원 호출만) · 수거 [확인 · 끝 · 빼기], 재배송 장부 [발송함] · [처리 끝] · CJ 출력 · 수거 [처리 끝] → CsInbox.settle 이 그 방 건을 완료로 적음 (누가 · 무엇으로).
      재배송 장부(reship_marks · 에이전트 장부)에서 그 방이 발송함 · 처리 끝이 된 뒤면 표시 없이도 빠짐 (부른 시각 firstAt 뒤에 처리한 것만).
-     같은 방에 고객이 또 써서 에이전트가 다시 부르면(firstAt 바뀜) 다시 뜸. */
+     같은 방에 고객이 또 써서 에이전트가 다시 부르면(firstAt 바뀜) 다시 뜸.
+   · 알림창에서 바로 처리 (2026-11-30 사장님 "처리 잘 될 수 있게 세팅해줘봐"): 처리할 일 말풍선마다 결과 고르기(faq.json done — 카톡 창 [처리함]과 같은 목록)
+     → [처리함] = POST /cs/kakao-done {todo, id} (사무실 인터넷에서만) → 에이전트 할 일이 닫히고 고른 결과의 완료 안내가 고객에게(보내기 켜짐) · 꺼져 있으면 대화 열기에서 복사.
+     '안내 없이 닫기' 는 안 되면 이 창에서만 완료. 결과 목록에 없는 할 일(직원 답변 필요 등)은 전체 목록에서 고름. */
 (function () {
   'use strict';
   try { if (window.parent !== window) return; } catch (e) { return; }
@@ -23,7 +26,7 @@
   var POLL = 60000, MK = 'cs_inbox_marks', LSO = 'bb_csinbox_open_v1';
   var RAGE = /화남|욕설|욕|불쾌|신고|바통|발악/;
   var BR = {kop: '코페리', apt: '아페티', koz: '코즈미', '6a': '식스에이', yar: '야르', akoi: '아코이하우스', pp: '프로덕트피알', ct: '클리어타입'};
-  var S = {items: [], marks: {}, rsRows: [], rsMarks: {}, tab: 'todo', err: '', note: '', busy: {}, at: 0, more: {}};
+  var S = {items: [], marks: {}, rsRows: [], rsMarks: {}, faq: null, faqAt: 0, res: {}, sendOff: true, tab: 'todo', err: '', note: '', busy: {}, at: 0, more: {}};
   var root = null, timer = null, lastN = -1;
 
   function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
@@ -101,7 +104,10 @@
     ]);
     var rs = res[0] && res[0].reship;
     S.rsRows = Array.isArray(rs) ? rs : rs && typeof rs === 'object' ? Object.values(rs) : [];
-    S.items = build(res[0], res[1]); S.off = !!(res[0] && res[0].off); S.at = Date.now(); S.err = '';
+    S.items = build(res[0], res[1]); S.off = !!(res[0] && res[0].off); S.sendOff = !(res[0] && res[0].sendOff === false); S.at = Date.now(); S.err = '';
+    if (Date.now() - S.faqAt > 10 * 60000) {
+      try { var rf = await fetch(base + '/cs/kakao-faq', h); var jf = rf.ok ? await rf.json() : null; if (jf && jf.ok && jf.done) { S.faq = jf; S.faqAt = Date.now(); } } catch (e) { /* 결과 고르기는 다음에 */ }
+    }
   }
   async function rsMarksLoad() {
     if (typeof SUPABASE_URL === 'undefined' || typeof _sbHeaders !== 'function') return;
@@ -149,6 +155,30 @@
         } catch (e) { S.note = '에이전트 할 일은 못 닫았어요 — 이 창에서만 완료로 적었어요'; }
       }
       await markSave(k, snap(it, 'done'));
+    } catch (e) { S.note = '저장하지 못했어요 — ' + ((e && e.message) || e); }
+    delete S.busy[k]; draw(); kick();
+  }
+  /** 알림창에서 바로 [처리함] — 고른 결과(g|id)로 에이전트 할 일을 닫고 완료 안내 */
+  function resOpt(v) { var p = String(v || '').split('|'), g = p[0], id = p[1]; if (!id || id === 'none') return null; return (((S.faq || {}).done || {})[g] || []).filter(function (o) { return o.id === id; })[0] || null; }
+  async function finish(k) {
+    var it = find(k), v = S.res[k]; if (!it || !it.chat || !v || S.busy[k]) return;
+    var p = v.split('|'), g = p[0], id = p[1], opt = resOpt(v);
+    S.busy[k] = 1; S.note = ''; draw();
+    try {
+      var ok = false, why = '';
+      try {
+        var base = await loadProxyBase(); if (!base) throw new Error('서버 연결 안 됨');
+        var r = await fetch(base + '/cs/kakao-done', {method: 'POST', headers: {'X-Brightbeed-PIN': ghPin(), 'Content-Type': 'application/json', Accept: 'application/json'},
+          body: JSON.stringify({pid: it.chat.pid, chatId: it.chat.chatId, todo: g, id: id, by: me().slice(0, 20)})});
+        var j = await r.json().catch(function () { return {}; });
+        ok = (r.ok && j.ok) || r.status === 409; why = j.error || ('HTTP ' + r.status);
+      } catch (e) { why = (e && e.message) || String(e); }
+      if (ok || id === 'none') {
+        await markSave(k, Object.assign(snap(it, 'done'), {why: opt ? opt.label : '안내 없이 닫기'}));
+        delete S.res[k];
+        if (!ok) S.note = '에이전트 할 일은 못 닫았어요(' + why + ') — 이 창에서만 완료로 적었어요';
+        else if (opt && S.sendOff) S.note = '처리함으로 적었어요 — 보내기가 꺼져 있어 안내는 [대화 열기]에서 복사해 보내 주세요';
+      } else S.note = '처리함을 적지 못했어요(' + why + ') — 사무실 인터넷에서 다시 눌러 주세요';
     } catch (e) { S.note = '저장하지 못했어요 — ' + ((e && e.message) || e); }
     delete S.busy[k]; draw(); kick();
   }
@@ -210,6 +240,11 @@
       + '#csInbox .ci-bt button{font:inherit;font-size:13px;min-height:34px;padding:0 12px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;color:#111827;cursor:pointer}'
       + '#csInbox .ci-bt .ci-ok{background:#4f7fcf;border-color:#4f7fcf;color:#fff;font-weight:700}#csInbox .ci-bt .ci-del{color:#b91c1c}'
       + '#csInbox .ci-bt button:disabled{opacity:.5;cursor:default}'
+      + '#csInbox .ci-res{margin-top:8px;padding-top:8px;border-top:1px dashed #d6dde8}#csInbox .ci-rh{font-size:12px;color:#6b7280;margin-bottom:6px}'
+      + '#csInbox .ci-rs{display:flex;gap:6px;flex-wrap:wrap}#csInbox .ci-rs button{font:inherit;font-size:12.5px;min-height:30px;padding:0 10px;border-radius:15px;border:1px solid #cbd5e1;background:#fff;color:#111827;cursor:pointer}'
+      + '#csInbox .ci-rs button.on{background:#eaf1fb;border-color:#4f7fcf;color:#1e4f9c;font-weight:700}#csInbox .ci-rsel{font:inherit;font-size:13px;width:100%;min-height:34px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;padding:0 8px}'
+      + '#csInbox .ci-rp{margin-top:8px;padding:8px 10px;border-radius:8px;background:#f6f8fb;font-size:12.5px;line-height:1.5;white-space:pre-wrap;color:#374151}'
+      + '#csInbox .ci-rg{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}#csInbox .ci-rg button{font:inherit;font-size:13px;min-height:34px;padding:0 14px;border-radius:8px;border:1px solid #4f7fcf;background:#4f7fcf;color:#fff;font-weight:700;cursor:pointer}#csInbox .ci-rg button:disabled{opacity:.5}#csInbox .ci-rg span{font-size:12px;color:#6b7280}'
       + '#csInbox .ci-tm{font-size:11px;color:#475569;margin:3px 0 0 2px}'
       + '#csInbox .ci-ft{padding:6px 12px;font-size:12px;color:#475569;background:#fff;border-top:1px solid #e2e8f0;min-height:28px}'
       + '#csInbox .ci-ft.warn{color:#b91c1c}'
@@ -229,10 +264,28 @@
       + '<div class="ci-bb ' + it.kind + '"><div class="ci-t">' + icon(it.kind) + ' ' + esc(it.title) + '</div>'
       + (it.text ? '<div class="ci-tx' + (long && !S.more[k] ? ' cut' : '') + '">' + esc(it.text) + '</div>' + (long ? '<button type="button" class="ci-mo" data-a="more" data-k="' + esc(k) + '">' + (S.more[k] ? '접기' : '더 보기') + '</button>' : '') : '')
       + it.picks.map(function (p) { return '<div class="ci-pk">' + esc(pickLine(p)) + '</div>'; }).join('')
+      + resBlock(it, busy)
       + '<div class="ci-bt">' + (it.chat ? '<button type="button" data-a="chat" data-k="' + esc(k) + '">대화 열기</button>' : '')
-      + '<button type="button" class="ci-ok" data-a="done" data-k="' + esc(k) + '"' + (busy ? ' disabled' : '') + '>' + (busy ? '저장 중…' : '완료') + '</button>'
+      + (todoOf(it) && S.faq ? '' : '<button type="button" class="ci-ok" data-a="done" data-k="' + esc(k) + '"' + (busy ? ' disabled' : '') + '>' + (busy ? '저장 중…' : '완료') + '</button>')
       + '<button type="button" class="ci-del" data-a="del" data-k="' + esc(k) + '"' + (busy ? ' disabled' : '') + '>삭제</button></div></div>'
       + '<div class="ci-tm">' + esc(hm(it.at)) + ' · ' + esc(ago(it.at)) + '</div></div></div>';
+  }
+  function todoOf(it) { return it.chat && it.chat.todo ? String(it.chat.todo) : ''; }
+  /** 처리할 일 → 결과 고르기 · 미리 보기 · [처리함] */
+  function resBlock(it, busy) {
+    var td = todoOf(it), menu = S.faq && S.faq.done; if (!td || !menu) return '';
+    var k = it.key, cur = S.res[k] || '', own = menu[td] || [], opt = resOpt(cur), val = function (g, id) { return g + '|' + id; };
+    var chip = function (v, l) { return '<button type="button" class="' + (cur === v ? 'on' : '') + '" data-a="res" data-k="' + esc(k) + '" data-v="' + esc(v) + '"' + (busy ? ' disabled' : '') + '>' + esc(l) + '</button>'; };
+    var pick = own.length
+      ? '<div class="ci-rs" role="group" aria-label="처리 결과">' + own.map(function (o) { return chip(val(td, o.id), o.label); }).join('') + chip(val(td, 'none'), '안내 없이 닫기') + '</div>'
+      : '<select class="ci-rsel" data-a="res" data-k="' + esc(k) + '" aria-label="처리 결과"' + (busy ? ' disabled' : '') + '><option value="">처리 결과 고르기</option><option value="' + esc(val(td, 'none')) + '"' + (cur === val(td, 'none') ? ' selected' : '') + '>안내 없이 닫기 (답은 직접 보냈음)</option>'
+        + Object.keys(menu).map(function (g) { return '<optgroup label="' + esc(g) + '">' + menu[g].map(function (o) { return '<option value="' + esc(val(g, o.id)) + '"' + (cur === val(g, o.id) ? ' selected' : '') + '>' + esc(o.label) + '</option>'; }).join('') + '</optgroup>'; }).join('') + '</select>';
+    var fill = opt ? (typeof _kkoPickFill === 'function' ? _kkoPickFill(opt.a, it.chat.brand) : opt.a) : '';
+    return '<div class="ci-res"><div class="ci-rh">끝냈으면 결과를 골라 [처리함]</div>' + pick
+      + (fill ? '<div class="ci-rp">' + esc(fill) + '</div>' : '')
+      + (cur ? '<div class="ci-rg"><button type="button" class="ci-ok" data-a="resgo" data-k="' + esc(k) + '"' + (busy ? ' disabled' : '') + '>' + (busy ? '저장 중…' : '처리함') + '</button><span>'
+        + (opt ? (S.sendOff ? '보내기가 꺼져 있어 고객에게 자동으로 안 나가요' : '누르면 위 안내가 고객에게 나가요') : '고객에게 안내 없이 닫아요') + '</span></div>' : '')
+      + '</div>';
   }
   function histBubble(k, m) {
     var busy = !!S.busy[k];
@@ -253,7 +306,7 @@
     css();
     if (!root) {
       root = document.createElement('div'); root.id = 'csInbox';
-      root.addEventListener('click', onClick);
+      root.addEventListener('click', onClick); root.addEventListener('change', onChange);
       document.body.appendChild(root);
     }
     var L = live(), n = L.length, html;
@@ -294,6 +347,12 @@
     if (a === 'done') { done(k); return; }
     if (a === 'del') { del(k); return; }
     if (a === 'undo') { undo(k); return; }
+    if (a === 'res' && b.tagName === 'BUTTON') { S.res[k] = S.res[k] === b.dataset.v ? '' : b.dataset.v; draw(); return; }
+    if (a === 'resgo') { finish(k); return; }
+  }
+  function onChange(e) {
+    var el = e.target; if (!el || !el.dataset || el.dataset.a !== 'res' || el.tagName !== 'SELECT') return;
+    S.res[el.dataset.k] = el.value; draw();
   }
 
   function tick() {
