@@ -48944,6 +48944,7 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
     trip:     {label:'출장',   short:'TRIP', color:'#0ea5e9'},
     personal: {label:'개인',   short:'PSNL', color:'#22c55e'},
     etc:      {label:'기타',   short:'ETC',  color:'#a8a29e'},
+    icloud:   {label:'아이클라우드', short:'iCLD', color:'#64748b'},   // 읽기만 (icloud-cal 함수)
   };
   /* 작성자별 색상 — 사장님 요청: 전승훈=파란색, 전수빈=빨간색.
      카테고리는 라벨용으로 유지하되 실제 색은 작성자 기준. */
@@ -48973,6 +48974,36 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
     if(!_cecState.events) _cecState.events = [];
     return _cecState.events;
   }
+  /* 아이클라우드 일정 (2026-11-30 사장님 "아이클라우드도 띄워줘") — 엣지 함수 icloud-cal 이 공개 캘린더 링크(표 ceo_ical_links)를 읽어 준다.
+     읽기만: 오피스에서 고치거나 지우지 않음(아이폰에서). 5분마다 다시 받고, 못 받으면 지난번 것을 이 PC 에서 씀. */
+  const CEC_ICAL_KEY = 'brightbeed_ceo_ical_v1';
+  const _cecIcal = {events:null, at:0, loading:false};
+  function _cecIcalList(){
+    if(!_cecIcal.events){ try{ const p = JSON.parse(localStorage.getItem(CEC_ICAL_KEY)||'null'); _cecIcal.events = Array.isArray(p) ? p : []; }catch(e){ _cecIcal.events = []; } }
+    return _cecIcal.events;
+  }
+  async function _cecIcalLoad(){
+    if(_cecIcal.loading || Date.now() - _cecIcal.at < 5*60*1000) return;
+    if(typeof isMaster === 'function' && !isMaster()) return;
+    _cecIcal.loading = true; _cecIcal.at = Date.now();
+    try{
+      const r = await fetch(`${SUPABASE_URL}/functions/v1/icloud-cal`, {headers:_sbHeaders(), cache:'no-cache'});
+      const j = r.ok ? await r.json() : null;
+      if(j && j.ok && Array.isArray(j.events)){
+        _cecIcal.events = j.events;
+        try{ localStorage.setItem(CEC_ICAL_KEY, JSON.stringify(j.events)); }catch(e){}
+        _cecRerender();
+      }
+    }catch(e){}finally{ _cecIcal.loading = false; }
+  }
+  /* 화면에 그릴 때 = 오피스 일정 + 아이클라우드 일정 */
+  function cecAll(){
+    _cecIcalLoad();
+    return cecLoad().concat(_cecIcalList());
+  }
+  function _cecIsIcal(id){ return String(id||'').startsWith('ical:'); }
+  function _cecIdArg(id){ return String(id||'').replace(/[\\'"<>&]/g, ''); }
+
   function cecSave(){
     try{
       localStorage.setItem(CEC_KEY, JSON.stringify({events:_cecState.events||[], updatedAt:Date.now()}));
@@ -49205,7 +49236,7 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
     const grid = document.getElementById('cecCalGrid');
     if(!grid) return;
 
-    const events = cecLoad();
+    const events = cecAll();
     /* day(YYYY-MM-DD) → events[] */
     const byDay = {};
     events.forEach(ev=>{
@@ -49248,7 +49279,7 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
         const color = _cecColor(ev);
         const timePrefix = ev.time ? `<span class="cec-cal-ev-time">${_cecEsc(ev.time)}</span>` : '';
         const byTitle = ev.createdBy ? ` (by ${_cecEsc(ev.createdBy)})` : '';
-        return `<div class="cec-cal-ev" style="--cev-c:${color}" title="${_cecEsc(ev.title)}${ev.time?' · '+_cecEsc(ev.time):''}${byTitle}" onclick="event.stopPropagation();cecOpenEditModal('${ev.id}')">${timePrefix}${_cecEsc(ev.title)}</div>`;
+        return `<div class="cec-cal-ev" style="--cev-c:${color}" title="${_cecEsc(ev.title)}${ev.time?' · '+_cecEsc(ev.time):''}${byTitle}" onclick="event.stopPropagation();cecOpenEditModal('${_cecIdArg(ev.id)}')">${timePrefix}${_cecIsIcal(ev.id)?'🍎 ':''}${_cecEsc(ev.title)}</div>`;
       }).join('');
       const moreHtml = more>0 ? `<div class="cec-cal-more">+${more}개 더</div>` : '';
       const cls = ['cec-cal-day'];
@@ -49265,16 +49296,16 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
   }
 
   function cecRenderSummary(){
-    const events = cecLoad();
+    const events = cecAll();
     const y = _cecState.year, m = _cecState.month;
     const monthPrefix = `${y}-${String(m+1).padStart(2,'0')}`;
     const monthEvents = events.filter(e => (e.date||'').startsWith(monthPrefix));
-    const cnt = {meet:0, trip:0, personal:0, etc:0};
+    const cnt = {meet:0, trip:0, personal:0, etc:0, icloud:0};
     monthEvents.forEach(e => { if(cnt[e.category]!=null) cnt[e.category]++; else cnt.etc++; });
     const mVal = document.getElementById('cecSummaryMonth');
     const mSub = document.getElementById('cecSummaryMonthSub');
     if(mVal) mVal.textContent = `${monthEvents.length}건`;
-    if(mSub) mSub.textContent = `미팅 ${cnt.meet} · 출장 ${cnt.trip} · 개인 ${cnt.personal} · 기타 ${cnt.etc}`;
+    if(mSub) mSub.textContent = `미팅 ${cnt.meet} · 출장 ${cnt.trip} · 개인 ${cnt.personal} · 기타 ${cnt.etc}` + (cnt.icloud ? ` · 아이클라우드 ${cnt.icloud}` : '');
 
     /* 다음 일정 — 오늘 이후 가장 이른 것 */
     const today = _cecTodayStr();
@@ -49318,7 +49349,7 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
     const list = document.getElementById('cecEventList');
     const meta = document.getElementById('cecListMeta');
     if(!list) return;
-    const events = cecLoad();
+    const events = cecAll();
     const today = _cecTodayStr();
     const upcoming = events
       .filter(e => (e.date||'') >= today)
@@ -49335,7 +49366,7 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
       const timeCell = ev.time ? `<div class="cec-list-time">${_cecEsc(ev.time)}</div>` : `<div class="cec-list-time">·</div>`;
       const memo = ev.memo ? `<div class="cec-list-memo">${_cecEsc(ev.memo)}</div>` : '';
       const catLabel = ev.createdBy ? `${cat.label} · ${ev.createdBy}` : cat.label;
-      return `<div class="cec-list-row" onclick="cecOpenEditModal('${ev.id}')">
+      return `<div class="cec-list-row" onclick="cecOpenEditModal('${_cecIdArg(ev.id)}')">
         <div class="cec-list-date">${_cecEsc(_cecFmtDate(ev.date))}</div>
         ${timeCell}
         <span class="cec-list-cat" style="--cev-c:${color}">${_cecEsc(catLabel)}</span>
@@ -49343,7 +49374,7 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
           <div class="cec-list-title-cell">${_cecEsc(ev.title||'(제목 없음)')}</div>
           ${memo}
         </div>
-        <button class="cec-list-del" type="button" onclick="event.stopPropagation();cecDeleteEvent('${ev.id}')" title="삭제">✕</button>
+        ${_cecIsIcal(ev.id) ? '<span class="cec-list-del" title="아이클라우드 일정 — 아이폰에서 고치세요" style="cursor:default">🍎</span>' : `<button class="cec-list-del" type="button" onclick="event.stopPropagation();cecDeleteEvent('${ev.id}')" title="삭제">✕</button>`}
       </div>`;
     }).join('');
   }
@@ -49384,6 +49415,11 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
     setTimeout(()=>document.getElementById('cecEvTitle')?.focus(), 40);
   }
   function cecOpenEditModal(id){
+    if(_cecIsIcal(id)){
+      const iv = _cecIcalList().find(e => _cecIdArg(e.id) === id);
+      if(iv && typeof toast === 'function') toast(`🍎 아이클라우드 일정 (${iv.createdBy||''}) — ${iv.title}${iv.memo?' · '+iv.memo:''}. 고치기는 아이폰 캘린더에서`, 'info');
+      return;
+    }
     const ev = cecLoad().find(e => e.id === id);
     if(!ev) return;
     _cecState.editingId = id;
@@ -49487,7 +49523,7 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
     if(!card) return;
     if(!_cecHomeVisible()){ card.hidden = true; return; }
     card.hidden = false;
-    const events = cecLoad();
+    const events = cecAll();
     const today = _cecTodayStr();
     const _tm = new Date(); _tm.setDate(_tm.getDate() + 1);
     const tomorrow = `${_tm.getFullYear()}-${String(_tm.getMonth()+1).padStart(2,'0')}-${String(_tm.getDate()).padStart(2,'0')}`;
@@ -49521,10 +49557,10 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
       const rowCls = 'hcc-row' + (isToday ? ' is-today' : isTomorrow ? ' is-tomorrow' : '');
       const timeHtml = ev.time ? `<span class="hcc-row-time">${_cecEsc(ev.time)}</span>` : '';
       const catLabel = ev.createdBy ? `${cat.label} · ${ev.createdBy}` : cat.label;
-      return `<div class="${rowCls}" onclick="cecOpenEditModal('${ev.id}')">
+      return `<div class="${rowCls}" onclick="cecOpenEditModal('${_cecIdArg(ev.id)}')">
         <div class="${dateCls}">${_cecEsc(dateLabel)}${timeHtml}</div>
         <span class="hcc-row-cat" style="--cev-c:${color}">${_cecEsc(catLabel)}</span>
-        <div class="hcc-row-title">${_cecEsc(ev.title || '(제목 없음)')}</div>
+        <div class="hcc-row-title">${_cecIsIcal(ev.id)?'🍎 ':''}${_cecEsc(ev.title || '(제목 없음)')}</div>
       </div>`;
     }).join('');
   }
