@@ -271,7 +271,7 @@
           + (r.ship && r.ship.nm && !m.bk && typeof window.cjbFromReship === 'function' ? '<button type="button" class="rs-go rs-cj" data-id="' + esc(r.id) + '" title="CS 도구 건별 접수 칸에 받는 분 · 주소 · 상품을 채워요 — 접수 · 출력하면 송장번호가 여기 저절로 적혀요">CJ 접수</button>' : '')
           + (r.status === '발송함' ? '' : '<button type="button" class="rs-go rs-sent" data-id="' + esc(r.id) + '">발송함</button>')
           + (r.status === '발송함' ? '' : '<button type="button" class="rs-go rs-refund" data-id="' + esc(r.id) + '" title="재배송 대신 환불 — 표에서 빼요">반품처리</button>')
-          + '<button type="button" class="rs-go rs-hand" data-id="' + esc(r.id) + '" title="표에서 빼고 희선님 PC에 알림">희선님께</button>'
+          + (meName() === HAND_BY ? '<button type="button" class="rs-go rs-hand" data-id="' + esc(r.id) + '" title="표에서 빼고 희선님 PC에 알림">희선님께</button>' : '')
           + '<button type="button" class="rs-go" data-k="' + esc(r.key) + '" title="카카오 채널 대화창 열기">대화</button></td></tr>';
   }
   /* 수거 줄 (11-27 사장님 "송장번호에 자동수거해야하는 송장번호 넣어주고 자동수거 요청 배지 우측에 · 연락처 주소 우편번호는 기본적으로 다 문의한 사람들") —
@@ -399,6 +399,7 @@
      marks[id].hand = {to, at} → 표 · 복사 · 엑셀 · 확인 칸에서 빠짐. 희선님 PC 에서만 표 위 빨간 칸 + 크롬 알림(건마다 한 번).
      희선님이 [처리 끝] → hand.done (그대로 표에선 안 보임). */
   var HAND_TO = '지희선';
+  var HAND_BY = '전승훈';   // [희선님께] 버튼은 사장님 PC에만 (11-30 사장님 "희선님께 버튼은 나한테만 보이게")
   function meName() { try { return localStorage.getItem('brightbeed_unlocked') === '1' ? String(localStorage.getItem('brightbeed_diary_me') || '').trim() : ''; } catch (e) { return ''; } }
   function handRows() { return fullRows().filter(function (r) { var h = (r.mark || {}).hand; return h && !h.done; }); }
   function handBox() {
