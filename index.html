@@ -5725,6 +5725,12 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
   .kko-chat-open:hover{background:var(--kko-yellow-h)}
   .kko-chat-copy{display:inline-flex;align-items:center;min-height:38px;padding:0 14px;border-radius:8px;border:0;background:var(--kko-pill);color:var(--kko-ink);font-size:12.5px;font-weight:700;font-family:inherit;cursor:pointer;white-space:nowrap}
   .kko-chat-copy:hover{background:#e8e8e8}
+  .kko-chat-send{display:inline-flex;align-items:center;min-height:38px;padding:0 16px;border-radius:8px;border:0;background:var(--kko-yellow);color:var(--kko-ink);font-size:12.5px;font-weight:800;font-family:inherit;cursor:pointer;white-space:nowrap}
+  .kko-chat-send:hover{background:var(--kko-yellow-h)}
+  .kko-chat-send:disabled{opacity:.55;cursor:default}
+  .kko-chat-foot .kko-chat-open.sub{background:transparent;color:var(--kko-gray);font-weight:600;padding:0 8px}
+  .kko-send-st{font-weight:700;color:var(--kko-ink)}
+  .kko-send-st.bad{color:#d33}
   @media (max-width:700px){
     .kko-card{padding:12px 12px 14px}
     .kko-title{flex:1 1 100%}   /* 제목은 한 줄, 갱신 시각 + 새로고침은 다음 줄에 같이 — 새로고침 버튼이 혼자 한 줄에 서지 않게 */
@@ -18926,6 +18932,69 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
     _kkoPickLog(open);   // 고른 답 학습 기록 (11-24)
     if(_kko.chat){ try{ if(window.CsInbox && CsInbox.settle) CsInbox.settle({chat:_kko.chat.key, callOnly:true}, open ? '답 복사 · 파트너센터' : '답 복사'); }catch(e){} }   // 답을 보내러 감 — CS 알림의 직원 호출은 빼기, 처리할 일(환불 · 수거 …)은 [처리함]까지 남김 (11-30)
   }
+  /* ===== 카톡으로 바로 보내기 (2026-11-30 사장님 "너가 추천해주는 답변 선택 후 보내기 누르면 보낼 수 있게") =====
+     고른 답(고쳐 쓴 · 직접 쓴 답도) → 슈퍼베이스 kakao_outbox 한 줄 → 맥미니 kakao-send(1분마다, sixshop-collector src/kakao-outbox.ts)가 그 방에 올림.
+     맥미니가 보내기 전에 방을 다시 봐서, 직원이 본 마지막 글 뒤에 고객 · 다른 답이 새로 있으면 안 보냄(changed). 10분 안에 못 보내면 expired.
+     보낸 방은 다음 모으기(1~2분)에서 읽음 처리돼 파트너센터 빨간 숫자도 사라짐. */
+  const _KKO_SEND_WHY={changed:'안 보냈어요 — 그 사이 새 글이 왔어요. 대화를 보고 다시 골라 주세요', expired:'안 보냈어요 — 10분 안에 못 보냈어요 (맥미니 확인). 다시 눌러 주세요',
+    fail:'보내기 실패 — 파트너센터에서 나갔는지 확인해 주세요', blocked:'안 보냈어요', cancel:'보내기를 취소했어요', err:'보내기 요청을 못 했어요'};
+  function _kkoSendWhy(sd){ const b=_KKO_SEND_WHY[sd.status]||'안 보냈어요'; return sd.note && sd.status!=='fail' && sd.status!=='expired' ? `${b} (${sd.note})` : b; }
+  async function kkoSend(btn){
+    const c=_kko.chat;
+    if(!c || !c.draftText) return;
+    const lines=(c.data && Array.isArray(c.data.lines)) ? c.data.lines : [];
+    const last=lines[lines.length-1];
+    if(!last || !last.id) return;
+    const r=(((_kko.data||{}).chats)||[]).find(z=>z.pid===c.pid && z.chatId===c.chatId);
+    const nick=(r && r.nick) || '고객';
+    const text=c.draftText.trim();
+    if(!confirm(`${nick}님 카톡방에 이 답을 보낼까요?\n\n${text.length>300 ? text.slice(0,300)+'…' : text}`)) return;
+    if(btn) btn.disabled=true;
+    let me=''; try{ me=(localStorage.getItem('brightbeed_diary_me')||'').trim().slice(0,40); }catch(e){}
+    const p=c.pick||{};
+    c.send={status:'posting', text};
+    _kkoPickFoot();
+    try{
+      const res=await fetch(`${SUPABASE_URL}/rest/v1/kakao_outbox`,{method:'POST',headers:_sbHeaders({'Prefer':'return=representation'}),
+        body:JSON.stringify({pid:c.pid, chat_id:c.chatId, last_log_id:String(last.id), text, source:(p.base ? (p.source||'typed') : 'typed').slice(0,20), choice_key:(p.key||'').slice(0,80)||null, by_name:me||null})});
+      const j=await res.json().catch(()=>null);
+      if(!res.ok || !Array.isArray(j) || !j[0]) throw new Error((j && j.message) || `HTTP ${res.status}`);
+      if(_kko.chat!==c) return;
+      c.send={id:j[0].id, status:'wait', text, at:Date.now()};
+      _kkoPickLog(false, 'send');   // 고른 답 학습 기록
+      try{ if(window.CsInbox && CsInbox.settle) CsInbox.settle({chat:c.key, callOnly:true}, '카톡으로 보냄'); }catch(e){}
+      _kkoSendPoll(c);
+    }catch(e){
+      if(_kko.chat===c){ c.send={status:'err', text, note:String((e && e.message) || e).slice(0,80)}; }
+    }
+    if(_kko.chat===c) _kkoPickFoot();
+  }
+  function _kkoSendPoll(c){
+    clearTimeout(c.sendT);
+    c.sendT=setTimeout(async()=>{
+      if(_kko.chat!==c || !c.send || !c.send.id) return;
+      try{
+        const res=await fetch(`${SUPABASE_URL}/rest/v1/kakao_outbox?id=eq.${c.send.id}&select=status,note`,{headers:_sbHeaders(),cache:'no-store'});
+        const j=await res.json();
+        if(_kko.chat!==c || !c.send) return;
+        if(Array.isArray(j) && j[0]){ c.send.status=j[0].status; c.send.note=j[0].note||''; }
+      }catch(e){}
+      _kkoPickFoot();
+      if(c.send.status==='wait' || c.send.status==='sending') _kkoSendPoll(c);
+      else if(c.send.status==='sent'){ c.dsig=''; setTimeout(()=>{ if(_kko.chat===c) kkoChatLoad(); }, 1500); }   // 보낸 글이 대화에 보이게
+    }, 4000);
+  }
+  async function kkoSendCancel(){
+    const c=_kko.chat;
+    if(!c || !c.send || !c.send.id) return;
+    try{
+      const res=await fetch(`${SUPABASE_URL}/rest/v1/kakao_outbox?id=eq.${c.send.id}&status=eq.wait`,{method:'PATCH',headers:_sbHeaders({'Prefer':'return=representation'}),body:JSON.stringify({status:'cancel', done_at:new Date().toISOString()})});
+      const j=await res.json().catch(()=>[]);
+      if(Array.isArray(j) && j.length) c.send.status='cancel';
+      else{ const m=document.querySelector('#kkoChatFoot .kko-send-st'); if(m) m.textContent='이미 보내는 중이라 취소가 안 돼요'; return; }
+    }catch(e){}
+    _kkoPickFoot();
+  }
   /* ===== 처리할 일 [처리함] (2026-11-24 사장님 "만들기") =====
      직원이 손으로 할 일(수거 접수 · 환불 · 입금 확인 …)을 끝내고 결과를 고르면 할 일이 닫히고, 고른 결과에 맞는 완료 안내를 에이전트가 준비한다.
      안내 글 = faq.json done (할 일 종류마다) · 서버 POST /cs/kakao-done (사무실 인터넷에서만, 적기만) · 고객에게 보내는 것은 kakao-send(꺼져 있음 — drafts.sendOff) */
@@ -19091,6 +19160,7 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
     const c=_kko.chat, o=c && c.pickList[i];
     if(!o || o.off) return;
     c.pick={key:o.key, source:o.source, text:o.text, base:o.text, intent:o.intent||'', faqId:o.faqId||''};
+    if(c.send && !/^(wait|sending|posting)$/.test(c.send.status)) c.send=null;
     c.pickTouched=true; c.dsig='';
     _kkoChatPaint(false);
     // PC 는 바로 고쳐 쓸 수 있게 칸으로 (휴대폰은 키보드가 올라와 가려서 그대로)
@@ -19116,10 +19186,21 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
     const w=document.getElementById('kkoPickWarn');
     if(w) w.textContent=hole.length ? `${hole.join(' · ')} 칸을 채워 주세요` : cut ? '(번호) · (링크) 자리를 채워 주세요' : '';
     const link=c.link||'';
-    const foot=canCopy
-      ? `<button type="button" class="kko-chat-copy" onclick="kkoDraftCopy(this,false)">복사</button>`
-        + `<a class="kko-chat-open" href="${_kkoEsc(link)}" target="_blank" rel="noopener" onclick="kkoDraftCopy(this,true)">복사하고 파트너센터 열기 ↗</a>`
-        + `<span id="kkoChatMsg" aria-live="polite">파트너센터 입력칸에 붙여 넣고 보내요 — 거기서 열면 읽음 처리돼요</span>`
+    // 카톡으로 바로 보내기 (11-30 사장님 "너가 추천해주는 답변 선택 후 보내기 누르면 보낼 수 있게") — 대화를 불러온 방만 (본 마지막 글 번호가 있어야 함)
+    const sd=c.send, lines=(c.data && Array.isArray(c.data.lines)) ? c.data.lines : [];
+    const busy=sd && (sd.status==='wait' || sd.status==='sending' || sd.status==='posting');
+    const sentSame=sd && sd.status==='sent' && _kkoPickNorm(sd.text)===_kkoPickNorm(t);
+    const canSend=canCopy && lines.length && lines[lines.length-1].id && !busy && !sentSame;
+    const stH=!sd ? '' : busy ? `<span class="kko-send-st" aria-live="polite">카톡으로 보내는 중… 1분 안에 나가요</span><button type="button" class="kko-chat-copy" onclick="kkoSendCancel()">취소</button>`
+      : sd.status==='sent' ? `<span class="kko-send-st" aria-live="polite">카톡으로 보냈어요 ✓</span>`
+      : `<span class="kko-send-st bad" aria-live="polite">${_kkoEsc(_kkoSendWhy(sd))}</span>`;
+    const foot=busy ? stH
+      : canCopy
+      ? (canSend ? `<button type="button" class="kko-chat-send" onclick="kkoSend(this)">카톡으로 보내기</button>` : '')
+        + `<button type="button" class="kko-chat-copy" onclick="kkoDraftCopy(this,false)">복사</button>`
+        + (stH || '')
+        + `<a class="kko-chat-open${canSend ? ' sub' : ''}" href="${_kkoEsc(link)}" target="_blank" rel="noopener" onclick="kkoDraftCopy(this,true)">복사하고 파트너센터 열기 ↗</a>`
+        + (stH ? '' : `<span id="kkoChatMsg" aria-live="polite">${canSend ? '[카톡으로 보내기]를 누르면 이 방에 바로 나가요' : '파트너센터 입력칸에 붙여 넣고 보내요 — 거기서 열면 읽음 처리돼요'}</span>`)
       : `<span class="kko-inp">${t ? '빈 칸을 채우면 복사할 수 있어요' : '답을 고르면 복사할 수 있어요'}</span><a class="kko-chat-open" href="${_kkoEsc(link)}" target="_blank" rel="noopener">파트너센터 열기 ↗</a>`;
     if(foot!==c.fsig){
       const had=fe.contains(document.activeElement);
@@ -19128,7 +19209,7 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
     }
   }
   // 복사할 때 한 줄 — 무엇을 골랐는지(초안 · 예상 답 · 배운 답 · 직접 씀) · 고쳤는지 · 직원 호출 방인지 · 누가
-  function _kkoPickLog(open){
+  function _kkoPickLog(open, how){
     const c=_kko.chat;
     if(!c || !c.draftText) return;
     const text=_kkoPickMask(c.draftText).trim(), k=_kkoPickNorm(text);
@@ -19142,7 +19223,7 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
     const intent=p.intent || (c.pickIntent!=='top' ? c.pickIntent : '') || (x && x.intent) || '';
     let me=''; try{ me=(localStorage.getItem('brightbeed_diary_me')||'').trim().slice(0,40); }catch(e){}
     const row={pid:c.pid, chat_id:c.chatId, brand:c.brand||null, intent:intent||null, faq_id:p.faqId||null, source:src, choice_key:p.key||null,
-      text, base_text:base ? _kkoPickMask(base) : null, edited, called:!!(r && _kkoIsStaff(r)), how:open ? 'open' : 'copy', by_name:me||null};
+      text, base_text:base ? _kkoPickMask(base) : null, edited, called:!!(r && _kkoIsStaff(r)), how:how || (open ? 'open' : 'copy'), by_name:me||null};
     // 화면 순서는 바로 반영 (서버 기록은 뒤에서)
     (_kko.picks=_kko.picks||[]).unshift({brand:row.brand, intent:row.intent, faq_id:row.faq_id, source:src, text, edited, created_at:new Date().toISOString()});
     fetch(`${SUPABASE_URL}/rest/v1/kko_picks`,{method:'POST',headers:_sbHeaders({'Prefer':'return=minimal'}),body:JSON.stringify(row),keepalive:true}).catch(()=>{});
