@@ -24,8 +24,12 @@
     var rows = (S.d && S.d.rows) || [];
     if (!rows.length && !S.err) { b.hidden = true; return; }
     b.hidden = false;
-    var h = '<div class="rs-head"><span class="rs-title">🚨 택배 사고접수<small>분실 의심 · 식스샵프로 주문 화면 캡처</small></span><span class="rs-nav"><button type="button" data-ac="re">새로고침</button></span></div>';
+    var h = '<div class="rs-head"><span class="rs-title">🚨 택배 사고접수<small>분실 의심 · 재배송 · 이중 배송 · 식스샵프로 주문 화면 캡처</small></span><span class="rs-nav"><button type="button" data-ac="re">새로고침</button></span></div>';
     if (S.err) h += '<div class="rs-warn">' + esc(S.err) + '</div>';
+    // 이중 배송 (11-30 사장님 "혹시 이중배송되면 우리한테 뜨게 해줘. 고객한테 연락 안올때도 있거든") — 재배송한 분실 건의 처음 택배가 배송 완료됨
+    var dbl = rows.filter(function (r) { return r.double; });
+    if (dbl.length) h += '<div class="rs-warn ac-dbl">⚠ 이중 배송 ' + dbl.length + '건 — 분실로 재배송했는데 처음 택배도 도착했어요. 고객 연락을 기다리지 말고 회수(자동 수거) 접수 · 고객 안내해 주세요: ' + dbl.map(function (r) { return esc(r.label + ' ' + (r.nick || '') + ' ' + (r.orderId || '')); }).join(', ') + '</div>';
+    rows = dbl.concat(rows.filter(function (r) { return !r.double; }));
     if (rows.length) {
       h += '<div class="rs-tblw"><table class="rs-tbl"><thead><tr><th>접수</th><th>브랜드</th><th>고객</th><th>주문번호</th><th>상품</th><th>운송장 · 마지막 단계</th><th>처리</th><th>캡처</th><th></th></tr></thead><tbody>';
       rows.forEach(function (r) {
@@ -36,7 +40,8 @@
           + '<td class="c-order"><span class="rs-inv">' + esc(r.orderId || '-') + '</span>' + (r.market === 'naver-pay' ? '<span class="rs-tag">네이버페이</span>' : '') + (r.err ? '<div class="ac-err">' + esc(r.err) + '</div>' : '') + '</td>'
           + '<td class="c-goods ac-items">' + items + '</td>'
           + '<td class="ac-ship">' + (r.inv ? '<span class="rs-inv">' + esc(r.inv) + '</span>' : '-') + '<div class="ac-items">' + esc(r.last || '') + (r.lastAt ? ' · ' + esc(r.lastAt) : '') + '</div></td>'
-          + '<td>' + (r.act === '재배송' ? '<span class="ac-ref re">재배송</span>' : '<span class="ac-ref ' + (r.refund === '완료' ? 'ok' : 'need') + '">' + (r.refund === '완료' ? '환불 완료' : '환불 필요') + '</span>') + '</td>'
+          + '<td>' + (r.act === '재배송' ? '<span class="ac-ref re">재배송</span>' : '<span class="ac-ref ' + (r.refund === '완료' ? 'ok' : 'need') + '">' + (r.refund === '완료' ? '환불 완료' : '환불 필요') + '</span>')
+          + (r.double ? '<div><span class="ac-ref need">⚠ 이중 배송</span><div class="ac-err">처음 택배 ' + esc(r.double.step || '배송 완료') + (r.double.at ? ' · ' + esc(r.double.at) : '') + ' → 회수 접수</div></div>' : '') + '</td>'
           + '<td>' + cap + '</td><td><button type="button" class="rs-go" data-ac="chat" data-k="' + esc(r.key) + '">대화</button></td></tr>';
       });
       h += '</tbody></table></div>';
