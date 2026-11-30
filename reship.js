@@ -8,7 +8,7 @@
   var S = {drafts: null, defects: null, full: null, marks: {}, mkErr: '', at: 0, err: '', loading: false, ret: null, pick: null, lab: {}, labOut: false};
   var BOX = ['rsBoxCs', 'rsBoxLg'];
   var PKBOX = ['pkBoxCs', 'pkBoxLg'];   // 자동수거 필요 — 재배송 표에서 뺀 따로 카드, CS팀은 사고접수 밑 (11-27 사장님 "자동수거는 따로 빼줘. 사고접수하는것밑에")
-  var ST = {'정보 대기': 'wait', '발송 대기': 'todo', '발송함': 'done', '확인 필요': 'check'};
+  var ST = {'정보 대기': 'wait', '발송 대기': 'todo', '발송함': 'done', '반품처리': 'done', '확인 필요': 'check'};
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); }
   function kst(ms) { return new Date(ms + 9 * 3600000).toISOString().slice(0, 10); }
   function today() { return kst(Date.now()); }
@@ -51,7 +51,7 @@
       + '.rs-st{font-weight:700;border-radius:999px;padding:3px 9px;white-space:nowrap}.rs-st.todo{background:#1f2a37;color:#fff}.rs-st.wait,.rs-st.check{background:#f3f4f6;color:#4b5563}.rs-st.done{background:#f3f4f6;color:#9aa3ad}'
       + '.rs-tag{background:#f3f4f6;color:#6b7280}.rs-tag.ok{background:#f3f4f6;color:#374151}.rs-tag.dev{background:#fff1f0;color:#c0392b}'
       + '.rs-tbl td.rs-act{position:sticky;right:0;background:#fff;box-shadow:-6px 0 8px -8px rgba(20,30,50,.25);display:table-cell;white-space:nowrap}.rs-tbl tr.rs-row:hover td.rs-act{background:#fafbfc}.rs-tbl th:last-child{position:sticky;right:0;background:#fafbfc}'
-      + '.rs-act .rs-go{margin:0 0 4px 4px}.rs-go{border-color:#e3e6eb;color:#374151;padding:3px 9px;font-weight:600}.rs-go:hover{background:#f6f8fb}.rs-cj,.rs-sent{background:#1f2a37;border-color:#1f2a37;color:#fff}.rs-cj:hover,.rs-sent:hover{background:#374151}'
+      + '.rs-act .rs-go{margin:0 0 4px 4px}.rs-go{border-color:#e3e6eb;color:#374151;padding:3px 9px;font-weight:600}.rs-go:hover{background:#f6f8fb}.rs-cj,.rs-sent{background:#1f2a37;border-color:#1f2a37;color:#fff}.rs-cj:hover,.rs-sent:hover{background:#374151}.rs-refund{color:#b42318;border-color:#f5c2bd}.rs-refund:hover{background:#fff1f0}'
       + '.rs-sub{margin:18px 0 8px;padding-top:12px;border-top:1px dashed #e3e6eb;font-size:13.5px;color:#1f2a37}.rs-list{gap:6px}.rs-list .rs-row{padding:8px 10px;border-color:#eceef2}.rs-list .rs-row:hover{background:#fafbfc}'
       + '.rs-warn{background:#fafbfc;color:#4b5563;border:1px solid #eceef2}.rs-hand-box{background:#fff;border-color:#f5c2bd}'
       + '.ac-ref.need{background:#fff1f0;color:#c0392b}.ac-ref.ok,.ac-ref.re{background:#f3f4f6;color:#374151}'
@@ -64,7 +64,7 @@
     var led = ((S.drafts || {}).reship || []).filter(function (r) { return r && r.key; });
     var isToday = day === today();
     var rows = led.filter(function (r) { return r.day === day || (isToday && r.day < day && r.status !== '발송함'); })
-      .map(function (r) { var m = (S.marks || {})[r.id]; return {src: 'led', r: m && m.sent && r.status !== '발송함' ? Object.assign({}, r, {status: '발송함'}) : r}; });
+      .map(function (r) { var m = (S.marks || {})[r.id]; return {src: 'led', r: m && (m.sent || m.refund) && r.status !== '발송함' ? Object.assign({}, r, {status: m.sent ? '발송함' : '반품처리'}) : r}; });
     var seen = {}; led.forEach(function (r) { seen[r.key] = 1; });
     ((S.defects || {}).items || []).forEach(function (d) {
       var k = d.pid + ':' + d.chatId;
@@ -81,12 +81,12 @@
      [오늘] · [📦 재배송 목록] 탭을 걷고 표 하나. 나간 건(발송함)은 안 보임. 재배송을 아직 안 정한 문의(확인 필요)는 표 밑 작은 칸 — 복사 · 엑셀에는 안 들어감 */
   /** 지난 날 "금일 재발송" 약속인데 보냈다는 글이 대화에 없음 (2026-11-26 사장님 "대화내용 분석하던지 아니면 확인 필요로 띄워봐")
       — 표에서 빼 확인 칸으로. [보냈어요] = 발송함, [아직 안 보냄] = 표로 되돌림 */
-  function stale(r) { var m = (S.marks || {})[r.id] || {}; return r.status === '발송 대기' && r.day && r.day < today() && !m.notYet && !m.sent && !m.hand; }
+  function stale(r) { var m = (S.marks || {})[r.id] || {}; return r.status === '발송 대기' && r.day && r.day < today() && !m.notYet && !m.sent && !m.hand && !m.refund; }
   function md(d) { return Number(d.slice(5, 7)) + '/' + Number(d.slice(8, 10)); }
   function checkRows() {
     var t = today();
     var old = fullRows().filter(stale).map(function (r) { return {stale: 1, r: Object.assign({}, r, {summary: '[출고 확인 필요] ' + md(r.day) + '에 재발송하겠다고 답했지만, 보냈다는 글(출고 · 송장)이 대화에 없어요\n' + (r.summary || '')})}; });
-    return old.concat(rowsOf(t).filter(function (x) { return x.r.status === '확인 필요'; }).map(function (x) { var m = (S.marks || {})[x.r.id]; return m && m.sent ? null : x; }).filter(Boolean));
+    return old.concat(rowsOf(t).filter(function (x) { return x.r.status === '확인 필요'; }).map(function (x) { var m = (S.marks || {})[x.r.id]; return m && (m.sent || m.refund) ? null : x; }).filter(Boolean));
   }
   /* 수거 접수 필요 (2026-11-27 사장님 "어제부터 자동수거 필요한것도 상단에 띄워줘. 나가야하는거랑 같이")
      = 반품 현황(/cs/returns, 식스샵프로 반품 · 교환)의 할 일 '수거 접수' + 카톡 자동 수거(/cs/kakao-pickup)의 접수 대기 · 확인 필요.
@@ -158,7 +158,7 @@
   var MK_KEY = 'reship_marks';
   function fullRows() {
     var full = {}; ((S.full || {}).rows || []).forEach(function (r) { full[r.id] = r; });
-    return ((S.drafts || {}).reship || []).map(function (r) { var f = full[r.id] || {}; var m = (S.marks || {})[r.id] || {}; return Object.assign({}, r, {ship: f.ship || null, orderIds: f.orderIds || null, mark: m, status: m.sent ? '발송함' : r.status}); });
+    return ((S.drafts || {}).reship || []).map(function (r) { var f = full[r.id] || {}; var m = (S.marks || {})[r.id] || {}; return Object.assign({}, r, {ship: f.ship || null, orderIds: f.orderIds || null, mark: m, status: m.sent ? '발송함' : m.refund ? '반품처리' : r.status}); });
   }
   /** 사유 한 줄 (2026-11-26 사장님 "사유는 대화내용을 보고 간략하게") — 고객 글 · 우리 약속에서 증상과 처리만 뽑음. 긴 대화는 마우스 올리면 */
   var SYM = [[/장식|큐빅|알(이)?\s*빠|떨어져|떨어졌|분리/, '장식 떨어짐'], [/부러|끊어|깨졌|깨져|파손|휘어|찌그러/, '파손'], [/변색|녹(이)?\s*(슬|생|났)|검게|까매|까맣/, '변색'],
@@ -215,7 +215,7 @@
   /** 나갈 것만 — 확인 필요 · 발송함(직원 대화 · [발송함] · 대화 분석) · 희선님께 넘긴 건 빼고 */
   /** 브랜드별로 묶기 — 브랜드 이름 순, 같은 브랜드 안에서는 원래 순서 (11-27 사장님 "브랜드별로 분류해줘") */
   function byBrand(list, brandOf) { return list.map(function (x, i) { return {x: x, i: i, b: String(brandOf(x) || '')}; }).sort(function (a, b) { return a.b.localeCompare(b.b, 'ko') || a.i - b.i; }).map(function (y) { return y.x; }); }
-  function openRows() { return fullRows().filter(function (r) { return r.status !== '확인 필요' && r.status !== '발송함' && !stale(r) && !(r.mark || {}).hand; }); }
+  function openRows() { return fullRows().filter(function (r) { return r.status !== '확인 필요' && r.status !== '발송함' && r.status !== '반품처리' && !stale(r) && !(r.mark || {}).hand; }); }
   function listView() {
     var rows = openRows().sort(function (a, b) { return (a.status === '정보 대기') - (b.status === '정보 대기') || (a.firstAt || 0) - (b.firstAt || 0); });
     var shipMiss = !S.full;
@@ -270,6 +270,7 @@
         }).join('') + '<td class="rs-act">'
           + (r.ship && r.ship.nm && !m.bk && typeof window.cjbFromReship === 'function' ? '<button type="button" class="rs-go rs-cj" data-id="' + esc(r.id) + '" title="CS 도구 건별 접수 칸에 받는 분 · 주소 · 상품을 채워요 — 접수 · 출력하면 송장번호가 여기 저절로 적혀요">CJ 접수</button>' : '')
           + (r.status === '발송함' ? '' : '<button type="button" class="rs-go rs-sent" data-id="' + esc(r.id) + '">발송함</button>')
+          + (r.status === '발송함' ? '' : '<button type="button" class="rs-go rs-refund" data-id="' + esc(r.id) + '" title="재배송 대신 환불 — 표에서 빼요">반품처리</button>')
           + '<button type="button" class="rs-go rs-hand" data-id="' + esc(r.id) + '" title="표에서 빼고 희선님 PC에 알림">희선님께</button>'
           + '<button type="button" class="rs-go" data-k="' + esc(r.key) + '" title="카카오 채널 대화창 열기">대화</button></td></tr>';
   }
@@ -377,6 +378,23 @@
     } catch (e) { S.mkErr = '발송함으로 적지 못했어요 — ' + ((e && e.message) || e); }
     draw();
   }
+  /* ===== 반품처리 (2026-11-30 희선님 "반품처리 가 추가 되면 좋을거같습니다! 재배송이 아닌 환불로 원하시는 분도 생겨서요")
+     marks[id].refund = {at, by} → 재배송 표 · 복사 · 엑셀 · CJ 자동 연결에서 빠짐. 에이전트 할 일도 닫음(사무실에서만, 안 되면 표시만). */
+  async function refundClick(id) {
+    var r = fullRows().filter(function (x) { return x.id === id; })[0]; if (!r) return;
+    if (!window.confirm((r.label || '') + ' ' + r.kind + ' 건을 재배송 대신 반품(환불)으로 처리할까요?\n(표에서 빠져요 — 환불 · 수거 접수는 각 판매처에서 따로 해 주세요)')) return;
+    var me = ''; try { me = (localStorage.getItem('brightbeed_diary_me') || '').trim().slice(0, 20); } catch (e) { /* noop */ }
+    try {
+      await markSave(id, {refund: {at: Date.now(), by: me}});
+      S.mkErr = '';
+      try { if (window.CsInbox && CsInbox.settle) CsInbox.settle({chat: r.key}, '반품(환불) 처리'); } catch (x) { /* noop */ }
+      try {
+        var base = await loadProxyBase();
+        if (base) await fetch(base + '/cs/kakao-done', {method: 'POST', headers: {'X-Brightbeed-PIN': ghPin(), 'Content-Type': 'application/json', Accept: 'application/json'}, body: JSON.stringify({pid: r.pid, chatId: r.key.split(':')[1], todo: r.todo || '불량 · 오배송 처리', id: 'none', by: (me || '직원') + ' · 반품처리'})});
+      } catch (x) { /* noop — 표에선 이미 빠짐 */ }
+    } catch (e) { S.mkErr = '반품처리로 적지 못했어요 — ' + ((e && e.message) || e); }
+    draw();
+  }
   /* ===== 희선님께 넘기기 (2026-11-26 사장님 "최미주는 희선님이 개입해서 해결할꺼니까 저기서 없애고 희선님한테 알림만 띄워줘")
      marks[id].hand = {to, at} → 표 · 복사 · 엑셀 · 확인 칸에서 빠짐. 희선님 PC 에서만 표 위 빨간 칸 + 크롬 알림(건마다 한 번).
      희선님이 [처리 끝] → hand.done (그대로 표에선 안 보임). */
@@ -427,7 +445,7 @@
     try { var j = await _cjbCall({action: 'list', limit: 80, dv: '01'}); if (j && j.ok) { CJ.rows = j.rows || []; CJ.at = Date.now(); } } catch (e) { return; }
     var rows = (CJ.rows || []).filter(function (b) { return b.invc_no && b.status !== 'failed' && b.status !== 'cancelled' && !b.cancelled_at; });
     var used = {}; Object.keys(S.marks || {}).forEach(function (k) { var m = S.marks[k]; if (m && m.bk) used[m.bk] = k; });
-    var opens = fullRows().filter(function (r) { return r.status !== '발송함' && r.status !== '확인 필요' && !(r.mark || {}).hand; });
+    var opens = fullRows().filter(function (r) { return r.status !== '발송함' && r.status !== '반품처리' && r.status !== '확인 필요' && !(r.mark || {}).hand; });
     for (var i = 0; i < opens.length; i++) {
       var r = opens[i], m = r.mark || {}, s = r.ship || {}, b = null;
       if (m.bk) b = rows.filter(function (x) { return x.id === m.bk; })[0];
@@ -541,6 +559,7 @@
       return;
     }
     if (b.classList.contains('rs-sent')) { hideTip(); sentClick(b.dataset.id); return; }
+    if (b.classList.contains('rs-refund')) { hideTip(); refundClick(b.dataset.id); return; }
     if (b.classList.contains('rs-notyet')) { hideTip(); b.disabled = true; markSave(b.dataset.id, {notYet: Date.now()}).then(function () { S.mkErr = ''; }).catch(function (x) { S.mkErr = '저장하지 못했어요 — ' + ((x && x.message) || x); }).then(draw); return; }
     if (b.dataset.rs === 'copy' || b.dataset.rs === 'csv') {
       if (b.dataset.rs === 'copy') { try { navigator.clipboard.writeText(tsv('\t')).then(function () { b.textContent = '복사했어요'; setTimeout(function () { b.textContent = '표 복사'; }, 1500); }); } catch (x) { /* noop */ } return; }
