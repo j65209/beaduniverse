@@ -192,7 +192,7 @@
     <div class="notes">
       <div class="note dec"><div class="note-h"><label for="mDec">결정 · 할 일 <span class="s">누구나 · 바로 저장</span></label><button type="button" class="btn sm" data-pic="decisions"></button></div>
         <textarea id="mDec" placeholder="- 이름: 할 일" maxlength="50000"></textarea></div>
-      <div class="note mn"><div class="note-h"><label for="mNotes">회의 메모</label><button type="button" class="btn sm" data-pic="notes"></button></div>
+      <div class="note mn"><div class="note-h"><label for="mNotes">회의 메모 <span class="s">예전 공동 칸</span></label><button type="button" class="btn sm" data-pic="notes"></button></div>
         <textarea id="mNotes" placeholder="오늘 나온 이야기, 참고할 점… (사진은 붙여넣기 · 끌어다 놓기)" maxlength="50000"></textarea></div>
     </div>
     <section class="ppl" aria-label="직원별 회의 메모">
@@ -455,14 +455,19 @@
   const dtFiles = ev => !!ev.dataTransfer && [...(ev.dataTransfer.types || [])].includes('Files');
   document.addEventListener('dragover', ev => { if (dtFiles(ev)) { ev.preventDefault(); ev.dataTransfer.dropEffect = 'none'; } });
   document.addEventListener('drop', ev => { if (dtFiles(ev)) ev.preventDefault(); });
-  // 칸을 안 누르고 붙여넣어도 회의 메모에
+  // 칸을 안 누르고 붙여넣으면 내 이름 칸에
   document.addEventListener('paste', ev => {
     if (ev.defaultPrevented || $('app').hidden || EDS().some(x => x.has(ev.target))) return;
     const fs = MtgShots.filesOf(ev.clipboardData); if (!fs.length) return;
-    ev.preventDefault(); ED.notes.addFiles(fs);
+    const to = ED['p:' + ME()] || (notesOn(S.wk) ? ED.notes : ED.decisions);
+    ev.preventDefault(); to.addFiles(fs);
   });
   function setField(f, v) { ED[f].value = v || ''; }
-  function paintText() { const e = est(S.wk); renderPeople(); Object.keys(ED).forEach(f => setField(f, fv(e, f))); COLS.layout(); setSt(isDirty(e) ? 'saving' : ''); }
+  // 공동 '회의 메모' 칸은 2026-12-01 사장님 "회의 메모 공동은 삭제하고 직원들 이름만 살려줘" 로 걷어냄.
+  // 저장소 notes 는 지우지 않고, 그 전 주(11월 4주차 등)에 적힌 글만 보이게 남긴다
+  const NOTES_UNTIL = '2026-12-02';
+  const notesOn = wk => wk < NOTES_UNTIL && !!fv(est(wk), 'notes').trim();
+  function paintText() { const e = est(S.wk); document.querySelector('.note.mn').hidden = !notesOn(S.wk); renderPeople(); Object.keys(ED).forEach(f => setField(f, fv(e, f))); COLS.layout(); setSt(isDirty(e) ? 'saving' : ''); }
   // 기준본 = 화면에 실제로 들어간 글. 한글 조합 중이면 남의 글이 나중에 들어가는데, 먼저 '본 것'으로 치면 다음 저장에서 그 줄이 지워진다 (2026-11-25)
   function adopt(e, f, v) {
     if (S.wk !== e.wk || !ED[f]) { e.base[f] = e.val[f] = v || ''; if (S.wk === e.wk && isP(f) && (v || '').trim()) paintText(); return; }
@@ -564,7 +569,7 @@
     const e = est(S.wk), notes = e.val.notes.trim(), dec = e.val.decisions.trim();
     const out = [`[${weekName(S.wk)} · ${range(S.wk)}] 주간 회의`];
     if (dec) out.push('', '■ 결정 · 할 일', MtgShots.plain(dec));
-    if (notes) out.push('', '■ 회의 메모', MtgShots.plain(notes));
+    if (notes && notesOn(S.wk)) out.push('', '■ 회의 메모', MtgShots.plain(notes));
     const pp = weekPeople(S.wk).map(x => [x.name, fv(e, 'p:' + x.name).trim()]).filter(x => x[1]);
     if (pp.length) { out.push('', '■ 직원별 메모'); pp.forEach(([n, t]) => out.push('', '▸ ' + n, MtgShots.plain(t))); }
     const txt = out.join('\n');
