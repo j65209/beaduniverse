@@ -186,7 +186,8 @@ async function writeArticle(cfg: Row, token: string, post: Row): Promise<WriteRe
   form.append("subject", encodeURIComponent(post.subject));
   // 본문 HTML 속성값에 큰따옴표가 있으면 403/999 로 거절됨(네이버 답변, 2026-11-20 실제로 겪음) → 작은따옴표로
   let html = String(post.content_html).replace(/=\s*"([^"]*)"/g, "='$1'");
-  const opts = post.options || {};
+  // 카페 줄의 기본값(post_options, 예: 말머리 headid) 위에 글마다의 options 를 덮음
+  const opts = { ...(cfg.post_options || {}), ...(post.options || {}) };
   const images: string[] = post.images || [];
   // 사진 위치: options.image_markers='end' 면 본문 끝에 <img src='#0' /> … 표시를 붙여 글 아래로 (공식 문서엔 없음, 네이버 답변 #110·#111)
   if (opts.image_markers === "end" && images.length && !/<img\s+src='#\d+'/.test(html)) {

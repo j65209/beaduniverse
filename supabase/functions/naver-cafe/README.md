@@ -20,6 +20,8 @@
 - 다른 계정으로 바꾸려면 그 줄에 login_state 를 발급해 연결(연결되면 token_from 은 저절로 비워짐)
 - `/run` 은 시간이 된 줄을 모두 올림, 시험은 `{"force":true,"id":2}` · `/schedule` 도 `{"id":2}`
 - cron_key · client_id/secret 은 1번 줄 것
+- `post_options` = 그 카페 글 기본 옵션(글의 options 가 덮음). 모두의풋살 말머리 '팀원모집 풋살' = headid 170
+- 말머리 번호 찾기: `apis.naver.com/cafe-web/cafe-boardlist-api/v1/cafes/<clubid>/menus/<menuid>/articles?page=1&pageSize=50` 의 headId·headName
 
 ## 자주 쓰는 SQL
 ```sql
