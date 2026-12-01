@@ -28,11 +28,14 @@ const BRANDS: [string, RegExp][] = [
 const PLATFORM_LABEL: Record<string, string> = { wconcept: 'W컨셉', '29cm': '29CM' };
 // 이 지메일의 셀러 계정 브랜드 — W컨셉 셀러 3013187 = 플레이오토 "[코페리] W컨셉", 29CM 은 코페리만 입점.
 // 다른 브랜드가 이 계정으로 들어가면 그 메일은 ① · ② 로 가려진다 (엑셀 파일명 · 상품명)
-// 샤인비드 지메일(shinebead0)에만 쓴다. 브라이트비드 지메일(brightbeed@gmail.com, 12-01 연결)은 브랜드가 여럿이라 기본값 없음 → ① · ② 로 못 가리면 미지정.
 // acct 가 없는 옛 메일 · 옛 스크립트는 샤인비드로 본다.
+// 브라이트비드 지메일(brightbeed@gmail.com, 12-01 연결) = 29CM 리빙 MD · W컨셉 라이프팀과 주고받는 계정 → 아코이하우스
+//   (손 일정도 '[29CM] 월간이구홈 (A.K)' · '[W CONCEPT] 라이프: … (A.H)' 로 아코이). 프로덕트피알 등은 ① · ② 로 가려진다.
 const ACCOUNT_BRAND: Record<string, string> = { '29cm': 'kop', wconcept: 'kop' };
-const SHINE_ACCT = /shinebead0@/i;
-const acctBrand = (m: Msg, platform: string) => (!m.acct || SHINE_ACCT.test(m.acct) ? ACCOUNT_BRAND[platform] : undefined);
+const BRIGHT_BRAND: Record<string, string> = { '29cm': 'akoi', wconcept: 'akoi' };
+const SHINE_ACCT = /shinebead0@/i, BRIGHT_ACCT = /^brightbeed@gmail\.com$/i;
+const acctBrand = (m: Msg, platform: string) =>
+  !m.acct || SHINE_ACCT.test(m.acct) ? ACCOUNT_BRAND[platform] : BRIGHT_ACCT.test(m.acct) ? BRIGHT_BRAND[platform] : undefined;
 
 // 상품 목록 — MD팀 시트 탭(오피스 저장소 mdx_rows, tk = 시트:탭 번호) · 상품명 열(0부터). sixshop-collector ably-cost.ts · home-brands.ts 와 같은 표.
 // 2026-11-20 "구글시트 전부 이전" — 예전엔 구글시트 gviz CSV(숨긴 줄 빠짐)를 읽었다 → 저장소에서 머리글(1행) · 숨긴 줄(mdx_tabs.hidden_rows)을 빼고 읽는다.
@@ -99,7 +102,7 @@ export interface MailEvent { key: string; platform: string; brand: string | null
 
 /** 받은 메일 중 기획전 제안으로 볼 제목 (정산 · 계약 · 문의 답장 · 점검 공지 같은 건 뺀다) */
 const PROPOSAL_RE = /기획전|프로모션|위크|세일|행사|(?<!업)데이(?!트)|페스타|페스티벌|쿠폰|특가|딜|캠페인|홀리데이|블프|블랙\s*프라이데이|이벤트/i;
-const NOT_PROPOSAL_RE = /정산|세금\s*계산서|계약|사업자|양도|주소|로그인|광고\s*계정|오류|반품|교환|CS|입점\s*심사|정책\s*변경|개인정보|점검|시스템|업데이트|배송|물류|약관/i;
+const NOT_PROPOSAL_RE = /자동\s*회신|부재|정산|세금\s*계산서|계약|사업자|양도|주소|로그인|광고\s*계정|오류|반품|교환|CS|입점\s*심사|정책\s*변경|개인정보|점검|시스템|업데이트|배송|물류|약관/i;
 
 function platformOf(m: Msg): string | null {
   const s = `${m.to ?? ''} ${m.from ?? ''} ${m.subject ?? ''}`.toLowerCase();
@@ -144,6 +147,8 @@ export function parseRange(text: string, sentAt?: string): [string, string] | nu
   for (const m of text.matchAll(re)) {
     const [m1, d1, m2, d2] = [+m[1], +m[2], +m[3], +m[4]];
     if (m1 < 1 || m1 > 12 || m2 < 1 || m2 > 12 || d1 < 1 || d1 > 31 || d2 < 1 || d2 > 31) continue;
+    // 끝 달이 앞 달보다 작으면 해를 넘기는 기간(11·12월 → 1·2월)만 인정 — '11. 27 ~ 10. 28' 같은 메일 속 오타가 1년짜리 기간이 되지 않게
+    if (m2 < m1 && !(m1 >= 11 && m2 <= 2)) continue;
     const y1 = yearOf(m1), y2 = m2 < m1 ? y1 + 1 : y1;
     const s = `${y1}-${pad(m1)}-${pad(d1)}`, e = `${y2}-${pad(m2)}-${pad(d2)}`;
     if (e < s) continue;
