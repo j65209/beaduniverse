@@ -151,7 +151,7 @@ const GAMES=[
    make(){ return shuffle(BALANCE).slice(0,8); }},
   {id:'song',type:'song',icon:'🎵',title:'1초 노래 퀴즈',sub:'조금만 듣고 제목 맞히기',min:15,
    story:'귀를 쫑긋 세우세요. 딱 1초입니다.',
-   rules:['노래를 1초 → 3초 → 5초 → 10초 순서로 조금씩 더 들려줍니다.','제목을 가장 먼저 외친 팀이 점수를 가져갑니다.','빨리 맞힐수록 높은 점수! 1초 200점 · 3초 150점 · 5초 이상 100점.'],
+   rules:['노래를 1초 들려주고 잠시 멈춥니다. 아무도 못 맞히면 3초 → 5초 → 10초로 자동으로 이어집니다.','제목을 가장 먼저 외친 팀이 점수를 가져갑니다.','빨리 맞힐수록 높은 점수! 1초 200점 · 3초 150점 · 5초 이상 100점.'],
    props:'TV 스피커',score:'1초 200 · 3초 150 · 그 뒤 100점'},
   {id:'face',type:'face',icon:'🕵️',title:'누구일까요?',sub:'살짝 보여주고 맞히기',min:10,
    story:'아주 조금만 보여 드립니다. 누구일까요?',
@@ -164,6 +164,8 @@ const GAMES=[
 ];
 /* 1초 노래 퀴즈 — 진행 준비에 유튜브 노래를 넣으면 그걸, 비어 있으면 저작권 걱정 없는 동요 · 캐럴 · 클래식 멜로디를 직접 연주한다 */
 const SONG_LV=[1,3,5,10], SONG_PTS=[200,150,100,100];
+const SONG_WAIT=5000;   // 소리가 끝난 뒤 맞힐 시간 — 아무도 못 맞히면 다음 단계가 자동으로 나온다 (12-01)
+function songWait(st){ if(!st.auto||st.show||!st.play||st.play.stop||st.lv>=SONG_LV.length) return null; return Math.max(0,st.play.at+st.play.sec*1000+2500+SONG_WAIT-Date.now()); }
 const FACE_ZOOM=[6,3.3,1.9,1], FACE_PTS=[200,150,100,50];
 const MELODY=[
   ['동요','나비야','G4 E4 E4:2 F4 D4 D4:2 C4 D4 E4 F4 G4 G4 G4:2 G4 E4 E4 E4 F4 D4 D4 D4 C4 E4 G4 G4 E4 E4 E4:2'],
@@ -500,8 +502,8 @@ function resultView(id){
   </div>`;
 }
 function timerTools(){ return `<span class="ye-timer-tools"><button class="ye-mini" data-a="tToggle">${S.timer&&S.timer.run?'일시정지':'계속'}</button><button class="ye-mini" data-a="tAdd" data-ms="10000">+10초</button></span>`; }
-function teamButtons(action,isOn){ return `<div class="ye-teamtoggles">${S.teams.map((t,i)=>`<button class="${isOn(t)?'is-on':''}" style="--tc:${color(t)}" data-a="${action}" data-t="${t.id}" data-k="${i+1}">${esc(t.name)}<kbd>${i+1}</kbd></button>`).join('')}</div>`; }
-const KEYHELP='<span class="ye-keys">맥북 키보드: <kbd>1</kbd><kbd>2</kbd> 팀 득점 · <kbd>Space</kbd> 듣기 / 더 보기 · <kbd>R</kbd> 다시 듣기 · <kbd>A</kbd> 정답 · <kbd>→</kbd> 다음</span>';
+function teamButtons(action,isOn){ return `<div class="ye-teamtoggles">${S.teams.map((t,i)=>`<button class="${isOn(t)?'is-on':''}" style="--tc:${color(t)}" data-a="${action}" data-t="${t.id}">${esc(t.name)}</button>`).join('')}</div>`; }
+const KEYHELP="";   // 12-01 단축키 뺌 — 마우스(터치)로만 진행
 
 /* ---------- 챕터 1 · 팀 뽑기 ---------- */
 function c1View(){
@@ -583,7 +585,7 @@ function gPrompt(g,st){
     <div class="ye-quiz-top"><span class="ye-badge">${g.unit||'문제'} ${st.i+1} / ${st.items.length}</span>${it.cat?`<span class="ye-tag">${esc(it.cat)}</span>`:''}</div>
     <div class="ye-pr-stage">${promptBody(g,st,it)}</div>
     <div class="ye-pr-ans">${st.show&&it.a?`<span class="ye-answer" data-key="a">${esc(it.a)}</span>`:''}${won?`<span class="ye-wonby" style="--tc:${color(won)}">${esc(won.name)} +100점</span>`:''}</div>
-    ${H()?`<div class="ye-hostbar">${it.a?`<span class="ye-hostlabel">진행자만 보임 · 정답 ${esc(it.a)}</span>`:'<span class="ye-hostlabel">먼저 성공한 팀을 누르세요</span>'}${teamButtons('pWin',t=>st.win[st.i]===t.id)}${st.show?'':`<button class="ye-mini" data-a="pShow" data-k="a">${it.a?'아무도 못 맞힘':'아무도 못 함'}</button>${timerTools()}`}<button class="ye-btn ye-btn-primary" data-a="pNext" data-k="n">${last?'결과 보기':'다음'}</button>${KEYHELP}</div>`:''}
+    ${H()?`<div class="ye-hostbar">${it.a?`<span class="ye-hostlabel">진행자만 보임 · 정답 ${esc(it.a)}</span>`:'<span class="ye-hostlabel">먼저 성공한 팀을 누르세요</span>'}${teamButtons('pWin',t=>st.win[st.i]===t.id)}${st.show?'':`<button class="ye-mini" data-a="pShow">${it.a?'아무도 못 맞힘':'아무도 못 함'}</button>${timerTools()}`}<button class="ye-btn ye-btn-primary" data-a="pNext">${last?'결과 보기':'다음'}</button>${KEYHELP}</div>`:''}
   </div>`;
 }
 const songOn=st=>!!(st.play&&!st.play.stop&&Date.now()<st.play.at+st.play.sec*1000+2500);
@@ -592,19 +594,19 @@ function noItems(msg){ return `<div class="ye-pr"><div class="ye-pr-stage">${sta
 function gSong(g,st){
   const it=st.items[st.i]; if(!it) return noItems('노래가 없습니다');
   const last=st.i===st.items.length-1, w=st.win[st.i], won=w&&teamById(w.t), on=songOn(st), lv=st.lv, pts=SONG_PTS[Math.max(0,lv-1)];
-  const nextSec=SONG_LV[Math.min(lv,SONG_LV.length-1)];
+  const nextSec=SONG_LV[Math.min(lv,SONG_LV.length-1)], wait=songWait(st), waitTxt=wait!=null&&!on?`<b>${Math.ceil(wait/1000)}</b>초 뒤 ${nextSec}초 듣기`:'';
   return `<div class="ye-pr" data-key="${g.id}${st.i}">
     <div class="ye-quiz-top"><span class="ye-badge">노래 ${st.i+1} / ${st.items.length}</span><span class="ye-tag">${esc(it.cat)}</span></div>
     <div class="ye-pr-stage"><div class="ye-song ${on?'is-on':''}" data-key="song"><div class="ye-eq"><i></i><i></i><i></i><i></i><i></i></div>
       ${st.show&&it.yt?`<img class="ye-song-thumb" src="https://i.ytimg.com/vi/${esc(it.yt)}/hqdefault.jpg" alt="">`:''}
-      ${lvDots(SONG_LV,lv,'초')}<p class="ye-song-sub">${st.show?'':lv?`지금 맞히면 <b>${pts}점</b>`:'준비되면 들려 드립니다'}</p></div></div>
+      ${lvDots(SONG_LV,lv,'초')}<p class="ye-song-sub">${st.show?'':lv?`지금 맞히면 <b>${pts}점</b>${waitTxt?' · '+waitTxt:''}`:'준비되면 들려 드립니다'}</p></div></div>
     <div class="ye-pr-ans">${st.show?`<span class="ye-answer" data-key="a">${esc(it.a)}</span>`:''}${won?`<span class="ye-wonby" style="--tc:${color(won)}">${esc(won.name)} +${w.p}점</span>`:''}</div>
     ${H()?`<div class="ye-hostbar"><span class="ye-hostlabel">진행자만 보임 · 정답 ${esc(it.a)}${it.yt?'':' (멜로디)'}</span>
-      ${st.show?'':(lv<SONG_LV.length?`<button class="ye-btn ye-btn-primary" data-a="sPlay" data-k="p">▶ ${nextSec}초 듣기</button>`:'')+(lv?`<button class="ye-mini" data-a="sAgain" data-k="r">다시 듣기</button>`:'')}
+      ${st.show?'':(lv<SONG_LV.length?`<button class="ye-btn ye-btn-primary" data-a="sPlay">▶ ${lv?'바로 '+nextSec+'초 듣기':'시작 · 1초 듣기'}</button>`+(lv&&st.auto?'<button class="ye-mini" data-a="sHold">⏸ 자동 넘김 멈춤</button>':''):'')+(lv?`<button class="ye-mini" data-a="sAgain">다시 듣기</button>`:'')}
       ${lv||st.show?teamButtons('sWin',t=>w&&w.t===t.id):''}
-      ${st.show?`<button class="ye-mini" data-a="sFull" data-k="r">정답 노래 듣기</button>`:`<button class="ye-mini" data-a="sShow" data-k="a">정답 공개</button>`}
+      ${st.show?`<button class="ye-mini" data-a="sFull">정답 노래 듣기</button>`:`<button class="ye-mini" data-a="sShow">정답 공개</button>`}
       <button class="ye-mini" data-a="sStop">소리 멈춤</button>
-      <button class="ye-btn ${st.show?'ye-btn-primary':''}" data-a="sNext" data-k="n">${last?'결과 보기':'다음'}</button>${KEYHELP}</div>`:''}
+      <button class="ye-btn ${st.show?'ye-btn-primary':''}" data-a="sNext">${last?'결과 보기':'다음'}</button>${KEYHELP}</div>`:''}
   </div>`;
 }
 function gFace(g,st){
@@ -617,10 +619,10 @@ function gFace(g,st){
     <div class="ye-pr-ans">${st.show?`<span class="ye-answer" data-key="a">${esc(it.a)}</span>`:''}${won?`<span class="ye-wonby" style="--tc:${color(won)}">${esc(won.name)} +${w.p}점</span>`:''}</div>
     ${st.show&&it.cr?`<p class="ye-credit">사진: ${esc(it.cr)}</p>`:''}
     ${H()?`<div class="ye-hostbar"><span class="ye-hostlabel">진행자만 보임 · 정답 ${esc(it.a)}</span>
-      ${st.show||st.lv>=FACE_ZOOM.length-1?'':`<button class="ye-btn ye-btn-primary" data-a="fMore" data-k="p">조금 더 보여 주기</button>`}
+      ${st.show||st.lv>=FACE_ZOOM.length-1?'':`<button class="ye-btn ye-btn-primary" data-a="fMore">조금 더 보여 주기</button>`}
       ${teamButtons('fWin',t=>w&&w.t===t.id)}
-      ${st.show?'':`<button class="ye-mini" data-a="fShow" data-k="a">정답 공개</button>`}
-      <button class="ye-btn ${st.show?'ye-btn-primary':''}" data-a="fNext" data-k="n">${last?'결과 보기':'다음'}</button>${KEYHELP}</div>`:''}
+      ${st.show?'':`<button class="ye-mini" data-a="fShow">정답 공개</button>`}
+      <button class="ye-btn ${st.show?'ye-btn-primary':''}" data-a="fNext">${last?'결과 보기':'다음'}</button>${KEYHELP}</div>`:''}
   </div>`;
 }
 function gMulti(g,st){
@@ -1233,14 +1235,15 @@ const A={
   c1Dice(el){ const used=S.teams.map(t=>t.name), pool=TEAM_NAMES.filter(n=>!used.includes(n)); commit(s=>{ teamById(el.dataset.t).name=pick(pool); }); },
   c1Done(){ commit(s=>{ s.teams.forEach((t,i)=>{ t.name=String(t.name||'').trim()||TEAM_NAMES[i]; }); nextCh(s,'c1'); }); },
   /* 문제형 */
-  sPlay(){ commit(s=>{ const st=s.g[s.cur.id]; if(st.lv>=SONG_LV.length) return; st.play={n:(st.play?st.play.n:0)+1,sec:SONG_LV[st.lv],at:Date.now()}; st.lv++; }); },
+  sPlay(auto){ commit(s=>{ const st=s.g[s.cur.id]; if(st.lv>=SONG_LV.length) return; if(auto===true&&songWait(st)!==0) return; st.auto=true; st.play={n:(st.play?st.play.n:0)+1,sec:SONG_LV[st.lv],at:Date.now()}; st.lv++; }); },
   sAgain(){ commit(s=>{ const st=s.g[s.cur.id]; if(!st.lv) return; st.play={n:(st.play?st.play.n:0)+1,sec:SONG_LV[st.lv-1],at:Date.now()}; }); },
   sFull(){ commit(s=>{ const st=s.g[s.cur.id]; st.play={n:(st.play?st.play.n:0)+1,sec:15,at:Date.now()}; }); },
-  sStop(){ commit(s=>{ const st=s.g[s.cur.id]; st.play={n:(st.play?st.play.n:0)+1,sec:0,at:Date.now(),stop:true}; }); },
-  sShow(){ commit(s=>{ const st=s.g[s.cur.id]; st.show=true; st.play={n:(st.play?st.play.n:0)+1,sec:15,at:Date.now()}; setFx(s,'reveal'); }); },
+  sHold(){ commit(s=>{ s.g[s.cur.id].auto=false; }); },
+  sStop(){ commit(s=>{ const st=s.g[s.cur.id]; st.auto=false; st.play={n:(st.play?st.play.n:0)+1,sec:0,at:Date.now(),stop:true}; }); },
+  sShow(){ commit(s=>{ const st=s.g[s.cur.id]; st.auto=false; st.show=true; st.play={n:(st.play?st.play.n:0)+1,sec:15,at:Date.now()}; setFx(s,'reveal'); }); },
   sWin(el){ const t=el.dataset.t; commit(s=>{ const st=s.g[s.cur.id], was=st.win[st.i]&&st.win[st.i].t===t;
-    st.win[st.i]=was?null:{t,p:SONG_PTS[Math.max(0,st.lv-1)]}; if(!st.show){ st.show=true; st.play={n:(st.play?st.play.n:0)+1,sec:15,at:Date.now()}; } setFx(s,was?'pass':'ding'); }); },
-  sNext(){ commit(s=>{ const st=s.g[s.cur.id]; st.play=null; if(st.i+1<st.items.length){ st.i++; st.lv=0; st.show=false; } else st.step='result'; }); },
+    st.auto=false;     st.win[st.i]=was?null:{t,p:SONG_PTS[Math.max(0,st.lv-1)]}; if(!st.show){ st.show=true; st.play={n:(st.play?st.play.n:0)+1,sec:15,at:Date.now()}; } setFx(s,was?'pass':'ding'); }); },
+  sNext(){ commit(s=>{ const st=s.g[s.cur.id]; st.play=null; st.auto=false; if(st.i+1<st.items.length){ st.i++; st.lv=0; st.show=false; } else st.step='result'; }); },
   fMore(){ commit(s=>{ const st=s.g[s.cur.id]; if(st.lv<FACE_ZOOM.length-1) st.lv++; setFx(s,'flip'); }); },
   fShow(){ commit(s=>{ const st=s.g[s.cur.id]; st.show=true; setFx(s,'reveal'); }); },
   fWin(el){ const t=el.dataset.t; commit(s=>{ const st=s.g[s.cur.id], was=st.win[st.i]&&st.win[st.i].t===t;
@@ -1333,7 +1336,7 @@ function phaseKey(){
   if(!st||st.step==='result') return '';
   if(g.type==='rps'&&st.at) return 'r'+st.n+'-'+rpsPhase(st);
   if(g.type==='bomb'&&st.lit) return 'b'+st.r+'-'+(bombBoomed(st)?'boom':'lit');
-  if(g.type==='song'&&st.play) return 's'+st.i+'-'+st.play.n+'-'+(songOn(st)?'on':'off');
+  if(g.type==='song'&&st.play){ const w=songWait(st); return 's'+st.i+'-'+st.play.n+'-'+(songOn(st)?'on':'off')+(w!=null?'-'+Math.ceil(w/1000):''); }
   if(g.type==='wheel'&&st.at) return 'w'+st.cur+'-'+(Date.now()>=st.at+WHEEL_MS?'done':'spin');
   return '';
 }
@@ -1362,6 +1365,7 @@ function tick(){
     if(st&&g.type==='bomb'&&st.lit&&!bombBoomed(st)&&now>=L.nextBeep){ const el=now-st.litAt; L.nextBeep=now+(el<12000?700:el<22000?450:260); Snd.play('tick'); const b=root.querySelector('.ye-bomb'); if(b) b.classList.toggle('is-hot',el>=12000); }
     if(st&&g.type==='ten'&&st.phase==='run'){ const span=root.querySelector('[data-ten]'); if(span){ const e=now-st.at, t=e<3000?(e/1000).toFixed(2):'? ? ?'; if(span.textContent!==t) span.textContent=t; } }
     if(g&&g.mode==='draw'&&H()) flushDraw(false);
+    if(st&&g.type==='song'&&H()&&songWait(st)===0&&now-(L.songAuto||0)>1500){ L.songAuto=now; A.sPlay(true); }
   }
 }
 function idleSoon(){ document.body.classList.remove('ye-idle'); clearTimeout(L.idleT); L.idleT=setTimeout(()=>document.body.classList.add('ye-idle'),3000); }
@@ -1391,16 +1395,12 @@ function bind(){
   root.addEventListener('click',e=>{ const el=e.target.closest('[data-a]'); if(!el||!root.contains(el)||el.disabled) return; Snd.unlock(); const f=A[el.dataset.a]; if(f) f(el,e); });
   root.addEventListener('change',e=>{ const el=e.target; if(el.dataset.bind){ bindPath(el.dataset.bind,el.dataset.num?+el.value:el.value); } else if(el.dataset.c&&C[el.dataset.c]){ C[el.dataset.c](el); } });
   document.addEventListener('pointerdown',()=>{ Snd.unlock(); if(!L.unlocked){ L.unlocked=true; if(L.mode==='stage'&&!viewHidden()) render(); } },{passive:true});
-  /* 맥북 키보드로 진행: 화면에 있는 버튼 중 data-k 가 맞는 것을 누른다 */
+  /* 12-01 단축키 뺌 — 키 입력은 TV 화면 소리 켜기에만 쓴다 */
   document.addEventListener('keydown',e=>{
     if(viewHidden()||e.metaKey||e.ctrlKey||e.altKey) return;
     const tg=e.target, tag=tg&&tg.tagName;
     if(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT'||(tg&&tg.isContentEditable)) return;
-    if(L.mode==='stage'){ if(!L.unlocked){ L.unlocked=true; Snd.unlock(); render(); } return; }
-    const k={' ':'p','ArrowRight':'n','Enter':'n','n':'n','N':'n','a':'a','A':'a','r':'r','R':'r','p':'p','P':'p'}[e.key]||(/^[1-4]$/.test(e.key)?e.key:'');
-    if(!k) return;
-    const b=[...root.querySelectorAll(`[data-k="${k}"]`)].find(x=>!x.disabled&&x.offsetParent!==null);
-    if(b){ e.preventDefault(); b.click(); }
+    if(L.mode==='stage'&&!L.unlocked){ L.unlocked=true; Snd.unlock(); render(); }
   });
   document.addEventListener('paste',e=>{ if(viewHidden()||!H()||L.panel!=='prep') return; const fs=[...((e.clipboardData&&e.clipboardData.files)||[])]; if(fs.length){ e.preventDefault(); addFaces(fs); } });
   root.addEventListener('dragover',e=>{ if(e.target.closest&&e.target.closest('[data-drop]')){ e.preventDefault(); } });
@@ -1408,7 +1408,6 @@ function bind(){
   setInterval(()=>{ if(L.mode==='stage'&&!viewHidden()&&rt.bc) try{ rt.bc.postMessage({ev:'p',m:{}}); }catch(e){} },2000);
   document.addEventListener('pointermove',()=>{ if(L.mode==='stage') idleSoon(); },{passive:true});
   window.addEventListener('resize',()=>{ if(viewHidden()) return; if(root.querySelector('.ye-route')) drawRoute(); fitCanvas(); fitPreview(); });
-  document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&!viewHidden()&&L.mode==='stage'&&!document.fullscreenElement) A.host(); });
   setInterval(tick,100);
   setInterval(poll,2000);
 }
