@@ -98,6 +98,34 @@
   .lock-box { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 26px; width: min(340px, 100%); display: flex; flex-direction: column; gap: 10px; text-align: center }
   .lock-box input { height: 42px; border: 1px solid var(--line); border-radius: 10px; text-align: center; font-size: 18px; letter-spacing: 4px; outline: none } .lock-box .err { color: var(--red); font-size: 12.5px; min-height: 18px }
   .mback { display: none }
+  /* 레이아웃 */
+  #lay { padding: 14px 16px 40px; display: flex; flex-direction: column; gap: 12px }
+  .lay-grid { display: grid; grid-template-columns: 280px 380px minmax(0, 1fr); gap: 14px; align-items: start }
+  .lay-grid > section { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px; min-width: 0 }
+  .lay-h { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 13px } .lay-h span { color: var(--t3); font-size: 12px } .lay-h .btn { margin-left: auto }
+  .pool { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; max-height: calc(100dvh - 230px); overflow: auto }
+  .pool .pg { grid-column: 1 / -1; font-size: 11.5px; font-weight: 700; color: var(--t2); margin-top: 6px }
+  .pool .pt { position: relative; aspect-ratio: 4 / 5; border-radius: 6px; overflow: hidden; background: #f1f3f6; border: 0; padding: 0; cursor: pointer }
+  .pool .pt img { width: 100%; height: 100%; object-fit: cover; display: block }
+  .pool .pt.in { outline: 2px solid var(--ink); outline-offset: -2px } .pool .pt.in::after { content: '배치됨'; position: absolute; left: 4px; top: 4px; font-size: 10px; font-weight: 700; background: var(--ink); color: #fff; border-radius: 4px; padding: 1px 5px }
+  .pool .pt.hid { opacity: .45 }
+  .phone { width: 356px; max-width: 100%; margin: 0 auto; border: 8px solid #111; border-radius: 26px; padding: 10px 8px; background: #fff; position: relative }
+  .lgw { container-type: inline-size; position: relative }
+  .lg { display: grid; grid-auto-flow: row dense; gap: 6px }
+  .lg.c2 { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: calc((100cqw - 6px) / 2 * 1.25) }
+  .lg.c4 { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: calc((100cqw - 18px) / 4 * 1.25) }
+  .lt { position: relative; overflow: hidden; background: #f1f3f6; border-radius: 4px; min-height: 0 }
+  .lt img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none }
+  .lt.w2 { grid-column: span 2 } .lt.h2 { grid-row: span 2 }
+  .lt.out { opacity: .55 } .lt.home::before { content: '메인'; position: absolute; left: 4px; top: 4px; z-index: 1; font-size: 10px; font-weight: 700; background: #e11d48; color: #fff; border-radius: 4px; padding: 1px 5px }
+  .lt.hid::after { content: '숨김 글'; position: absolute; right: 4px; top: 4px; font-size: 10px; background: #fef3c7; color: #92400e; border-radius: 4px; padding: 1px 5px }
+  #canvas .lt { cursor: grab } #canvas .lt.drag { opacity: .3 } #canvas .lt.over { box-shadow: inset 4px 0 0 #4f7fcf }
+  .lt .tb { position: absolute; left: 0; right: 0; bottom: 0; display: flex; gap: 3px; padding: 4px; justify-content: center; background: linear-gradient(transparent, rgba(0,0,0,.6)); opacity: 0; transition: opacity .15s }
+  #canvas .lt:hover .tb, #canvas .lt:focus-within .tb { opacity: 1 }
+  .lt .tb button { height: 24px; min-width: 24px; padding: 0 5px; border: 0; border-radius: 5px; background: rgba(255,255,255,.95); font-size: 11px; font-weight: 700 } .lt .tb button.on { background: var(--ink); color: #fff }
+  .homeline { position: absolute; left: -4px; right: -4px; height: 0; border-top: 2px dashed #e11d48; pointer-events: none } .homeline span { position: absolute; right: 0; top: -18px; font-size: 10.5px; font-weight: 700; color: #e11d48; background: #fff; padding: 0 4px }
+  .lay-empty { grid-column: 1 / -1; padding: 30px 10px; text-align: center; color: var(--t3); font-size: 12.5px }
+  @media (max-width: 1100px) { .lay-grid { grid-template-columns: 1fr } .pool { max-height: 300px; grid-template-columns: repeat(5, minmax(0, 1fr)) } #canvas .lt .tb { opacity: 1 } }
   @media (max-width: 900px) {
     .top { padding: 6px 10px; gap: 6px } .stamp { display: none }
     #app { display: block; padding: 10px } .side { position: static; max-height: none } .plist { max-height: none }
@@ -120,6 +148,7 @@
 <header class="top">
   <a class="back" href="../">← 오피스</a>
   <div class="ttl">공홈 스타일링 · 6A</div>
+  <div class="seg" id="modeSeg"><button data-v="posts" class="on" type="button">글 · 사진</button><button data-v="lay" type="button">레이아웃</button></div>
   <div class="stamp" id="stamp">불러오는 중…</div>
   <div class="top-r">
     <span class="save" id="save"></span>
@@ -139,6 +168,25 @@
     <div class="plist" id="plist"></div>
   </aside>
   <main class="main" id="main"></main>
+</div>
+<!-- 레이아웃 (2026-12-01 사장님 "데스크탑 4열 · 모바일 2열 자유배치 · 업무용 툴에서 레이아웃 수정" · "메인 베스트세트와 전광판 사이 2열 4줄, 모바일 기준") -->
+<div id="lay" hidden>
+  <div class="tip">사진을 <b>끌어서 순서</b>를 바꾸고, 칸마다 <b>가로 2칸 · 세로 2칸</b>으로 크게 만들 수 있어요. 고치면 바로 저장되고 공홈 <a href="https://6ashop.kr/styling" target="_blank" rel="noopener">/styling</a> · 메인 화면에 바로 나와요.
+    <br>메인 화면에는 <b>모바일 기준 위 4줄(2열 × 4줄)</b>까지만 나와요 — 아래 빨간 선 위쪽. 레이아웃이 비어 있으면 올린 순서대로 1칸씩 나와요.</div>
+  <div class="lay-grid">
+    <section class="lay-pool">
+      <div class="lay-h"><b>사진 고르기</b><span id="poolCnt"></span><button class="btn sm" id="addAll" type="button">안 넣은 것 모두 넣기</button></div>
+      <div class="pool" id="pool"></div>
+    </section>
+    <section class="lay-mob">
+      <div class="lay-h"><b>모바일 (2열)</b><span>여기서 끌어서 배치</span><button class="btn sm danger" id="layClear" type="button">비우기</button></div>
+      <div class="phone"><div class="lgw"><div class="lg c2" id="canvas"></div></div></div>
+    </section>
+    <section class="lay-pc">
+      <div class="lay-h"><b>PC (4열) 미리보기</b></div>
+      <div class="lgw"><div class="lg c4" id="pcPrev"></div></div>
+    </section>
+  </div>
 </div>
 <input type="file" id="file" accept="image/*" multiple hidden>
 <div class="toast" id="toast" hidden role="status"></div>
@@ -376,6 +424,110 @@
     if (fs.length) { e.preventDefault(); addFiles(lastPost, fs); toast('붙여넣은 사진을 올려요'); }
   });
 
+  /* ── 레이아웃 (app_kv 'styling_layout:6a' = { cells: [{ k: 글 key, img, w: 1|2, h: 1|2 }] }) ──
+     공홈 블록이 같은 칸 배열을 CSS grid(dense)로 그린다: /styling = PC 4열 · 모바일 2열, 메인 = 모바일 2열 기준 위 4줄. */
+  const LKEY = `styling_layout:${BRAND}`, HOME_ROWS = 4;
+  const L = { cells: [], loaded: false, dirty: false, t: 0, dragI: -1 };
+  async function loadLayout() {
+    const rows = await rest(`app_kv?select=value&key=eq.${encodeURIComponent(LKEY)}`);
+    const v = rows[0] && rows[0].value;
+    L.cells = (v && Array.isArray(v.cells) ? v.cells : []).filter(c => c && c.img).map(c => ({ k: c.k || '', img: c.img, w: c.w === 2 ? 2 : 1, h: c.h === 2 ? 2 : 1 }));
+    L.loaded = true;
+  }
+  function saveLayout() {
+    L.dirty = true; saveState('저장 중…'); clearTimeout(L.t);
+    L.t = setTimeout(async () => {
+      try {
+        await rest('app_kv?on_conflict=key', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify({ key: LKEY, value: { cells: L.cells, by: ME(), at: new Date().toISOString() }, updated_by: '공홈 스타일링 레이아웃 ' + (ME() || '') }) });
+        L.dirty = false; saveState('저장됨 · 공홈에 바로 반영');
+      } catch (e) { saveState('레이아웃 저장 안 됨 — 다시 시도 중', true); L.t = setTimeout(saveLayout, 5000); }
+    }, 400);
+  }
+  // CSS grid 'dense' 와 같은 방식으로 자리 잡기 → 메인(2열 위 4줄)에 들어가는 칸 고르기
+  function pack(cells, cols) {
+    const occ = [], at = [];
+    const free = (r, x, w, h) => { for (let i = r; i < r + h; i++) for (let j = x; j < x + w; j++) if (occ[i] && occ[i][j]) return false; return true; };
+    cells.forEach(c => {
+      const w = Math.min(c.w || 1, cols), h = c.h || 1;
+      for (let r = 0; ; r++) {
+        let done = false;
+        for (let x = 0; x <= cols - w; x++) if (free(r, x, w, h)) {
+          for (let i = r; i < r + h; i++) { occ[i] = occ[i] || []; for (let j = x; j < x + w; j++) occ[i][j] = 1; }
+          at.push({ r, x, w, h }); done = true; break;
+        }
+        if (done) break;
+      }
+    });
+    return at;
+  }
+  const postOf = k => S.posts.find(p => p.id === k);
+  function paintLayout() {
+    const inSet = new Set(L.cells.map(c => c.k + '|' + c.img));
+    // 사진 고르기: 상품별로
+    const groups = {};
+    S.posts.forEach(p => (p.images || []).forEach(u => { const g = p.product_name || '상품 없음'; (groups[g] = groups[g] || []).push({ p, u }); }));
+    let n = 0;
+    $('pool').innerHTML = Object.keys(groups).map(g => `<div class="pg">${esc(g.replace(/^\[[^\]]*\]\s*/, ''))}</div>` + groups[g].map(x => { n++; return `<button class="pt${inSet.has(x.p.id + '|' + x.u) ? ' in' : ''}${x.p.hidden ? ' hid' : ''}" type="button" data-k="${esc(x.p.id)}" data-u="${esc(x.u)}" title="${inSet.has(x.p.id + '|' + x.u) ? '배치됨 — 누르면 빼기' : '누르면 맨 뒤에 넣기'}"><img src="${esc(x.u)}" alt="" loading="lazy"></button>`; }).join('')).join('') || '<div class="lay-empty">먼저 \'글 · 사진\'에서 스타일링 사진을 올려 주세요.</div>';
+    $('poolCnt').textContent = n + '장';
+    const at = pack(L.cells, 2);
+    const tile = (c, i, edit) => {
+      const p = postOf(c.k), home = at[i] && at[i].r + at[i].h <= HOME_ROWS;
+      return `<div class="lt${c.w === 2 ? ' w2' : ''}${c.h === 2 ? ' h2' : ''}${!p || p.hidden ? ' hid' : ''}${edit ? (home ? ' home' : ' out') : ''}" ${edit ? `draggable="true" data-i="${i}" tabindex="0"` : ''}><img src="${esc(c.img)}" alt="" loading="lazy">` +
+        (edit ? `<div class="tb"><button type="button" data-a="mv" data-d="-1" title="앞으로">←</button><button type="button" data-a="w" class="${c.w === 2 ? 'on' : ''}" title="가로 2칸">가로2</button><button type="button" data-a="h" class="${c.h === 2 ? 'on' : ''}" title="세로 2칸">세로2</button><button type="button" data-a="mv" data-d="1" title="뒤로">→</button><button type="button" data-a="x" title="빼기">✕</button></div>` : '') + '</div>';
+    };
+    $('canvas').innerHTML = L.cells.length ? L.cells.map((c, i) => tile(c, i, true)).join('') : '<div class="lay-empty">왼쪽 사진을 눌러 넣거나, \'안 넣은 것 모두 넣기\'</div>';
+    $('pcPrev').innerHTML = L.cells.map((c, i) => tile(c, i, false)).join('');
+    // 메인 경계선 (모바일 2열 위 4줄)
+    const wrap = $('canvas').parentElement; let line = wrap.querySelector('.homeline'); if (line) line.remove();
+    const rows = at.reduce((m, a) => Math.max(m, a.r + a.h), 0);
+    if (rows > HOME_ROWS) {
+      const W = $('canvas').clientWidth, rh = (W - 6) / 2 * 1.25;
+      line = document.createElement('div'); line.className = 'homeline'; line.style.top = (HOME_ROWS * rh + (HOME_ROWS - 0.5) * 6) + 'px'; line.innerHTML = '<span>메인 화면은 여기까지</span>'; wrap.appendChild(line);
+    }
+  }
+  function setMode(m) {
+    [...$('modeSeg').children].forEach(b => b.classList.toggle('on', b.dataset.v === m));
+    $('app').hidden = m !== 'posts'; $('lay').hidden = m !== 'lay'; lsSet('styling_mode', m);
+    if (m === 'lay') paintLayout();
+  }
+  $('modeSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setMode(b.dataset.v); });
+  $('pool').addEventListener('click', e => {
+    const b = e.target.closest('.pt'); if (!b) return;
+    const k = b.dataset.k, u = b.dataset.u, i = L.cells.findIndex(c => c.k === k && c.img === u);
+    if (i >= 0) L.cells.splice(i, 1); else L.cells.push({ k, img: u, w: 1, h: 1 });
+    saveLayout(); paintLayout();
+  });
+  $('addAll').addEventListener('click', () => {
+    const inSet = new Set(L.cells.map(c => c.k + '|' + c.img)); let n = 0;
+    S.posts.filter(p => !p.hidden).forEach(p => (p.images || []).forEach(u => { if (!inSet.has(p.id + '|' + u)) { L.cells.push({ k: p.id, img: u, w: 1, h: 1 }); n++; } }));
+    if (n) { saveLayout(); paintLayout(); toast(n + '장 넣었어요'); } else toast('넣을 사진이 없어요');
+  });
+  $('layClear').addEventListener('click', () => {
+    if (!L.cells.length || !confirm('레이아웃을 비울까요? (사진 · 글은 그대로, 배치만 지워져요)')) return;
+    const keep = L.cells.slice(); L.cells = []; saveLayout(); paintLayout();
+    toast('비웠어요', false, () => { L.cells = keep; saveLayout(); paintLayout(); });
+  });
+  $('canvas').addEventListener('click', e => {
+    const b = e.target.closest('[data-a]'), t = e.target.closest('.lt'); if (!b || !t) return;
+    const i = +t.dataset.i, c = L.cells[i]; if (!c) return;
+    if (b.dataset.a === 'w') c.w = c.w === 2 ? 1 : 2;
+    else if (b.dataset.a === 'h') c.h = c.h === 2 ? 1 : 2;
+    else if (b.dataset.a === 'x') L.cells.splice(i, 1);
+    else if (b.dataset.a === 'mv') { const j = i + (+b.dataset.d); if (j < 0 || j >= L.cells.length) return; L.cells.splice(j, 0, L.cells.splice(i, 1)[0]); }
+    saveLayout(); paintLayout();
+  });
+  // 끌어서 순서 바꾸기 (PC). 휴대폰은 ← → 단추
+  $('canvas').addEventListener('dragstart', e => { const t = e.target.closest('.lt'); if (!t) return; L.dragI = +t.dataset.i; t.classList.add('drag'); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', String(L.dragI)); } catch (er) { /* noop */ } });
+  $('canvas').addEventListener('dragend', () => { L.dragI = -1; [...$('canvas').querySelectorAll('.drag,.over')].forEach(x => x.classList.remove('drag', 'over')); });
+  $('canvas').addEventListener('dragover', e => { if (L.dragI < 0) return; e.preventDefault(); const t = e.target.closest('.lt'); [...$('canvas').querySelectorAll('.over')].forEach(x => { if (x !== t) x.classList.remove('over'); }); if (t) t.classList.add('over'); });
+  $('canvas').addEventListener('drop', e => {
+    if (L.dragI < 0) return; e.preventDefault();
+    const t = e.target.closest('.lt'); const from = L.dragI; let to = t ? +t.dataset.i : L.cells.length;
+    const item = L.cells.splice(from, 1)[0]; if (to > from) to--; L.cells.splice(to, 0, item);
+    L.dragI = -1; saveLayout(); paintLayout();
+  });
+  window.addEventListener('resize', () => { if (!$('lay').hidden) paintLayout(); });
+
   /* ── 잠금 · 시작 ── */
   function isUnlocked() { if (window.__inOffice) return true; return lsGet('brightbeed_unlocked') === '1' && (lsGet('brightbeed_role') === 'master' || lsGet('brightbeed_viewer_ver') === '2') && lsGet('brightbeed_auth_ver') === AUTH_VERSION && !(lsGet('brightbeed_role') === 'master' && lsGet('brightbeed_master_ver') !== MASTER_PIN_VER); }
   async function sha256hex(s) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); }
@@ -389,13 +541,14 @@
   });
   async function start() {
     try {
-      await Promise.all([loadProducts(), loadPosts()]);
+      await Promise.all([loadProducts(), loadPosts(), loadLayout().catch(e => toast('레이아웃을 못 불러왔어요: ' + e.message, true))]);
       $('stamp').className = 'stamp'; $('stamp').textContent = `상품 ${S.prods.filter(p => p.on).length}개 판매중 · 스타일링 ${S.posts.length}개`;
       $('app').hidden = false; if (S.sel && (S.sel === '*' || S.byId[S.sel])) document.body.dataset.m = innerWidth > 900 ? 'list' : 'list'; paint();
+      setMode(lsGet('styling_mode') === 'lay' ? 'lay' : 'posts');
     } catch (e) {
       $('stamp').className = 'stamp bad'; $('stamp').innerHTML = '자료를 못 불러왔어요 — ' + esc(e.message) + ' <button class="btn" id="retry" type="button">다시</button>'; $('retry').onclick = () => { $('stamp').textContent = '불러오는 중…'; start(); }; return;
     }
-    const live = () => { if (!window.OfficeLive || live.on) return; live.on = true; OfficeLive.on(['app_kv'], async () => { if (flushing || Object.keys(pend).length) return; const ae = document.activeElement; if (ae && ae.closest && ae.closest('#main') && ae.dataset.k) return; try { const up = {}; S.posts.forEach(p => { if (p._up) up[p.id] = p._up; }); await loadPosts(); S.posts.forEach(p => { if (up[p.id]) p._up = up[p.id]; }); paint(); } catch (e) { /* 다음에 */ } }); };
+    const live = () => { if (!window.OfficeLive || live.on) return; live.on = true; OfficeLive.on(['app_kv'], async () => { if (flushing || Object.keys(pend).length) return; const ae = document.activeElement; if (ae && ae.closest && ae.closest('#main') && ae.dataset.k) return; try { const up = {}; S.posts.forEach(p => { if (p._up) up[p.id] = p._up; }); await loadPosts(); S.posts.forEach(p => { if (up[p.id]) p._up = up[p.id]; }); if (!L.dirty && L.dragI < 0) await loadLayout(); paint(); if (!$('lay').hidden) paintLayout(); } catch (e) { /* 다음에 */ } }); };
     live(); setTimeout(live, 1500);
   }
   if (isUnlocked()) start(); else { $('lock').hidden = false; setTimeout(() => $('lockPin').focus(), 50); }
