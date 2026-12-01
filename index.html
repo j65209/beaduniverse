@@ -12859,14 +12859,27 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
     /* 홈 — 업무용 툴 5개씩 (팀 카드 두 줄은 '홈 정리' 덩어리 .home-teams) */
     .sub-modules-tools .sub-modules{grid-template-columns:repeat(5,minmax(0,1fr))}
   }
-  /* 업무용 툴 카테고리 (2026-12-01 사장님 "카테고리별로 나누고. 4~6열로 만들고 밑에 쭈욱 나열") — 901~1499 4열 · 1500~1899 5열 · 1900~ 6열, 좁은 화면은 2열 그대로 */
-  @media (min-width:1900px){ .sub-modules-tools .sub-modules{grid-template-columns:repeat(6,minmax(0,1fr))} }
-  .sub-modules-tools .tool-cat{display:flex;align-items:center;gap:8px;margin:20px 0 10px;font-size:13px;font-weight:700;color:var(--text-0)}
-  .sub-modules-tools .sub-modules-eyebrow + .tool-cat,.sub-modules-tools .tool-cat:first-of-type{margin-top:2px}
+  /* 업무용 툴 카테고리 (2026-12-01 사장님 "카테고리별로 나누고" → 같은 날 "4행으로 만들어주고. 설명은 없애고. 그냥 작은 버튼들로")
+     카테고리 하나 = 한 줄(왼쪽 이름 · 오른쪽 작은 버튼들, 넘치면 같은 줄 안에서 줄바꿈). 카드 설명(.sub-module-sub) · 꼬리표는 숨김 — HTML 은 그대로 둠 */
+  .sub-modules-tools{display:grid;grid-template-columns:max-content minmax(0,1fr);column-gap:16px;row-gap:10px;align-items:start}
+  .sub-modules-tools > .sub-modules-eyebrow{grid-column:1/-1;margin-bottom:4px}
+  .sub-modules-tools .tool-cat{grid-column:1;display:flex;align-items:center;gap:6px;min-width:112px;height:34px;margin:0;font-size:13px;font-weight:700;color:var(--text-0);white-space:nowrap}
   .sub-modules-tools .tool-cat-ic{font-size:15px;line-height:1}
   .sub-modules-tools .tool-cat-n{font-size:11px;font-weight:600;color:var(--text-3);font-family:var(--mono)}
-  .sub-modules-tools .tool-cat::after{content:'';flex:1;height:1px;background:var(--line);margin-left:4px}
   .sub-modules-tools .tool-cat[hidden],.sub-modules-tools .tool-cat[hidden] + .sub-modules{display:none}
+  #viewHome .sub-modules-tools .sub-modules{grid-column:2;display:flex;flex-wrap:wrap;gap:6px;margin:0;max-width:none}
+  #viewHome .sub-modules-tools .sub-module{flex-direction:row;align-items:center;gap:6px;height:34px;padding:0 12px 0 10px;border-radius:17px;overflow:visible;white-space:nowrap}
+  #viewHome .sub-modules-tools .sub-module::before{border-radius:inherit}
+  #viewHome .sub-modules-tools .sub-module-icon{width:auto;height:auto;font-size:15px;margin:0}
+  #viewHome .sub-modules-tools .sub-module-title{font-size:13px}
+  #viewHome .sub-modules-tools .sub-module-sub,#viewHome .sub-modules-tools .sub-module-tag{display:none}
+  #viewHome .sub-modules-tools .sub-module .tn-tag{top:-8px;right:-6px;transform:scale(.85);transform-origin:top right}
+  @media (max-width:600px){
+    .sub-modules-tools{grid-template-columns:minmax(0,1fr);row-gap:4px}
+    .sub-modules-tools .tool-cat,#viewHome .sub-modules-tools .sub-modules{grid-column:1}
+    .sub-modules-tools .tool-cat{height:auto;margin-top:6px}
+    #viewHome .sub-modules-tools .sub-modules{margin-bottom:4px}
+  }
   @media (min-width:2300px){
     .hr-duo-top > .hr-phone .hr-phone-list{column-count:2}
   }
