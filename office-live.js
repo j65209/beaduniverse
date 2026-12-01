@@ -52,12 +52,7 @@
     s.timer = setTimeout(function () { run(s); }, wait);
   }
   function drop(s) { var i = subs.indexOf(s); if (i >= 0) subs.splice(i, 1); if (s.timer) clearTimeout(s.timer); }
-  var kvAt = 0;
-  function fire(t) {
-    // 12-01 통신량: app_kv(설정 묶음)는 맥미니가 하루 2천 번 넘게 써서 모든 화면이 따라 읽었다 → 이 화면은 30분에 한 번만 받는다
-    if (t === 'app_kv') { if (Date.now() - kvAt < 30 * 60000) return; kvAt = Date.now(); }
-    subs.slice().forEach(function (s) { if (s.all || s.topics[t]) queue(s, t); });
-  }
+  function fire(t) { subs.slice().forEach(function (s) { if (s.all || s.topics[t]) queue(s, t); }); }
   function wake() {   // 다시 보이면 그동안 밀린 것
     subs.slice().forEach(function (s) { if (dead(s)) drop(s); else if (s.dirty && seen(s)) queue(s, ''); });
   }

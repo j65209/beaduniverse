@@ -128,7 +128,7 @@
   /* 퇴사자 목록 — 로그인한 바깥 화면만, 1분마다 · 다시 볼 때 */
   var rasking = false, rat = 0;
   function rask() {
-    if (rasking || get(KEY) !== '1' || Date.now() - rat < 30 * 60000) return;   // 12-01 통신량: 30분에 한 번
+    if (rasking || get(KEY) !== '1' || Date.now() - rat < 30000) return;
     rasking = true; rat = Date.now();
     fetch(URL_.replace('boss_logout', 'resigned_out'), { headers: { apikey: AK, Authorization: 'Bearer ' + AK }, cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
       if (!Array.isArray(j)) return;
@@ -137,9 +137,9 @@
       tick();
     }).catch(function () { /* 다음 차례에 다시 */ }).then(function () { rasking = false; });
   }
-  function hook() { if (hooked || !window.OfficeLive) return; hooked = true; try { window.OfficeLive.on(['app_kv'], function () { ask(); rask(); }); } catch (e) { /* noop */ } }
+  function hook() { if (hooked || !window.OfficeLive) return; hooked = true; try { window.OfficeLive.on(['app_kv'], function () { ask(); rat = 0; rask(); }); } catch (e) { /* noop */ } }
   if (window.parent === window) {
-    setTimeout(function () { ask(); rask(); }, 500); setInterval(hook, 20000); setInterval(ask, 30 * 60000); setInterval(rask, 60000);   // 12-01 통신량: 묻기는 30분에 한 번
+    setTimeout(function () { ask(); rask(); }, 500); setInterval(function () { hook(); ask(); }, 20000); setInterval(rask, 60000);
     window.addEventListener('load', function () { hook(); });
     document.addEventListener('visibilitychange', function () { if (!document.hidden) { ask(); rask(); } });
   }

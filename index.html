@@ -8,7 +8,7 @@ try{if(window.parent===window&&window.CSS&&CSS.supports('-webkit-touch-callout',
 try{var m=/[?&]app=(design|md|csagent|cs)(&|$)/.exec(location.search);if(m)document.documentElement.classList.add('solo-app','solo-'+m[1])}catch(e){}   /* 디자인팀 · MD팀 · CS팀 새 탭 (홈 카드 → openSoloPage) — 위 막대 없이 그 팀만 */
 if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)){var _vp=document.querySelector('meta[name=viewport]');if(_vp)_vp.content='width=device-width, initial-scale=1.0, maximum-scale=1.0';}</script>
 <title>Bead Universe Co., Ltd. · Office</title>
-<script src="boss-guard.js?v=1201db"></script><script>window.BossGuard||document.write('<script src="boss-guard.js?r='+Date.now()+'"><\/script>')</script><!-- 대표 이름은 대표 PIN 으로만 (boss-guard.js) -->
+<script src="boss-guard.js?v=1201b"></script><script>window.BossGuard||document.write('<script src="boss-guard.js?r='+Date.now()+'"><\/script>')</script><!-- 대표 이름은 대표 PIN 으로만 (boss-guard.js) -->
 <script src="office-undo.js?v=1201db" data-skip="rpc/dlog_|app_kv\?key=eq\.check_ack"></script><!-- 어디서든 되돌리기 (office-undo.js) — 디자인팀 업무일지(dlog_*)는 적는 대로 저장되고 자체 되돌리기가 있어 뺌 · 확인 필요 알림의 '확인했어요'(check_ack)도 목록 안에서 되돌림 -->
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
@@ -17635,10 +17635,10 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
     // 홈이 보일 때만 1분마다 (다른 화면 · 숨은 탭에서는 쉰다)
     _rcvHome.timer = setInterval(() => {
       const home = document.getElementById('viewHome');
-      if(document.visibilityState === 'visible' && home && !home.hidden && Date.now() - _rcvHome.at > 30*60*1000) rcvHomeLoad();
-    }, 60000);   // 12-01 통신량: 30분에 한 번
+      if(document.visibilityState === 'visible' && home && !home.hidden) rcvHomeLoad();
+    }, 60000);
     document.addEventListener('visibilitychange', () => {
-      if(document.visibilityState === 'visible' && Date.now() - _rcvHome.at > 30*60*1000) rcvHomeLoad();
+      if(document.visibilityState === 'visible' && Date.now() - _rcvHome.at > 30000) rcvHomeLoad();
     });
     document.addEventListener('keydown', e => {
       const m = document.getElementById('rcvModal');
@@ -24354,7 +24354,7 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
     //  2026-09-22 박시호 카드 안 뜬 근본 이유가 이 sync 재실행 부재 + 재렌더 부재였음.)
     if(typeof syncStaffAddedFromRemote==='function'){
       syncStaffAddedFromRemote().catch(()=>{});
-      setInterval(()=>{ if(_bbLiveRelax('staffAdded')) syncStaffAddedFromRemote().catch(()=>{}); }, 60000);   // 실제 읽기는 _bbLiveRelax 가 30분에 한 번
+      setInterval(()=>{ if(_bbLiveRelax('staffAdded')) syncStaffAddedFromRemote().catch(()=>{}); }, 60000);
     }
     if(typeof _staffAddedInitRealtime==='function') _staffAddedInitRealtime();
     syncFromRemote();
@@ -34802,7 +34802,7 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
     return list.some(l => l.name === name && l.start <= d && d <= l.end);
   }
   async function _dslLoad(){
-    if(_dsl.loading || Date.now() - _dsl.at < 30*60*1000) return;   // 12-01 통신량: 5분 → 30분
+    if(_dsl.loading || Date.now() - _dsl.at < 5*60*1000) return;
     _dsl.loading = true;
     try{
       const from = _dslAdd(_diaryTodayStr(), -75);
@@ -37159,7 +37159,7 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
   function _lgbLoadDels(){
     if(_lgbDelsP) return _lgbDelsP;
     // 실시간 알림선이 이어져 있으면 지운 줄은 신호로 바로 받으니(bbLiveBoot 가 _lgbDelsAt=1 로) 정기 확인은 5분에 한 번 — 통신량
-    const gap=_lgbDelsOk ? 30*60*1000 : 20000;   // 12-01 통신량: 30분에 한 번 (처음 못 읽었을 때만 20초 뒤 다시)
+    const gap=(_lgbDelsOk && window.OfficeLive && window.OfficeLive.ok()) ? 5*60*1000 : 20000;
     if(_lgbDelsAt && Date.now()-_lgbDelsAt<gap) return Promise.resolve(false);
     const gen=_lgbDelsGen;
     // 전광판은 출고 20일까지만 보이니 그보다 넉넉히 60일 안에 삭제한 것만
@@ -38329,10 +38329,10 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
      새 저장 표를 만들면: DB 트리거 zz_office_live + 아래 표 이름 한 줄. 업무일지 · 출금 · 고정비 · 대표 캘린더 · 금고는 이미 자기 실시간이 있어 여기 없음. */
   const _bbLiveFresh={};            // 깃허브 파일: 이 시각까지는 캐시 말고 원본을 읽는다
   const _bbLiveAt={};
-  // 정기 확인을 지금 할지 — 30분에 한 번 (2026-12-01 사장님: 슈퍼베이스 통신량 줄이기, 연차 · 숨김 · 입사자 30분).
-  // 표가 실제로 바뀌면 알림선 신호로 바로 받는다.
+  // 정기 확인을 지금 할지 — 알림선이 이어져 있으면 5분에 한 번, 끊겨 있으면 예전 주기대로 매번
   function _bbLiveRelax(key){
-    if(Date.now()-(_bbLiveAt[key]||0)<30*60*1000) return false;
+    const on=!!(window.OfficeLive && window.OfficeLive.ok());
+    if(on && Date.now()-(_bbLiveAt[key]||0)<5*60*1000) return false;
     _bbLiveAt[key]=Date.now();
     return true;
   }
@@ -38365,7 +38365,7 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
     // 출고 전광판 — 지운 줄 · 되살린 줄
     L.on(['lg_board_deletes'], ()=>{ if(_lgbDelsAt){ _lgbDelsAt=1; return call(()=>_lgbLoadDels().then(ch=>{ if(ch) _lgbPaint(); })); } });
     // 홈 입고 현황 (모아 입고 · ERP 에서 직접 올린 입고) — 홈을 보고 있을 때만
-    L.on(['erp_rows'], ()=>{ if(_bbLiveShown('viewHome') && Date.now()-_rcvHome.at>30*60*1000) return call(rcvHomeLoad); });   // 12-01 통신량: 맥미니가 1분마다 써서 신호도 30분에 한 번만
+    L.on(['erp_rows'], ()=>{ if(_bbLiveShown('viewHome') && Date.now()-_rcvHome.at>15000) return call(rcvHomeLoad); });
     // 홈 리오더 경보 — ERP 에서 재고를 더하면 바로 빠지게 (11-23)
     L.on(['erp_rows'], ()=>call(reoLiveSoon));
     // CS 기록 · 개선 요청
@@ -59171,7 +59171,7 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
     try{ const v=JSON.parse(localStorage.getItem(UE_LS)||'null'); _ue.saved=(v&&typeof v==='object'&&!Array.isArray(v))?v:{}; }catch(e){ _ue.saved={}; }
     ueObsStart(); ueRefresh();
     uePull();
-    setInterval(uePull,30*60*1000);   // 12-01 통신량: 3분 → 30분
+    setInterval(uePull,3*60*1000);
     document.addEventListener('visibilitychange',()=>{ if(!document.hidden && Date.now()-_ue.lastPull>30000) uePull(); });
     window.addEventListener('beforeunload',e=>{ if(_ue.on && ueDirtyCount()){ e.preventDefault(); e.returnValue=''; } });
     ueTopRender();
@@ -59270,7 +59270,7 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
     <div id="darcBody" class="darc-groups"></div>
   </div>
 </div>
-<script src="office-live.js?v=1201db" defer></script><!-- 실시간 알림선 (office-live.js) -->
+<script src="office-live.js?v=1201b" defer></script><!-- 실시간 알림선 (office-live.js) -->
 <script src="erp-alert.js?v=1201db" defer></script><!-- ERP 문제 알림 (erp-alert.js) -->
 <script src="po-list.js?v=3" defer></script><!-- 발주 상품 리스트 (po-list.js) -->
 <script src="po-map.js?v=5" defer></script><!-- 발주 매핑하기 (po-map.js) -->
@@ -59280,7 +59280,7 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
 <script src="notif-state.js?v=1201db" defer></script><!-- 알림 승인 상태 (notif-state.js) -->
 <script src="notif-ask.js?v=4" defer></script><!-- 알림 허용 안내 — 전 직원, 허용 안 했거나 보이는지 확인 안 한 PC 에 (notif-ask.js) -->
 <script src="tool-new.js?v=3" defer></script><!-- 업무용 툴 새 도구 표시 — 직원마다 눌러 보기 전까지 (tool-new.js, 슈퍼베이스 tool_news) -->
-<script src="notif-call.js?v=1201" defer></script><!-- 알림 확인 요청 — 사장님이 보내면 [확인] 창 (notif-call.js) -->
+<script src="notif-call.js?v=1201b" defer></script><!-- 알림 확인 요청 — 사장님이 보내면 [확인] 창 (notif-call.js) -->
 <script src="office-thumb.js?v=1" defer></script><!-- 작은 사진에 마우스 → 크게 (office-thumb.js) -->
 <script src="check-alert.js?v=1201db" defer></script><!-- 확인 필요 알림 — 전승훈(재고 쪽) · 카톡 직원 호출 · 이미지 · 불량 사진은 CS팀 (check-alert.js) -->
 <script src="cs-inbox.js?v=2" defer></script><!-- CS 알림 대화창 — 희선님 전용 플로팅 · 대표 보기 (11-27, cs-inbox.js) --><script src="kko-urgent.js?v=6" defer></script><script src="reship.js?v=20" defer></script><script src="accident.js?v=4" defer></script><!-- 택배 사고접수 (11-27) --><!-- 재배송 · 교환 · 불량 장부 (11-26) --><!-- 카톡 급한 호출 — 희선님 PC 컴퓨터 알림, 해결될 때까지 되풀이 (kko-urgent.js) -->
