@@ -256,11 +256,11 @@ function normalize(s){
 }
 function readLocal(ls){ try{ const w=JSON.parse(localStorage.getItem(ls)||'null'), j=w&&w.d; return j&&j.v===VER?normalize(j):null; }catch(e){ return null; } }
 /* TV/진행자 · 리허설 여부는 탭마다 따로 기억한다 — 노트북 한 대에서 진행자 탭 + TV 쪽 탭으로 쓸 수 있게 */
-function loadUi(){ const o={}; try{ const s=JSON.parse(localStorage.getItem(UI_KEY)||'{}')||{}; if(typeof s.sound==='boolean') o.sound=s.sound; }catch(e){} try{ if(/[?&]ye=tv(&|$)/.test(location.search)&&!sessionStorage.getItem(UI_KEY+'_mode')) o.mode='stage'; }catch(e){} try{ const m=sessionStorage.getItem(UI_KEY+'_mode'); if(m==='stage'||m==='host') o.mode=m; if(sessionStorage.getItem(UI_KEY+'_reh')==='1') o.rehearsal=true; }catch(e){} return o; }
-function saveUi(){ try{ localStorage.setItem(UI_KEY,JSON.stringify({sound:L.sound})); }catch(e){} try{ sessionStorage.setItem(UI_KEY+'_mode',L.mode); sessionStorage.setItem(UI_KEY+'_reh',L.rehearsal?'1':'0'); }catch(e){} }
+function loadUi(){ const o={}; try{ const s=JSON.parse(localStorage.getItem(UI_KEY)||'{}')||{}; if(typeof s.sound==='boolean') o.sound=s.sound; if(typeof s.pv==='boolean') o.pv=s.pv; }catch(e){} try{ if(/[?&]ye=tv(&|$)/.test(location.search)&&!sessionStorage.getItem(UI_KEY+'_mode')) o.mode='stage'; }catch(e){} try{ const m=sessionStorage.getItem(UI_KEY+'_mode'); if(m==='stage'||m==='host') o.mode=m; if(sessionStorage.getItem(UI_KEY+'_reh')==='1') o.rehearsal=true; }catch(e){} return o; }
+function saveUi(){ try{ localStorage.setItem(UI_KEY,JSON.stringify({sound:L.sound,pv:L.pv})); }catch(e){} try{ sessionStorage.setItem(UI_KEY+'_mode',L.mode); sessionStorage.setItem(UI_KEY+'_reh',L.rehearsal?'1':'0'); }catch(e){} }
 
 let root=null, S=readLocal(LS_KEY)||freshState(), SETUP=readSetup()||freshSetup();
-const L=Object.assign({mode:'host',sound:true,rehearsal:false},loadUi(),{panel:null,real:null,routeShown:null,routeAnim:0,auto:0,synced:false,bound:false,opened:false,peopleJson:'',endedTimer:-1,tickSec:-1,phase:'',nextBeep:0,idleT:0});
+const L=Object.assign({mode:'host',sound:true,rehearsal:false,pv:true},loadUi(),{panel:null,real:null,routeShown:null,routeAnim:0,auto:0,synced:false,bound:false,opened:false,peopleJson:'',endedTimer:-1,tickSec:-1,phase:'',nextBeep:0,idleT:0});
 const rt={chan:null,starting:false,bc:null,wake:null};
 const doc=()=>L.rehearsal?{k:KV_KEY+'_rehearsal',ls:LS_KEY+'_rehearsal'}:{k:KV_KEY,ls:LS_KEY};
 
@@ -1005,6 +1005,7 @@ function view(){
       <h1 class="view-title">2026 송년회<span class="view-title-sub">/ 챕터형 팀 대항전</span></h1>
       <div class="ye-head-tools">
         <button class="ye-tool ${L.panel==='prep'?'is-on':''}" data-a="prep">진행 준비</button>
+        <button class="ye-tool ye-pv-tool ${L.pv?'is-on':''}" data-a="pvToggle" aria-pressed="${L.pv}">TV 미리보기</button>
         <button class="ye-tool" data-a="sound" aria-pressed="${L.sound}">${L.sound?'소리 켬':'소리 끔'}</button>
         <button class="ye-tool" data-a="tvWin" title="맥북에 TV를 연결했을 때 — TV에 띄울 창을 따로 엽니다">TV 창 열기</button>
         <button class="ye-tool ye-tool-primary" data-a="stage">이 창을 TV 화면으로</button>
@@ -1016,11 +1017,24 @@ function view(){
     if(!L.unlocked) out+=`<button class="ye-unlock" data-a="unlock">🔊 소리를 켜려면 이 화면을 한 번 클릭해 주세요</button>`;
   }
   if(H()&&L.panel==='prep') out+=viewPrep();
+  else if(H()&&L.pv) out+=`<div class="ye-split" data-key="split"><div class="ye-main">${S.cur.view==='ch'&&chap(S.cur.id)?viewChapter():viewMap()}</div>${stagePreview()}</div>`;
   else if(S.cur.view==='ch'&&chap(S.cur.id)) out+=viewChapter();
   else out+=viewMap();
   if(S.clearing&&!(H()&&L.panel==='prep')) out+=viewClear();
   return out;
 }
+
+/* 진행자 화면 옆 TV 미리보기 (12-01 사장님 "진행화면이랑 같이 뜨게") — TV 화면을 1600×900 으로 그려 칸에 맞게 줄인다 */
+const PV_W=1600, PV_H=900;
+function stagePreview(){
+  const m=L.mode; let h='';
+  L.mode='stage';
+  try{ h=S.cur.view==='ch'&&chap(S.cur.id)?viewChapter():viewMap(); if(S.clearing) h+=viewClear(); }
+  catch(e){ h=''; }
+  finally{ L.mode=m; }
+  return `<aside class="ye-pv" data-key="pv" aria-label="TV 화면 미리보기"><div class="ye-pv-top"><b>TV 화면</b><small>손님들이 지금 보는 화면</small></div><div class="ye-pv-box" data-pvbox><div class="ye is-stage ye-pv-in" inert>${h}</div></div></aside>`;
+}
+function fitPreview(){ const box=root&&root.querySelector('[data-pvbox]'); if(box&&box.clientWidth) box.style.setProperty('--k',(box.clientWidth/PV_W).toFixed(4)); }
 
 /* 변경분만 고치는 렌더 — 입력 포커스 · 애니메이션을 보존한다 */
 const keyOf=n=>n.nodeType===1?n.getAttribute('data-key'):null;
@@ -1058,6 +1072,7 @@ function render(){
   try{ t.innerHTML=view(); }
   catch(e){ console.error('[송년회] 화면 오류',e); t.innerHTML='<div class="ye-wait"><h3>화면을 그리지 못했습니다</h3><p>새로고침해 주세요.</p></div>'; }
   morph(root,t);
+  fitPreview();
   try{ mediaSync(); }catch(e){ console.error('[송년회] 노래',e); }
   if(root.querySelector('.ye-route')) drawRoute();   // 지도를 벗어나도 L.routeShown 은 남겨 두어, 돌아오면 이어서 달린다
   initCanvas();
@@ -1162,6 +1177,7 @@ const A={
   home(){ B.goHome(); },
   prep(){ L.panel=L.panel==='prep'?null:'prep'; render(); },
   sound(){ L.sound=!L.sound; saveUi(); render(); },
+  pvToggle(){ L.pv=!L.pv; saveUi(); render(); },
   stage(){ L.mode='stage'; L.panel=null; saveUi(); render(); A.fs(); idleSoon(); },
   host(){ L.mode='host'; saveUi(); render(); try{ if(document.fullscreenElement) document.exitFullscreen().catch(()=>{}); }catch(e){} },
   fs(){ try{ const d=document.documentElement; if(!document.fullscreenElement&&d.requestFullscreen) d.requestFullscreen().catch(()=>{}); }catch(e){} },
@@ -1383,7 +1399,7 @@ function bind(){
   root.addEventListener('drop',e=>{ const z=e.target.closest&&e.target.closest('[data-drop]'); if(!z) return; e.preventDefault(); addFaces(e.dataTransfer&&e.dataTransfer.files); });
   setInterval(()=>{ if(L.mode==='stage'&&!viewHidden()&&rt.bc) try{ rt.bc.postMessage({ev:'p',m:{}}); }catch(e){} },2000);
   document.addEventListener('pointermove',()=>{ if(L.mode==='stage') idleSoon(); },{passive:true});
-  window.addEventListener('resize',()=>{ if(viewHidden()) return; if(root.querySelector('.ye-route')) drawRoute(); fitCanvas(); });
+  window.addEventListener('resize',()=>{ if(viewHidden()) return; if(root.querySelector('.ye-route')) drawRoute(); fitCanvas(); fitPreview(); });
   document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&!viewHidden()&&L.mode==='stage'&&!document.fullscreenElement) A.host(); });
   setInterval(tick,100);
   setInterval(poll,2000);
