@@ -1318,9 +1318,12 @@ async function keepAwake(){
     else if(!want&&rt.wake){ const w=rt.wake; rt.wake=null; await w.release(); }
   }catch(e){}
 }
+/* 퇴사자는 송년회 명단 · 주장 후보에서 바로 빠진다 */
+function hiddenSync(){ if(!B.refreshHidden) return; B.refreshHidden().then(ch=>{ if(ch&&!viewHidden()){ if(H()&&S.c1.step==='setup') commit(s=>ensureCaptains(s)); else render(); } }).catch(()=>{}); }
 function poll(){
   keepAwake();
   if(viewHidden()) return;
+  L.pollN2=(L.pollN2||0)+1; if(L.pollN2%15===0) hiddenSync();   // 30초마다 퇴사 명단
   const pj=JSON.stringify(people());
   if(pj!==L.peopleJson){ const had=L.peopleJson; L.peopleJson=pj; if(had) render(); }
   if(document.hidden) return;
@@ -1367,6 +1370,8 @@ window.YearEnd={
     if(L.rehearsal&&!L.opened){ L.opened=true; enterRehearsal(); }
     else { L.opened=true; render(); const d=doc(); B.kvPull(d.k,d.ls,onKv); }
     Promise.resolve().then(B.refreshOrg).catch(()=>{});
+    hiddenSync();
+    if(!L.liveHidden&&window.OfficeLive&&window.OfficeLive.on){ L.liveHidden=true; try{ window.OfficeLive.on(['staff_hidden','staff_added'],()=>hiddenSync()); }catch(e){} }
     setTimeout(()=>{ if(!viewHidden()) render(); },1500);
     if(L.mode==='stage') idleSoon();
   },
