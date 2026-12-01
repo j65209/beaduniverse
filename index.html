@@ -12877,6 +12877,15 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
   #viewHome .sub-modules-tools .sub-module-title{font-size:13px}
   #viewHome .sub-modules-tools .sub-module-sub,#viewHome .sub-modules-tools .sub-module-tag{display:none}
   #viewHome .sub-modules-tools .sub-module .tn-tag{top:-8px;right:-6px;transform:scale(.85);transform-origin:top right}
+  /* 관리자 위치 편집 (toolsLayout) */
+  .sub-modules-tools .tl-bar{display:inline-flex;gap:6px;margin-left:10px;text-transform:none}
+  .sub-modules-tools .tl-btn{font:600 11px/1 inherit;font-family:inherit;padding:5px 10px;border:1px solid var(--line-2,var(--line));border-radius:12px;background:var(--bg-1);color:var(--text-1);cursor:pointer}
+  .sub-modules-tools .tl-btn:hover{background:var(--bg-2)}
+  .sub-modules-tools .tl-btn.tl-save{background:#4f7fcf;border-color:#4f7fcf;color:#fff}
+  .sub-modules-tools .tl-btn[hidden]{display:none}
+  #viewHome .sub-modules-tools.tl-on .sub-modules{min-height:40px;padding:4px;margin:-4px;border-radius:12px;outline:1px dashed rgba(79,127,207,.45);background:rgba(79,127,207,.04)}
+  #viewHome .sub-modules-tools.tl-on .sub-module{cursor:grab;border-style:dashed;transform:none}
+  #viewHome .sub-modules-tools .sub-module.tl-drag{opacity:.35}
   @media (max-width:900px){
     .sub-modules-tools{grid-template-columns:minmax(0,1fr);row-gap:4px}
     .sub-modules-tools .tool-cat,#viewHome .sub-modules-tools .sub-modules{grid-row:auto;grid-column:1}
@@ -38448,6 +38457,7 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
     L.on(['app_kv'], ()=>{
       call(uePull);
       if(typeof loadAgentsMini==='function') call(loadAgentsMini);
+      if(typeof toolsLayoutPull==='function') call(toolsLayoutPull);   // 업무용 툴 배치 (관리자 위치 편집)
     });
     // 메일로 들어온 기획전 · 신청완료 누른 것
     L.on(['md_mail_events','md_mail_marks'], ()=>call(mdMailSignal));
@@ -48331,7 +48341,7 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
       const box = cat.nextElementSibling; if(!box) return;
       const n = Array.from(box.querySelectorAll(':scope > .sub-module')).filter(c=>!c.hidden && getComputedStyle(c).display!=='none').length;
       const nEl = cat.querySelector('.tool-cat-n'); if(nEl) nEl.textContent = n;
-      cat.hidden = !n;
+      cat.hidden = !n && !cat.closest('.tl-on');   // 위치 편집 중엔 빈 카테고리도 보여야 옮겨 넣을 수 있다
     });
   }
   window._refreshModuleCounts=_refreshModuleCounts;
@@ -48444,6 +48454,103 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
       const el=e.target.closest(ITEM_SEL);
       if(el) bump(keyOf(el));
     }, true);
+  })();
+
+  /* ===== 업무용 툴 위치 편집 (2026-12-01 사장님 "관리자가 위치 바꿀 수 있게도 해줘") =====
+     관리자 PIN 화면에만 폴더 제목 줄 [✥ 위치 편집]. 켜면 버튼을 끌어 같은 카테고리 안 · 다른 카테고리로 옮긴다 (그동안 누르기는 막힘).
+     [저장] = 슈퍼베이스 app_kv 'home_tools_layout' {cats:{plan:['m-meeting',…],…}} → 전 직원 화면이 같은 배치 (PC 마다 자리 고정 homeTidy 보다 앞선다).
+     목록에 없는 새 도구는 HTML 에 넣은 카테고리 맨 뒤. [처음 배치로] = HTML 순서로 되돌린 뒤 저장하면 그대로. 다른 PC 는 app_kv 알림 · 창을 다시 볼 때 받아 온다 */
+  (function toolsLayout(){
+    const KV='home_tools_layout', LS='bb_home_tools_layout_v1';
+    const sec=document.querySelector('#viewHome .sub-modules-tools'); if(!sec) return;
+    const keyOf=el=>[...el.classList].find(c=>/^m-/.test(c))||'';
+    const boxes=()=>[...sec.querySelectorAll('.tool-cat')].map(c=>({cat:c.dataset.cat, box:c.nextElementSibling})).filter(x=>x.box && x.box.classList.contains('sub-modules'));
+    const cardsIn=box=>[...box.children].filter(c=>c.classList.contains('sub-module'));
+    const snap=()=>{ const cats={}; boxes().forEach(({cat,box})=>cats[cat]=cardsIn(box).map(keyOf)); return {cats}; };
+    const orig=snap();
+    let cur=null, editing=false, before=null, dragging=null;
+    const recount=()=>{ if(typeof _refreshModuleCounts==='function') _refreshModuleCounts(); };
+    function apply(lay){
+      if(!lay || !lay.cats) return;
+      const byKey={}; boxes().forEach(({box})=>cardsIn(box).forEach(c=>byKey[keyOf(c)]=c));
+      const listed=new Set();
+      boxes().forEach(({cat,box})=>(lay.cats[cat]||[]).forEach(k=>{ const c=byKey[k]; if(c && !listed.has(k)){ box.appendChild(c); listed.add(k); } }));
+      boxes().forEach(({box})=>cardsIn(box).forEach(c=>{ if(!listed.has(keyOf(c))) box.appendChild(c); }));   // 새 도구는 맨 뒤
+      recount();
+    }
+    try{ const c=JSON.parse(localStorage.getItem(LS)||'null'); if(c && c.cats){ cur=c; apply(c); } }catch(e){}
+    async function pull(){
+      if(editing) return;
+      try{
+        const r=await fetch(`${SUPABASE_URL}/rest/v1/app_kv?key=eq.${KV}&select=value`,{headers:_sbHeaders(),cache:'no-cache'});
+        if(!r.ok) return;
+        const a=await r.json(), v=a[0] && a[0].value;
+        if(!v || !v.cats || editing) return;
+        if(JSON.stringify(v.cats)===JSON.stringify(cur && cur.cats)) return;
+        cur=v; try{ localStorage.setItem(LS, JSON.stringify(v)); }catch(e){}
+        apply(v);
+      }catch(e){}
+    }
+    window.toolsLayoutPull=pull;
+    pull();
+    document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) pull(); });
+
+    // 제목 줄 버튼 (관리자만 — master-only 는 직원 화면에서 CSS 로 숨김)
+    const eb=sec.querySelector('.sub-modules-eyebrow');
+    const bar=document.createElement('span'); bar.className='tl-bar master-only';
+    bar.innerHTML='<button type="button" class="tl-btn" data-a="edit">✥ 위치 편집</button>'
+      +'<button type="button" class="tl-btn" data-a="reset" hidden>처음 배치로</button>'
+      +'<button type="button" class="tl-btn" data-a="cancel" hidden>취소</button>'
+      +'<button type="button" class="tl-btn tl-save" data-a="save" hidden>저장</button>';
+    if(eb) eb.appendChild(bar);
+    const btn=a=>bar.querySelector(`[data-a="${a}"]`);
+    function setMode(on){
+      editing=on; sec.classList.toggle('tl-on', on);
+      boxes().forEach(({box})=>cardsIn(box).forEach(c=>{ if(on) c.setAttribute('draggable','true'); else c.removeAttribute('draggable'); }));
+      btn('edit').hidden=on; ['reset','cancel','save'].forEach(a=>btn(a).hidden=!on);
+      recount();
+    }
+    bar.addEventListener('click', async e=>{
+      const b=e.target.closest('.tl-btn'); if(!b) return;
+      e.stopPropagation();
+      const a=b.dataset.a;
+      if(a==='edit'){ if(!isMaster()) return; before=snap(); setMode(true); toast('버튼을 끌어서 옮긴 뒤 [저장]을 누르세요 — 전 직원 화면에 같은 배치로 보여요','ok'); }
+      else if(a==='cancel'){ apply(before); setMode(false); }
+      else if(a==='reset'){ apply(orig); }
+      else if(a==='save'){
+        const v=Object.assign(snap(), {at:Date.now(), by:(localStorage.getItem('brightbeed_diary_me')||'').slice(0,40)});
+        b.disabled=true; b.textContent='저장 중…';
+        try{
+          const r=await fetch(`${SUPABASE_URL}/rest/v1/app_kv?on_conflict=key`,{method:'POST',headers:_sbHeaders({'Prefer':'resolution=merge-duplicates,return=minimal'}),body:JSON.stringify({key:KV, value:v, updated_by:v.by})});
+          if(!r.ok) throw new Error('HTTP '+r.status);
+          cur=v; try{ localStorage.setItem(LS, JSON.stringify(v)); }catch(e2){}
+          setMode(false); toast('✓ 업무용 툴 배치를 저장했어요 — 전 직원 화면에 반영돼요','ok');
+        }catch(err){ toast('저장하지 못했어요 — 다시 눌러 주세요 ('+(err.message||err)+')','err'); }
+        finally{ b.disabled=false; b.textContent='저장'; }
+      }
+    });
+    // 편집 중엔 버튼을 눌러도 도구가 열리지 않게 (누른 기록도 안 셈)
+    document.addEventListener('click', e=>{
+      if(editing && e.target.closest && e.target.closest('.sub-modules-tools .sub-module')){ e.preventDefault(); e.stopPropagation(); }
+    }, true);
+    sec.addEventListener('dragstart', e=>{
+      const c=editing && e.target.closest && e.target.closest('.sub-module'); if(!c) return;
+      dragging=c; c.classList.add('tl-drag');
+      try{ e.dataTransfer.effectAllowed='move'; e.dataTransfer.setData('text/plain', keyOf(c)); }catch(err){}
+    });
+    sec.addEventListener('dragover', e=>{
+      if(!editing || !dragging) return;
+      const box=e.target.closest && e.target.closest('.sub-modules'); if(!box || !sec.contains(box)) return;
+      e.preventDefault();
+      const ref=cardsIn(box).filter(c=>c!==dragging && !c.hidden).find(c=>{
+        const r=c.getBoundingClientRect();
+        return e.clientY < r.top || (e.clientY <= r.bottom && (box.clientWidth > r.width*1.6 ? e.clientX < r.left + r.width/2 : e.clientY < r.top + r.height/2));
+      });
+      if(ref){ if(dragging.nextElementSibling!==ref || dragging.parentNode!==box) box.insertBefore(dragging, ref); }
+      else if(box.lastElementChild!==dragging) box.appendChild(dragging);
+    });
+    sec.addEventListener('drop', e=>{ if(editing) e.preventDefault(); });
+    sec.addEventListener('dragend', ()=>{ if(dragging) dragging.classList.remove('tl-drag'); dragging=null; recount(); });
   })();
 
   /* ===== 관리자 전용 · 고정비용 캘린더 =====
