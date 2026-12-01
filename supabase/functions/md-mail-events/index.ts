@@ -226,6 +226,20 @@ async function checkKey(k: string) {
   if (!cachedKey) cachedKey = (await sb.from('private_kv').select('value').eq('key', 'md_mail_key').single()).data?.value ?? '';
   return !!cachedKey && k === cachedKey;
 }
+// 키 대신 구글 로그인 증명(ScriptApp.getIdentityToken)으로 들어오는 계정 — 'mail' 만 받고, acct 는 증명된 주소로 덮어씀 (12-01 브라이트비드)
+const ID_ACCOUNTS = ['brightbeed@gmail.com'];
+async function idEmail(tok: string): Promise<string | null> {
+  if (!tok) return null;
+  try {
+    const r = await fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(tok));
+    if (!r.ok) return null;
+    const t = await r.json();
+    const email = String(t.email || '').toLowerCase();
+    const iss = String(t.iss || '');
+    if (String(t.email_verified) !== 'true' || !/^(https:\/\/)?accounts\.google\.com$/.test(iss)) return null;
+    return ID_ACCOUNTS.includes(email) ? email : null;
+  } catch { return null; }
+}
 
 const normName = (s: string) => String(s || '').replace(/^\d+\s*월\s*/, '').replace(/[\s_\-·&]+/g, '').replace(/(기획전|프로모션|행사|이벤트)$/, '').toLowerCase();
 // 이름 앞의 'N월' — 한쪽에만 있으면 같은 기획전('11월 이구위크' ↔ '이구위크'), 둘 다 있는데 다르면 다른 기획전
@@ -273,7 +287,11 @@ Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ ok: true, name: 'md-mail-events' });
   let p: any;
   try { p = await req.json(); } catch { return json({ error: 'bad json' }, 400); }
-  if (!(await checkKey(String(p.key || '')))) return json({ error: 'key' }, 401);
+  if (!(await checkKey(String(p.key || '')))) {
+    const who = p.action === 'mail' ? await idEmail(String(p.idToken || '')) : null;
+    if (!who) return json({ error: 'key' }, 401);
+    p.msg = { ...(p.msg || {}), acct: who };
+  }
   await loadProducts();
   if (p.action === 'mail') {
     const evs = parseMail(p.msg || {});

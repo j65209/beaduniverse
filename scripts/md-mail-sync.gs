@@ -4,6 +4,8 @@
  * 설치: 지메일 두 곳에 같은 코드 — 샤인비드 shinebead0@gmail.com (2026-11-12) · 브라이트비드 brightbeed@gmail.com (2026-12-01)
  *   각 계정의 Apps Script 프로젝트 「오피스 기획전 메일 가져오기」. 보낸 계정(acct)으로 함수가 브랜드 기본값을 가른다(샤인비드만 코페리).
  *   접속 키는 코드에 두지 않는다 — 프로젝트 설정 → 스크립트 속성 MD_MAIL_KEY (Supabase private_kv 'md_mail_key' 와 같은 값).
+ *   키가 없으면 구글 로그인 증명(ScriptApp.getIdentityToken)으로 보낸다 — 함수의 ID_ACCOUNTS 에 있는 계정만 통과(브라이트비드).
+ *   이때는 appsscript.json 에 oauthScopes 를 적어야 한다: openid · userinfo.email · https://mail.google.com/ · script.external_request · script.scriptapp
  *   새 버전을 붙여넣으면 setup 을 한 번 더 실행 → 최근 1년 메일을 훑고(5분씩 나눠서, 끝날 때까지 30분마다 이어서) 30분마다 sync.
  *
  * 하는 일: 29CM · W컨셉과 주고받은 메일을 찾아 제목 · 본문 · 첨부(엑셀은 안의 글자)를 Supabase 함수 md-mail-events 로 보낸다.
@@ -20,7 +22,7 @@ const SKIP_FROM = /unsubscribe|no-?reply|newsletter|mailer|notice@|news@/i;
 function key_() { return PropertiesService.getScriptProperties().getProperty('MD_MAIL_KEY') || ''; }
 
 function setup() {
-  if (!key_()) throw new Error('접속 키가 없습니다 — 프로젝트 설정 → 스크립트 속성에 MD_MAIL_KEY 를 넣고 다시 실행하세요.');
+  if (!key_()) ScriptApp.getIdentityToken(); // 키 없는 계정(브라이트비드)은 구글 로그인 증명으로 — 권한 확인만
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'sync') ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('sync').timeBased().everyMinutes(30).create();
   PropertiesService.getScriptProperties().setProperty('backfill', '1');
@@ -64,11 +66,11 @@ function run_(range) {
         });
         const res = UrlFetchApp.fetch(FN_URL, {
           method: 'post', contentType: 'application/json', muteHttpExceptions: true,
-          payload: JSON.stringify({ action: 'mail', key: KEY, msg: {
+          payload: JSON.stringify({ action: 'mail', key: KEY, idToken: KEY ? '' : ScriptApp.getIdentityToken(), msg: {
             id: m.getId(), acct: me, dir: dir, sentAt: m.getDate().toISOString(), subject: m.getSubject(), from: from, to: to, body: m.getPlainBody(), attachments: atts,
           } }),
         });
-        if (res.getResponseCode() === 401) throw new Error('접속 키가 틀립니다 — 스크립트 속성 MD_MAIL_KEY 를 확인하세요.');
+        if (res.getResponseCode() === 401) throw new Error('접속 키가 틀립니다 — 스크립트 속성 MD_MAIL_KEY 를 확인하세요 (키 없는 계정은 함수 ID_ACCOUNTS 확인).');
         if (res.getResponseCode() === 200) { props.setProperty('m_' + m.getId(), '1'); sent++; }
       });
     });
