@@ -211,7 +211,9 @@ function normalize(s){
   ['c1','c7'].forEach(k=>{ out[k]=Object.assign(freshState()[k],s[k]||{}); });
   ['c2','c3','c4','c5','c6','setup'].forEach(k=>delete out[k]);   // 예전 형식의 칸
   out.g=s.g||{};
-  if(!out.c1.cnt2){ if(!out.teams.length) out.c1.count=2; out.c1.cnt2=true; }   // 12-01 사장님 "2팀으로 최대한" — 아직 안 뽑았으면 2팀으로
+  /* 12-01 사장님 "팀은 2개 팀으로" — 늘 2팀. 11-12 시험으로 뽑아 둔 3팀 기록은 버리고 처음부터 */
+  if(!(s.c1&&s.c1.cnt2)&&out.teams.length&&out.teams.length!==2){ const f=freshState(); f.rev=out.rev; return Object.assign(f,{c1:Object.assign(f.c1,{cnt2:true})}); }
+  out.c1.count=2; out.c1.cnt2=true;
   return out;
 }
 function readLocal(ls){ try{ const w=JSON.parse(localStorage.getItem(ls)||'null'), j=w&&w.d; return j&&j.v===VER?normalize(j):null; }catch(e){ return null; } }
@@ -481,8 +483,8 @@ function c1Setup(){
     <section class="ye-sec"><h3>1. 누가 참가하나요?</h3><p class="ye-hint">오피스 조직도에서 가져왔습니다. 빠지는 사람은 눌러서 끄세요.</p>
       ${rosterChips()}
     </section>
-    <section class="ye-sec"><h3>2. 몇 팀으로 나눌까요?</h3>
-      <div class="ye-seg">${[2,3,4].map(n=>`<button class="${c.count===n?'is-on':''}" data-a="c1Count" data-n="${n}">${n}팀</button>`).join('')}</div>
+    <section class="ye-sec"><h3>2. 팀 나누기</h3>
+      <p class="ye-hint"><b>2팀</b>으로 나눕니다.</p>
       <p class="ye-hint">참가자 ${part.length}명 → ${splitSizes(part.length,c.count).join(' · ')}명</p>
     </section>
     <section class="ye-sec"><h3>3. 주장은 누구인가요?</h3>
@@ -838,12 +840,10 @@ function viewPrep(){
   const field=(label,path,val,ph)=>`<label class="ye-field"><span>${esc(label)}</span><input type="text" value="${esc(val||'')}" data-bind="${path}" placeholder="${esc(ph||'')}"></label>`;
   const part=participants(), cnt=S.c1.count, drafted=S.teams.length>0;
   return `<div class="ye-prepwrap">
-    <section class="ye-sec"><h3>참가자 명단 <span class="ye-sum">참가 ${part.length}명 · ${cnt}팀이면 ${splitSizes(part.length,cnt).join(' · ')}명</span></h3>
+    <section class="ye-sec"><h3>참가자 명단 <span class="ye-sum">참가 ${part.length}명 · 2팀 → ${splitSizes(part.length,2).join(' · ')}명</span></h3>
       <p class="ye-hint">오피스 조직도(인사팀)에서 가져왔습니다. 오는 사람만 켜 두세요. 여기서 고른 명단이 1장 팀 뽑기에 그대로 들어갑니다.${drafted?' 팀을 이미 뽑았다면, 바뀐 명단은 진행 기록을 초기화하고 다시 섞을 때 반영됩니다.':''}</p>
       <div class="ye-actions ye-actions-left"><button class="ye-mini" data-a="rosterAll" data-on="1">직원 모두 참가</button><button class="ye-mini" data-a="rosterAll" data-on="0">직원 모두 빼기</button></div>
       ${rosterChips()}
-      <h4 class="ye-gl-title">몇 팀으로 나눌까요?</h4>
-      <div class="ye-seg">${[2,3,4].map(n=>`<button class="${cnt===n?'is-on':''}" data-a="c1Count" data-n="${n}" ${drafted?'disabled':''}>${n}팀</button>`).join('')}</div>
     </section>
     <section class="ye-sec"><h3>TV 연결 순서</h3>
       <p class="ye-hint"><b>맥북 한 대로 진행</b> — 맥북 화면은 진행자용, 큰 TV는 손님용입니다.</p>
@@ -1160,7 +1160,7 @@ const A={
   rosterAll(el){ const on=el.dataset.on==='1', emp=people().filter(p=>!p.ceo).map(p=>p.name);
     commitSetup(c=>{ if(!c.rosterSet){ c.join=(S.c1.join||[]).slice(); c.rosterSet=true; } c.out=on?[]:emp; });
     commit(s=>ensureCaptains(s)); },
-  c1Count(el){ commit(s=>{ s.c1.count=+el.dataset.n; ensureCaptains(s); }); },
+  c1Count(){ commit(s=>{ s.c1.count=2; ensureCaptains(s); }); },
   c1Shuffle(){
     commit(s=>{
       const c=s.c1, part=participants(), ids=TEAM_IDS.slice(0,c.count), capSet=new Set(ids.map(id=>c.captains[id]));
