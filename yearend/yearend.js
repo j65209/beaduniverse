@@ -40,7 +40,6 @@ const SPOT_PAIRS=[['🍎','🍏'],['😀','😎'],['🌕','🌑'],['❤️','�
 const SPOT_SIZES=[[5,8],[5,9],[6,10],[6,10],[6,11],[7,12],[7,12],[7,13]];
 const MEMORY_POOL=['🐶','🐱','🐰','🦊','🐻','🐼','🐯','🦁','🐮','🐷','🐸','🐵','🐔','🐧','🦉','🐢','🐙','🦀','🐟','🦋','🌵','🌻','🍎','🍌','🍇','🍉','🍓','🍕','🍔','🍩','🍦','☕','⚽','🏀','🎸','🎈','🎁','👑','👓','🌂','🔑','🚗','🚲','✈️','🚀','⏰','📷','💡'];
 const FETCH=['빨간색 물건','동전 3개','머리끈','립밤','안경','이어폰','열쇠','볼펜','영수증','휴지 한 장','충전 케이블','파란색 옷을 입은 사람','모자','껌 또는 사탕','오늘 찍은 사진이 있는 휴대폰','팀원 전원의 왼쪽 신발'];
-const BALANCE=[['짜장면','짬뽕'],['탕수육 부먹','탕수육 찍먹'],['산','바다'],['여름','겨울'],['강아지','고양이'],['아침형 인간','저녁형 인간'],['평생 치킨 금지','평생 피자 금지'],['투명 인간 되기','하늘 날기'],['과거로 가기','미래로 가기'],['물냉면','비빔냉면'],['민트초코 찬성','민트초코 반대'],['붕어빵 머리부터','붕어빵 꼬리부터'],['콜라','사이다'],['삼겹살','소고기'],['평생 여름만','평생 겨울만'],['밀떡','쌀떡'],['순대는 소금','순대는 막장'],['아이폰','갤럭시'],['1억 받고 1년 무인도','그냥 지금처럼'],['바퀴벌레와 한 방','쥐와 한 방']];
 const BOMB_TOPICS=['과일 이름','동물 이름','나라 이름','우리나라 도시 이름','치킨 브랜드','빨간색인 것','겨울에 생각나는 것','학교에서 볼 수 있는 것','바다에 사는 것','영화 제목','세 글자 음식','라면 이름','편의점에서 파는 것','운동 종목','악기 이름','꽃 이름'];
 const OX=[
   ['문어의 심장은 3개다',true],['펭귄은 북극에 산다',false],['코알라는 곰의 한 종류다',false],['바나나는 나무가 아니라 풀에서 열린다',true],['번개는 같은 곳에 두 번 치지 않는다',false],['낙타 혹에는 물이 저장되어 있다',false],['금성은 태양계에서 가장 뜨거운 행성이다',true],['태양계에서 가장 큰 행성은 토성이다',false],['상어의 뼈대는 연골로 이루어져 있다',true],['타조의 눈은 뇌보다 크다',true],['오징어의 피는 파란색이다',true],['비행기 블랙박스는 검은색이다',false],['일반 피아노의 건반은 모두 88개다',true],['축구공은 육각형 조각으로만 만들어진다',false],['에펠탑은 여름에 더 높아진다',true],['고양이는 단맛을 느끼지 못한다',true],['소의 위는 네 부분으로 나뉘어 있다',true],['코끼리는 점프를 하지 못한다',true],['사과는 물에 가라앉는다',false],['세계에서 가장 높은 산은 K2다',false],['동지는 1년 중 낮이 가장 짧은 날이다',true],['사람 몸에서 가장 큰 기관은 피부다',true],['세종대왕은 조선의 제4대 왕이다',true],['한글의 기본 자음은 14개다',true],['대한민국의 국화는 장미다',false],['달의 중력은 지구보다 강하다',false],['남극이 북극보다 더 춥다',true],['호주의 수도는 시드니다',false],['캐나다의 수도는 토론토다',false],['돌고래는 포유류다',true],['박쥐는 조류다',false],
@@ -145,11 +144,6 @@ const GAMES=[
    rules:['TV에 나온 것을 찾아 진행자에게 가져옵니다.','가장 먼저 가져온 팀이 100점입니다.','뛰다가 다치지 않게 조심해 주세요.'],
    props:'없음',score:'미션당 100점',
    make(){ return shuffle(FETCH).slice(0,10).map(big=>({big})); }},
-  {id:'balance',type:'multi',icon:'⚖️',title:'이심전심 밸런스',sub:'우리 팀은 한마음',min:10,
-   story:'의논은 금지입니다. 눈빛으로 통하세요.',
-   rules:['TV에 두 가지 선택지가 나옵니다.','의논 없이 진행자의 신호에 맞춰 팀원 전원이 동시에 한쪽을 가리킵니다.','팀원 전원이 같은 쪽이면 100점입니다.'],
-   props:'없음',score:'한마음인 팀마다 100점',
-   make(){ return shuffle(BALANCE).slice(0,8); }},
   {id:'song',type:'song',icon:'🎵',title:'1초 노래 퀴즈',sub:'조금만 듣고 제목 맞히기',min:15,
    story:'귀를 쫑긋 세우세요. 딱 1초입니다.',
    rules:['노래를 1초 들려주고 잠시 멈춥니다. 아무도 못 맞히면 3초 → 5초 → 10초로 자동으로 이어집니다.','제목을 가장 먼저 외친 팀이 점수를 가져갑니다.','빨리 맞힐수록 높은 점수! 1초 200점 · 3초 150점 · 5초 이상 100점.'],
@@ -273,7 +267,7 @@ function faceItems(){
   return shuffle(list).map(f=>Object.assign(f,{fx:22+Math.round(Math.random()*56),fy:12+Math.round(Math.random()*40)}));   // 처음 보이는 곳이 얼굴 한가운데가 아니게 넓게
 }
 const picUrl=p=>B.sbUrl+'/storage/v1/object/public/design-tpl/'+p;
-const DEFAULT_PLAN=['rps','song','act','face','chosung','balance','ox','wheel'];   // 12-01 확정 구성 — 약 2시간
+const DEFAULT_PLAN=['rps','song','act','face','chosung','ox','wheel'];   // 12-01 확정 구성 — 약 2시간
 const gdef=id=>GAMES.find(g=>g.id===id);
 function chapters(){ return [CH1].concat((SETUP.plan||[]).map(gdef).filter(Boolean),[FINAL]).map((c,i)=>Object.assign({},c,{no:i+1})); }
 const chap=id=>chapters().find(c=>c.id===id);
@@ -292,7 +286,9 @@ function freshState(){
 function freshSetup(){ return {rev:0,date:'',place:'',p1:'',p2:'',p3:'',last:'',closing:'',awards:defaultAwards(),finalQ:{q:'',o1:'',o2:'',o3:'',o4:'',a:0},checks:{},plan:DEFAULT_PLAN.slice(),plan2:true,plan3:true,songs:[],faces:[]}; }
 /* 12-01 새 게임(노래 · 누구일까요)을 이미 저장된 게임 구성에도 한 번 끼워 넣는다 — 모든 기기가 같은 규칙이라 결과가 같다 */
 function setupFix(d){ if(d&&!d.plan3){ d=Object.assign({},d,{plan:DEFAULT_PLAN.slice(),plan2:true,plan3:true}); }   /* 12-01 Claude 가 정한 구성으로 한 번 바꿈 (사장님 "너가 만들어서 진행될 수 있게") */
-  if(d&&Array.isArray(d.plan)&&!d.plan2){ const p=d.plan.slice(); [['song','act'],['face','bomb']].forEach(([id,after])=>{ if(p.includes(id)) return; const i=p.indexOf(after); if(i<0) p.push(id); else p.splice(i+1,0,id); }); d=Object.assign({},d,{plan:p,plan2:true}); } return d; }
+  if(d&&Array.isArray(d.plan)&&!d.plan2){ const p=d.plan.slice(); [['song','act'],['face','bomb']].forEach(([id,after])=>{ if(p.includes(id)) return; const i=p.indexOf(after); if(i<0) p.push(id); else p.splice(i+1,0,id); }); d=Object.assign({},d,{plan:p,plan2:true}); }
+  if(d&&Array.isArray(d.plan)&&d.plan.some(id=>!gdef(id))) d=Object.assign({},d,{plan:d.plan.filter(id=>gdef(id))});   // 지운 게임(12-01 이심전심 밸런스)은 저장된 구성에서도 뺀다
+  return d; }
 function readSetup(){ try{ const w=JSON.parse(localStorage.getItem(SET_LS)||'null'); return w&&w.d?Object.assign(freshSetup(),setupFix(w.d)):null; }catch(e){ return null; } }
 function normalize(s){
   const out=Object.assign(freshState(),s);
@@ -484,7 +480,6 @@ function turnTeam(){ const n=S.teams.length; for(let k=0;k<n;k++){ const t=S.tea
 /* ---------- 게임 시작값 · 점수 ---------- */
 const START={
   prompt(g,s){ timerSet(s,(g.secs||20)*1000); return {step:'play',items:g.make(),i:0,show:false,win:{}}; },
-  multi(g,s){ s.timer=null; return {step:'play',items:g.make(),i:0,right:{}}; },
   turn(g,s){ const order=[]; if(!g.pick) s.teams.forEach(t=>t.members.forEach(m=>order.push({t:t.id,m}))); s.timer=null; return {step:g.pick?'pick':'ready',words:shuffle(g.words),w:0,order,o:0,got:{},picks:{}}; },
   rps(g,s){ s.timer=null; return {step:'play',pan:0,n:0,at:0,hand:'',wins:[]}; },
   ox(g,s){ const alive={}; s.teams.forEach(t=>alive[t.id]=t.members.length); timerSet(s,15000); return {step:'play',qs:shuffle(OX).slice(0,10),i:0,show:false,alive}; },
@@ -498,7 +493,6 @@ const SCORE={
   song(st){ const o={}; Object.values(st.win||{}).forEach(w=>{ if(w&&w.t) o[w.t]=(o[w.t]||0)+w.p; }); return o; },
   face(st){ const o={}; Object.values(st.win||{}).forEach(w=>{ if(w&&w.t) o[w.t]=(o[w.t]||0)+w.p; }); return o; },
   prompt(st){ const o={}; Object.keys(st.win).forEach(i=>{ const t=st.win[i]; if(t) o[t]=(o[t]||0)+100; }); return o; },
-  multi(st){ const o={}; Object.keys(st.right).forEach(i=>Object.keys(st.right[i]).forEach(t=>{ if(st.right[i][t]) o[t]=(o[t]||0)+100; })); return o; },
   turn(st,g){ const o={}; Object.keys(st.got).forEach(t=>o[t]=st.got[t]*g.pts); return o; },
   rps(st){ const o={}; st.wins.forEach(t=>{ if(t) o[t]=(o[t]||0)+100; }); return o; },
   ox(st){ const o={}; if(st.step==='result') Object.keys(st.alive).forEach(t=>o[t]=st.alive[t]*100); return o; },
@@ -611,7 +605,7 @@ function c1Naming(){
 function gameView(g,st){
   if(!st) return introCard(g,'gStart');
   if(st.step==='result') return resultView(g.id);
-  return {prompt:gPrompt,multi:gMulti,turn:gTurn,rps:gRps,ox:gOx,bomb:gBomb,ten:gTen,wheel:gWheel,song:gSong,face:gFace}[g.type](g,st);
+  return {prompt:gPrompt,turn:gTurn,rps:gRps,ox:gOx,bomb:gBomb,ten:gTen,wheel:gWheel,song:gSong,face:gFace}[g.type](g,st);
 }
 function spotGrid(it,show){
   const g=it.grid, cells=[`<span class="ye-spot-h"></span>`];
@@ -672,15 +666,6 @@ function gFace(g,st){
       ${teamButtons('fWin',t=>w&&w.t===t.id)}
       ${st.show?'':`<button class="ye-mini" data-a="fShow">정답 공개</button>`}
       <button class="ye-btn ${st.show?'ye-btn-primary':''}" data-a="fNext">${last?'결과 보기':'다음'}</button>${KEYHELP}</div>`:''}
-  </div>`;
-}
-function gMulti(g,st){
-  const it=st.items[st.i], r=st.right[st.i]||{}, last=st.i===st.items.length-1;
-  return `<div class="ye-pr" data-key="${g.id}${st.i}">
-    <div class="ye-quiz-top"><span class="ye-badge">질문 ${st.i+1} / ${st.items.length}</span></div>
-    <div class="ye-pr-stage"><div class="ye-versus"><div><small>왼쪽</small><b>${esc(it[0])}</b></div><span>VS</span><div><small>오른쪽</small><b>${esc(it[1])}</b></div></div></div>
-    <div class="ye-pr-ans">${S.teams.filter(t=>r[t.id]).map(t=>`<span class="ye-wonby" data-key="${t.id}" style="--tc:${color(t)}">${esc(t.name)} +100점</span>`).join('')}</div>
-    ${H()?`<div class="ye-hostbar"><span class="ye-hostlabel">전원 같은 쪽인 팀을 누르세요</span>${teamButtons('mRight',t=>!!r[t.id])}<button class="ye-btn ye-btn-primary" data-a="mNext">${last?'결과 보기':'다음'}</button></div>`:''}
   </div>`;
 }
 const pickN=(g,t)=>Math.min(g.pick,t?t.members.length:1);   // 몸으로 말해요: 팀마다 지정한 2명만 출제
@@ -913,7 +898,7 @@ const SHOW_GAMES=[
     ['그림 · 이모지 퀴즈','그림으로 된 문제 풀기','emoji'],['음식 · 명화 · 국기 퀴즈','사진 보고 이름 맞히기']]],
   ['🙊 몸 · 소리 팀전 (지구오락실 · 신서유기)',[
     ['고요 속의 외침','헤드폰 끼고 입 모양으로 전달'],['이구동성 퀴즈','팀원이 한 글자씩 동시에 외침'],['몸으로 말해요','말 없이 몸으로 설명','act'],
-    ['스피드 퀴즈','한 명만 등지고 설명 듣고 맞히기','back'],['텔레파시 · 이심전심','의논 없이 같은 답 내기','balance'],['그림으로 말해요','그림만 보고 맞히기','draw']]],
+    ['스피드 퀴즈','한 명만 등지고 설명 듣고 맞히기','back'],['텔레파시 · 이심전심','의논 없이 같은 답 내기'],['그림으로 말해요','그림만 보고 맞히기','draw']]],
   ['🗣️ 말놀이 · 리듬 게임 (지구오락실 · 신서유기)',[
     ['아이엠 그라운드','박자 맞춰 이름 부르기'],['훈민정음','외래어 쓰면 탈락'],['쿵쿵따','세 글자 끝말잇기'],['딸기 게임','딸기 개수 박자 맞추기'],
     ['007빵','빵 · 으악 · 피하기'],['369','3 · 6 · 9 에 박수'],['공동묘지','움직이면 탈락'],['이어 말하기 · 폭탄 돌리기','주제 낱말 차례로 외치기','bomb']]],
@@ -1323,8 +1308,6 @@ const A={
   pWin(el){ const t=el.dataset.t; commit(s=>{ const st=s.g[s.cur.id]; st.win[st.i]=st.win[st.i]===t?null:t; st.show=true; s.timer=null; setFx(s,st.win[st.i]?'ding':'pass'); }); },
   pShow(){ commit(s=>{ const st=s.g[s.cur.id]; st.show=true; s.timer=null; setFx(s,'reveal'); }); },
   pNext(){ const g=curG(); commit(s=>{ const st=s.g[s.cur.id]; if(st.i+1<st.items.length){ st.i++; st.show=false; timerSet(s,(g.secs||20)*1000); } else { st.step='result'; s.timer=null; } }); },
-  mRight(el){ const t=el.dataset.t; commit(s=>{ const st=s.g[s.cur.id], r=st.right[st.i]=st.right[st.i]||{}; r[t]=!r[t]; setFx(s,r[t]?'ding':'pass'); }); },
-  mNext(){ commit(s=>{ const st=s.g[s.cur.id]; if(st.i+1<st.items.length) st.i++; else st.step='result'; }); },
   /* 돌아가며 맞히기 */
   tPick(el){ const g=curG(), tid=el.dataset.t, n=el.dataset.n; commit(s=>{ const st=s.g[s.cur.id], t=s.teams.find(x=>x.id===tid); if(!t) return; const p=(st.picks=st.picks||{})[tid]=(st.picks[tid]||[]).slice(), i=p.indexOf(n); if(i>=0) p.splice(i,1); else { p.push(n); while(p.length>pickN(g,t)) p.shift(); } }); },
   tPickGo(){ const g=curG(); commit(s=>{ const st=s.g[s.cur.id]; if(!s.teams.every(t=>(st.picks[t.id]||[]).length===pickN(g,t))) return; const order=[]; for(let r=0;r<g.pick;r++) s.teams.forEach(t=>{ const m=st.picks[t.id][r]; if(m) order.push({t:t.id,m}); }); st.order=order; st.o=0; st.step='ready'; setFx(s,'onair'); }); },
