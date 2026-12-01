@@ -99,7 +99,7 @@
 
   /* ── 회의 글 ── */
   .main { min-width: 0; padding: 14px 16px 40px }
-  .notes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start }
+  .notes { display: grid; grid-template-columns: 1fr; gap: 12px; align-items: start }   /* 결정 · 할 일 맨 위 가로로 길게 → 회의 메모 (2026-12-01 사장님) */
   .note { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 8px }
   .note label { font-weight: 800; font-size: 14.5px; display: flex; align-items: center; gap: 6px }
   .note label .s { font-weight: 500; color: var(--t3); font-size: 12px }
@@ -109,6 +109,8 @@
   .note-h .btn { margin-left: auto }
   .note-h .btn svg { width: 14px; height: 14px }
   .note .memo { min-height: 420px; padding: 8px 10px; font-size: 14.5px }
+  .note.dec .memo { min-height: 140px }
+  .note.mn .memo { min-height: 260px }
 
   /* ── 직원별 회의 메모 (2026-12-01 사장님 "주간 회의록에 직원들 이름 회의 메모 칸 만들어줘") ── */
   .ppl { margin-top: 16px }
@@ -188,10 +190,10 @@
   </nav>
   <main class="main" id="main">
     <div class="notes">
-      <div class="note"><div class="note-h"><label for="mNotes">회의 메모 <span class="s">누구나 · 바로 저장</span></label><button type="button" class="btn sm" data-pic="notes"></button></div>
-        <textarea id="mNotes" placeholder="오늘 나온 이야기, 참고할 점… (사진은 붙여넣기 · 끌어다 놓기)" maxlength="50000"></textarea></div>
-      <div class="note"><div class="note-h"><label for="mDec">결정 · 할 일</label><button type="button" class="btn sm" data-pic="decisions"></button></div>
+      <div class="note dec"><div class="note-h"><label for="mDec">결정 · 할 일 <span class="s">누구나 · 바로 저장</span></label><button type="button" class="btn sm" data-pic="decisions"></button></div>
         <textarea id="mDec" placeholder="- 이름: 할 일" maxlength="50000"></textarea></div>
+      <div class="note mn"><div class="note-h"><label for="mNotes">회의 메모</label><button type="button" class="btn sm" data-pic="notes"></button></div>
+        <textarea id="mNotes" placeholder="오늘 나온 이야기, 참고할 점… (사진은 붙여넣기 · 끌어다 놓기)" maxlength="50000"></textarea></div>
     </div>
     <section class="ppl" aria-label="직원별 회의 메모">
       <div class="ppl-h"><b>직원별 회의 메모</b><span>내 이름 칸에 적어요 · 바로 저장</span></div>
@@ -402,7 +404,7 @@
     btn.addEventListener('mousedown', ev => ev.preventDefault());   // 적던 커서 자리를 잃지 않게
     btn.addEventListener('click', () => ED[f].pick());
   }
-  Object.keys(FEL).forEach((f, i) => makeEd(f, $(FEL[f]), f === 'notes' ? '회의 메모' : '결정 · 할 일', COLS.opts(i), document.querySelector(`[data-pic="${f}"]`)));
+  Object.keys(FEL).forEach((f, i) => makeEd(f, $(FEL[f]), f === 'notes' ? '회의 메모' : '결정 · 할 일', {}, document.querySelector(`[data-pic="${f}"]`)));
 
   /* ── 직원별 칸 ── 오피스 직원 명단(업무일지 · 조직도와 같은 기준)에서 대표 · 벤더를 뺀 사람. 퇴사(숨김)한 사람도 그 주에 적은 글이 있으면 그 주에는 보인다 */
   const BASE_STAFF = [   // 오피스 index.html STAFF (color) — 새 직원 staff_added · 부서 이동 staff_dept_overrides · 숨김 staff_hidden 은 저장소에서
@@ -561,8 +563,8 @@
   $('copyBtn').addEventListener('click', async () => {
     const e = est(S.wk), notes = e.val.notes.trim(), dec = e.val.decisions.trim();
     const out = [`[${weekName(S.wk)} · ${range(S.wk)}] 주간 회의`];
-    if (notes) out.push('', '■ 회의 메모', MtgShots.plain(notes));
     if (dec) out.push('', '■ 결정 · 할 일', MtgShots.plain(dec));
+    if (notes) out.push('', '■ 회의 메모', MtgShots.plain(notes));
     const pp = weekPeople(S.wk).map(x => [x.name, fv(e, 'p:' + x.name).trim()]).filter(x => x[1]);
     if (pp.length) { out.push('', '■ 직원별 메모'); pp.forEach(([n, t]) => out.push('', '▸ ' + n, MtgShots.plain(t))); }
     const txt = out.join('\n');
