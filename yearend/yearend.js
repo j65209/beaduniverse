@@ -164,7 +164,7 @@ const curG=()=>gdef(S.cur.id);
 function freshState(){
   return {
     v:VER,rev:0,cur:{view:'map'},cleared:{},teams:[],adj:{},clearing:null,timer:null,fx:null,openAll:false,
-    c1:{step:'intro',out:[],join:[],count:3,mix:true,captains:{},cards:[],plan:{},turn:0},
+    c1:{step:'intro',out:[],join:[],count:2,cnt2:true,mix:true,captains:{},cards:[],plan:{},turn:0},
     g:{},
     c7:{step:'intro',bets:{},right:{},q:null,award:0,awardShown:{},rank:0},
   };
@@ -177,6 +177,7 @@ function normalize(s){
   ['c1','c7'].forEach(k=>{ out[k]=Object.assign(freshState()[k],s[k]||{}); });
   ['c2','c3','c4','c5','c6','setup'].forEach(k=>delete out[k]);   // 예전 형식의 칸
   out.g=s.g||{};
+  if(!out.c1.cnt2){ if(!out.teams.length) out.c1.count=2; out.c1.cnt2=true; }   // 12-01 사장님 "2팀으로 최대한" — 아직 안 뽑았으면 2팀으로
   return out;
 }
 function readLocal(ls){ try{ const w=JSON.parse(localStorage.getItem(ls)||'null'), j=w&&w.d; return j&&j.v===VER?normalize(j):null; }catch(e){ return null; } }
@@ -302,7 +303,15 @@ function runFx(f){
 /* ---------- 사람 · 팀 ---------- */
 const people=()=>B.people();
 function unit(p){ return String(p.team||p.dept||'기타').replace(/팀$/,''); }
-function participants(){ const c=S.c1; return people().filter(p=>p.ceo?c.join.includes(p.name):!c.out.includes(p.name)); }
+function roster(){ return SETUP.rosterSet?SETUP:S.c1; }   // 12-01 부터 명단은 SETUP(진행 준비)에 — 그 전에 고른 것은 S.c1 에서 이어받는다
+function participants(){ const c=roster(); return people().filter(p=>p.ceo?(c.join||[]).includes(p.name):!(c.out||[]).includes(p.name)); }
+function rosterChips(){
+  const all=people(), c=roster(), emp=all.filter(p=>!p.ceo), ceo=all.filter(p=>p.ceo), groups={};
+  emp.forEach(p=>(groups[unit(p)]=groups[unit(p)]||[]).push(p));
+  const chip=(p,on)=>`<button class="ye-chip ${on?'is-on':''}" data-a="c1Toggle" data-n="${esc(p.name)}" aria-pressed="${on}"><b>${esc(p.name)}</b>${p.title?`<small>${esc(p.title)}</small>`:''}</button>`;
+  return Object.keys(groups).map(u=>`<div class="ye-chipgroup"><span>${esc(u)}</span><div>${groups[u].map(p=>chip(p,!(c.out||[]).includes(p.name))).join('')}</div></div>`).join('')
+    +(ceo.length?`<div class="ye-chipgroup"><span>대표 (켜면 팀원으로 참가)</span><div>${ceo.map(p=>chip(p,(c.join||[]).includes(p.name))).join('')}</div></div>`:'');
+}
 const teamById=id=>S.teams.find(t=>t.id===id);
 const color=t=>TEAM_COLORS[(t.color||0)%TEAM_COLORS.length];
 const teamOf=name=>S.teams.find(t=>t.members.includes(name));
@@ -411,19 +420,15 @@ function c1View(){
 function c1Setup(){
   const c=S.c1, all=people(), part=participants();
   if(!H()) return stageWait('팀 편성을 준비하고 있습니다','참가자 '+part.length+'명');
-  const emp=all.filter(p=>!p.ceo), ceo=all.filter(p=>p.ceo), groups={};
-  emp.forEach(p=>(groups[unit(p)]=groups[unit(p)]||[]).push(p));
-  const chip=(p,on)=>`<button class="ye-chip ${on?'is-on':''}" data-a="c1Toggle" data-n="${esc(p.name)}" aria-pressed="${on}"><b>${esc(p.name)}</b>${p.title?`<small>${esc(p.title)}</small>`:''}</button>`;
   const ids=TEAM_IDS.slice(0,c.count), caps=ids.map(id=>c.captains[id]);
   const capOk=new Set(caps).size===ids.length&&caps.every(n=>part.some(p=>p.name===n));
   const ok=part.length>=c.count*2&&capOk;
   return `<div class="ye-block">
     <section class="ye-sec"><h3>1. 누가 참가하나요?</h3><p class="ye-hint">오피스 조직도에서 가져왔습니다. 빠지는 사람은 눌러서 끄세요.</p>
-      ${Object.keys(groups).map(u=>`<div class="ye-chipgroup"><span>${esc(u)}</span><div>${groups[u].map(p=>chip(p,!c.out.includes(p.name))).join('')}</div></div>`).join('')}
-      <div class="ye-chipgroup"><span>대표 (켜면 팀원으로 참가)</span><div>${ceo.map(p=>chip(p,c.join.includes(p.name))).join('')}</div></div>
+      ${rosterChips()}
     </section>
     <section class="ye-sec"><h3>2. 몇 팀으로 나눌까요?</h3>
-      <div class="ye-seg">${[3,4].map(n=>`<button class="${c.count===n?'is-on':''}" data-a="c1Count" data-n="${n}">${n}팀</button>`).join('')}</div>
+      <div class="ye-seg">${[2,3,4].map(n=>`<button class="${c.count===n?'is-on':''}" data-a="c1Count" data-n="${n}">${n}팀</button>`).join('')}</div>
       <p class="ye-hint">참가자 ${part.length}명 → ${splitSizes(part.length,c.count).join(' · ')}명</p>
     </section>
     <section class="ye-sec"><h3>3. 주장은 누구인가요?</h3>
@@ -711,6 +716,27 @@ function c7Credits(){
 }
 
 /* ---------- 진행 준비 ---------- */
+/* 방송에서 하는 단체 게임 — 참고용 목록(12-01 사장님 요청). have = 이 화면에 이미 있는 게임 id */
+const SHOW_GAMES=[
+  ['🎤 퀴즈 (지구오락실 · 신서유기)',[
+    ['인물 퀴즈','사진 보고 이름 먼저 외치기'],['1초 노래 퀴즈','전주 1초 듣고 제목 맞히기'],['키워드 노래 퀴즈','낱말이 들어간 노래 부르기'],
+    ['노래 가사 이어 부르기','끊긴 가사 다음 줄 부르기'],['명대사 퀴즈','드라마 · 영화 대사 듣고 제목'],['사자성어 · 속담 퀴즈','앞 글자 보고 뒤 채우기'],
+    ['신조어 · 줄임말 퀴즈','요즘 말 뜻 맞히기'],['브랜드 로고 퀴즈','로고 일부만 보고 맞히기'],['초성 퀴즈','첫소리만 보고 맞히기','chosung'],
+    ['그림 · 이모지 퀴즈','그림으로 된 문제 풀기','emoji'],['음식 · 명화 · 국기 퀴즈','사진 보고 이름 맞히기']]],
+  ['🙊 몸 · 소리 팀전 (지구오락실 · 신서유기)',[
+    ['고요 속의 외침','헤드폰 끼고 입 모양으로 전달'],['이구동성 퀴즈','팀원이 한 글자씩 동시에 외침'],['몸으로 말해요','말 없이 몸으로 설명','act'],
+    ['스피드 퀴즈','한 명만 등지고 설명 듣고 맞히기','back'],['텔레파시 · 이심전심','의논 없이 같은 답 내기','balance'],['그림으로 말해요','그림만 보고 맞히기','draw']]],
+  ['🗣️ 말놀이 · 리듬 게임 (지구오락실 · 신서유기)',[
+    ['아이엠 그라운드','박자 맞춰 이름 부르기'],['훈민정음','외래어 쓰면 탈락'],['쿵쿵따','세 글자 끝말잇기'],['딸기 게임','딸기 개수 박자 맞추기'],
+    ['007빵','빵 · 으악 · 피하기'],['369','3 · 6 · 9 에 박수'],['공동묘지','움직이면 탈락'],['이어 말하기 · 폭탄 돌리기','주제 낱말 차례로 외치기','bomb']]],
+  ['🧩 생활 도구 협동 미션 (틈만나면)',[
+    ['지우개 킬링샷','릴레이로 지우개 튕겨 볼펜 상자 쓰러뜨리기'],['페트병 볼링','공 · 타이어 굴려 페트병 쓰러뜨리기'],
+    ['입김 미션','입김으로 탁구공 · 종이 옮기기'],['동요 멜로디 맞히기','허밍만 듣고 동요 제목'],['달걀 미션','달걀 세우기 · 옮기기'],
+    ['종이컵 쌓기','제한 시간 안에 탑 쌓기'],['병뚜껑 컵 넣기','튕겨서 컵 안에 넣기'],['물병 세우기','던져서 세우기']]],
+];
+function showGames(){
+  return SHOW_GAMES.map(([h,list])=>`<h4 class="ye-gl-title">${esc(h)}</h4><ul class="ye-gls is-off">${list.map(([t,d,have])=>`<li class="ye-gl"><span>${have?'✓':'·'}</span><div><b>${esc(t)}</b><em>${esc(d)}${have&&gdef(have)?' · 이 화면 「'+esc(gdef(have).title)+'」':''}</em></div></li>`).join('')}</ul>`).join('');
+}
 function prepGames(){
   const plan=SETUP.plan||[], off=GAMES.filter(g=>!plan.includes(g.id));
   const row=(g,i)=>`<li class="ye-gl" data-key="${g.id}"><span>${g.icon}</span><div><b>${esc(g.title)}</b><em>${esc(g.sub)} · ${g.min}분</em></div><span class="ye-gl-btns"><button class="ye-mini" data-a="plMove" data-i="${i}" data-d="-1" ${i?'':'disabled'} aria-label="위로">▲</button><button class="ye-mini" data-a="plMove" data-i="${i}" data-d="1" ${i<plan.length-1?'':'disabled'} aria-label="아래로">▼</button><button class="ye-mini" data-a="plOff" data-id="${g.id}">빼기</button></span></li>`;
@@ -720,11 +746,20 @@ function prepGames(){
 function viewPrep(){
   const s=SETUP, names=people().map(p=>p.name), f=s.finalQ||{}, chs=chapters(), totalMin=chs.reduce((a,c)=>a+c.min,0);
   const field=(label,path,val,ph)=>`<label class="ye-field"><span>${esc(label)}</span><input type="text" value="${esc(val||'')}" data-bind="${path}" placeholder="${esc(ph||'')}"></label>`;
+  const part=participants(), cnt=S.c1.count, drafted=S.teams.length>0;
   return `<div class="ye-prepwrap">
+    <section class="ye-sec"><h3>참가자 명단 <span class="ye-sum">참가 ${part.length}명 · ${cnt}팀이면 ${splitSizes(part.length,cnt).join(' · ')}명</span></h3>
+      <p class="ye-hint">오피스 조직도(인사팀)에서 가져왔습니다. 오는 사람만 켜 두세요. 여기서 고른 명단이 1장 팀 뽑기에 그대로 들어갑니다.${drafted?' 팀을 이미 뽑았다면, 바뀐 명단은 진행 기록을 초기화하고 다시 섞을 때 반영됩니다.':''}</p>
+      <div class="ye-actions ye-actions-left"><button class="ye-mini" data-a="rosterAll" data-on="1">직원 모두 참가</button><button class="ye-mini" data-a="rosterAll" data-on="0">직원 모두 빼기</button></div>
+      ${rosterChips()}
+      <h4 class="ye-gl-title">몇 팀으로 나눌까요?</h4>
+      <div class="ye-seg">${[2,3,4].map(n=>`<button class="${cnt===n?'is-on':''}" data-a="c1Count" data-n="${n}" ${drafted?'disabled':''}>${n}팀</button>`).join('')}</div>
+    </section>
     <section class="ye-sec"><h3>TV 연결 순서</h3>
       <ol class="ye-steps"><li>노트북을 HDMI로 TV에 연결합니다. 화면 복제든 확장이든 괜찮습니다.</li><li>Windows 소리 출력을 TV로 바꿉니다. (작업 표시줄 스피커 아이콘)</li><li>노트북 오피스에서 2026 송년회를 열고 <b>TV 화면</b>을 누릅니다.</li><li>진행자는 휴대폰 오피스에서 같은 화면을 열어 조작합니다. 정답과 제시어는 휴대폰에만 나옵니다.</li><li>행사장 와이파이가 약하면 노트북을 휴대폰 핫스팟에 연결하세요.</li></ol>
     </section>
     <section class="ye-sec"><h3>게임 구성 <span class="ye-sum">팀 뽑기 · 최종 결전 포함 ${chs.length}챕터 · 약 ${Math.floor(totalMin/60)}시간 ${totalMin%60}분</span></h3><p class="ye-hint">순서를 바꾸거나 넣고 뺄 수 있습니다. 지도에 바로 반영됩니다.</p>${prepGames()}</section>
+    <section class="ye-sec"><h3>방송 단체 게임 모음 <span class="ye-sum">지구오락실 · 신서유기 · 틈만나면</span></h3><p class="ye-hint">팀 대항으로 하기 좋은 것만 모았습니다. ✓ 표시는 이 화면에 이미 들어 있는 게임(또는 비슷한 게임)입니다.</p>${showGames()}</section>
     <section class="ye-sec"><h3>행사 정보</h3><div class="ye-form2">${field('날짜','setup.date',s.date,'예: 12월 19일 금요일')}${field('장소','setup.place',s.place,'예: 가평 펜션')}</div></section>
     <section class="ye-sec"><h3>상품과 벌칙</h3><div class="ye-form2">${field('1등','setup.p1',s.p1,'예: 상금 30만원')}${field('2등','setup.p2',s.p2)}${field('3등','setup.p3',s.p3)}${field('꼴등 벌칙','setup.last',s.last,'예: 2027년 시무식 사회')}</div></section>
     <section class="ye-sec"><h3>2026 어워즈</h3><p class="ye-hint">수상자를 고른 상만 시상식에 나옵니다. 수상자가 속한 팀은 100점을 받습니다.</p>
@@ -950,7 +985,13 @@ const A={
   gStart(){ const g=curG(); commit(s=>{ s.g[g.id]=START[g.type](g,s); setFx(s,'onair'); }); },
   /* 팀 뽑기 */
   c1Setup(){ commit(s=>{ s.c1.step='setup'; ensureCaptains(s); }); },
-  c1Toggle(el){ const n=el.dataset.n, p=people().find(x=>x.name===n); commit(s=>{ const c=s.c1; if(p.ceo){ c.join=c.join.includes(n)?c.join.filter(x=>x!==n):c.join.concat(n); } else { c.out=c.out.includes(n)?c.out.filter(x=>x!==n):c.out.concat(n); } ensureCaptains(s); }); },
+  c1Toggle(el){ const n=el.dataset.n, p=people().find(x=>x.name===n); if(!p) return;
+    commitSetup(c=>{ if(!c.rosterSet){ c.out=(S.c1.out||[]).slice(); c.join=(S.c1.join||[]).slice(); c.rosterSet=true; }
+      if(p.ceo){ c.join=c.join.includes(n)?c.join.filter(x=>x!==n):c.join.concat(n); } else { c.out=c.out.includes(n)?c.out.filter(x=>x!==n):c.out.concat(n); } });
+    commit(s=>ensureCaptains(s)); },
+  rosterAll(el){ const on=el.dataset.on==='1', emp=people().filter(p=>!p.ceo).map(p=>p.name);
+    commitSetup(c=>{ if(!c.rosterSet){ c.join=(S.c1.join||[]).slice(); c.rosterSet=true; } c.out=on?[]:emp; });
+    commit(s=>ensureCaptains(s)); },
   c1Count(el){ commit(s=>{ s.c1.count=+el.dataset.n; ensureCaptains(s); }); },
   c1Shuffle(){
     commit(s=>{
