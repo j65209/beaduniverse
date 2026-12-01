@@ -167,7 +167,8 @@ const GAMES=[
 const SONG_LV=[1,3,5,10], SONG_PTS=[200,150,100,100];
 const SONG_WAIT=5000;   // 소리가 끝난 뒤 맞힐 시간 — 아무도 못 맞히면 다음 단계가 자동으로 나온다 (12-01)
 function songWait(st){ if(!st.auto||st.show||!st.play||st.play.stop||st.lv>=SONG_LV.length) return null; return Math.max(0,st.play.at+st.play.sec*1000+2500+SONG_WAIT-Date.now()); }
-const FACE_ZOOM=[6,3.3,1.9,1], FACE_PTS=[200,150,100,50];
+/* 12-01 사장님 "얼굴이 한번에 확 나오는 거 문제" — 6단계로 조금씩: 아주 크게 + 흐리게 → 점점 넓고 또렷하게 */
+const FACE_ZOOM=[10,7,4.8,3.2,2,1], FACE_BLUR=[.9,.6,.35,.12,0,0], FACE_PTS=[300,250,200,150,100,50];
 const MELODY=[
   ['동요','나비야','G4 E4 E4:2 F4 D4 D4:2 C4 D4 E4 F4 G4 G4 G4:2 G4 E4 E4 E4 F4 D4 D4 D4 C4 E4 G4 G4 E4 E4 E4:2'],
   ['동요','학교종이 땡땡땡','G4 G4 A4 A4 G4 G4 E4:2 G4 G4 E4 E4 D4:3 R G4 G4 A4 A4 G4 G4 E4:2 G4 E4 D4 E4 C4:3'],
@@ -269,7 +270,7 @@ function faceItems(){
     const now=shuffle(BASE_FACES.filter(x=>x[4]!=='old')).slice(0,10), old=shuffle(BASE_FACES.filter(x=>x[4]==='old')).slice(0,2);
     list=now.concat(old).map(([a,p,cr,tag])=>({a,p,cr,tag}));
   }
-  return shuffle(list).map(f=>Object.assign(f,{fx:35+Math.round(Math.random()*30),fy:15+Math.round(Math.random()*25)}));   // 얼굴이 있는 위쪽 가운데 근처
+  return shuffle(list).map(f=>Object.assign(f,{fx:22+Math.round(Math.random()*56),fy:12+Math.round(Math.random()*40)}));   // 처음 보이는 곳이 얼굴 한가운데가 아니게 넓게
 }
 const picUrl=p=>B.sbUrl+'/storage/v1/object/public/design-tpl/'+p;
 const DEFAULT_PLAN=['rps','song','act','face','chosung','balance','ox','wheel'];   // 12-01 확정 구성 — 약 2시간
@@ -662,7 +663,7 @@ function gFace(g,st){
   const last=st.i===st.items.length-1, w=st.win[st.i], won=w&&teamById(w.t), lv=st.show?FACE_ZOOM.length-1:st.lv, z=FACE_ZOOM[lv];
   return `<div class="ye-pr" data-key="${g.id}${st.i}">
     <div class="ye-quiz-top"><span class="ye-badge">문제 ${st.i+1} / ${st.items.length}</span><span class="ye-tag">${st.show?'정답':`${FACE_PTS[lv]}점 단계`}</span>${it.tag?`<span class="ye-tag">힌트: ${esc(it.tag)}</span>`:''}</div>
-    <div class="ye-pr-stage"><div class="ye-face" data-key="face${st.i}"><img src="${esc(picUrl(it.p))}" alt="" style="transform:scale(${z});transform-origin:${it.fx}% ${it.fy}%"></div>
+    <div class="ye-pr-stage"><div class="ye-face" data-key="face${st.i}"><img src="${esc(picUrl(it.p))}" alt="" style="transform:scale(${z});transform-origin:${it.fx}% ${it.fy}%;filter:blur(${FACE_BLUR[lv]}em)"></div>
       ${lvDots(FACE_PTS,lv,'점')}</div>
     <div class="ye-pr-ans">${st.show?`<span class="ye-answer" data-key="a">${esc(it.a)}</span>`:''}${won?`<span class="ye-wonby" style="--tc:${color(won)}">${esc(won.name)} +${w.p}점</span>`:''}</div>
     ${st.show&&it.cr?`<p class="ye-credit">사진: ${esc(it.cr)}</p>`:''}
