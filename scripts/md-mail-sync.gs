@@ -1,7 +1,8 @@
 /**
  * 29CM · W컨셉 기획전 메일 → 오피스 MD팀 기획전 캘린더 (Apps Script)
  *
- * 설치: shinebead0@gmail.com 계정의 Apps Script 프로젝트 「오피스 기획전 메일 가져오기」 (2026-11-12).
+ * 설치: 지메일 두 곳에 같은 코드 — 샤인비드 shinebead0@gmail.com (2026-11-12) · 브라이트비드 brightbeed@gmail.com (2026-12-01)
+ *   각 계정의 Apps Script 프로젝트 「오피스 기획전 메일 가져오기」. 보낸 계정(acct)으로 함수가 브랜드 기본값을 가른다(샤인비드만 코페리).
  *   접속 키는 코드에 두지 않는다 — 프로젝트 설정 → 스크립트 속성 MD_MAIL_KEY (Supabase private_kv 'md_mail_key' 와 같은 값).
  *   새 버전을 붙여넣으면 setup 을 한 번 더 실행 → 최근 1년 메일을 훑고(5분씩 나눠서, 끝날 때까지 30분마다 이어서) 30분마다 sync.
  *
@@ -64,7 +65,7 @@ function run_(range) {
         const res = UrlFetchApp.fetch(FN_URL, {
           method: 'post', contentType: 'application/json', muteHttpExceptions: true,
           payload: JSON.stringify({ action: 'mail', key: KEY, msg: {
-            id: m.getId(), dir: dir, sentAt: m.getDate().toISOString(), subject: m.getSubject(), from: from, to: to, body: m.getPlainBody(), attachments: atts,
+            id: m.getId(), acct: me, dir: dir, sentAt: m.getDate().toISOString(), subject: m.getSubject(), from: from, to: to, body: m.getPlainBody(), attachments: atts,
           } }),
         });
         if (res.getResponseCode() === 401) throw new Error('접속 키가 틀립니다 — 스크립트 속성 MD_MAIL_KEY 를 확인하세요.');

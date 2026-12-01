@@ -13,7 +13,7 @@
 //
 // 배포: 맥미니 자체 슈파베이스 — ~/server/office-db/functions/<이름>/index.ts 에 같은 파일을 두고 docker restart supabase-edge-functions · verify_jwt=false (안내 ~/server/office-db/README.md). 옛 클라우드 ckyjkxbqsyjoqpuqwoce 는 백업 보관소라 배포 금지(12-01). (키로 확인)
 // 키: private_kv 'md_mail_key'
-//   POST {action:'mail', key, msg:{id, dir:'sent'|'received', sentAt, subject, from, to, body, attachments:[{name, text}]}} → {events:[...]}
+//   POST {action:'mail', key, msg:{id, acct(보낸 지메일 주소), dir:'sent'|'received', sentAt, subject, from, to, body, attachments:[{name, text}]}} → {events:[...]}
 //   POST {action:'reparse', key} — 원문 다시 뽑기 (표 새로 채움) · {action:'preview', key} — 뽑은 결과만 돌려줌 (표 그대로)
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
@@ -28,7 +28,11 @@ const BRANDS: [string, RegExp][] = [
 const PLATFORM_LABEL: Record<string, string> = { wconcept: 'W컨셉', '29cm': '29CM' };
 // 이 지메일의 셀러 계정 브랜드 — W컨셉 셀러 3013187 = 플레이오토 "[코페리] W컨셉", 29CM 은 코페리만 입점.
 // 다른 브랜드가 이 계정으로 들어가면 그 메일은 ① · ② 로 가려진다 (엑셀 파일명 · 상품명)
+// 샤인비드 지메일(shinebead0)에만 쓴다. 브라이트비드 지메일(brightbeed@gmail.com, 12-01 연결)은 브랜드가 여럿이라 기본값 없음 → ① · ② 로 못 가리면 미지정.
+// acct 가 없는 옛 메일 · 옛 스크립트는 샤인비드로 본다.
 const ACCOUNT_BRAND: Record<string, string> = { '29cm': 'kop', wconcept: 'kop' };
+const SHINE_ACCT = /shinebead0@/i;
+const acctBrand = (m: Msg, platform: string) => (!m.acct || SHINE_ACCT.test(m.acct) ? ACCOUNT_BRAND[platform] : undefined);
 
 // 상품 목록 — MD팀 시트 탭(오피스 저장소 mdx_rows, tk = 시트:탭 번호) · 상품명 열(0부터). sixshop-collector ably-cost.ts · home-brands.ts 와 같은 표.
 // 2026-11-20 "구글시트 전부 이전" — 예전엔 구글시트 gviz CSV(숨긴 줄 빠짐)를 읽었다 → 저장소에서 머리글(1행) · 숨긴 줄(mdx_tabs.hidden_rows)을 빼고 읽는다.
@@ -90,7 +94,7 @@ function productBrand(...texts: string[]): string | null {
 
 interface Att { name: string; text?: string }
 // dir: 'sent'(내가 보낸 신청 · 예전 원문은 dir 없음) | 'received'(29CM · W컨셉이 보낸 제안)
-interface Msg { id: string; sentAt?: string; subject?: string; to?: string; from?: string; dir?: string; body?: string; attachments?: Att[] }
+interface Msg { id: string; acct?: string; sentAt?: string; subject?: string; to?: string; from?: string; dir?: string; body?: string; attachments?: Att[] }
 export interface MailEvent { key: string; platform: string; brand: string | null; name: string; start_date: string | null; end_date: string | null; status: string; memo: string; subject: string; source_msg_id: string; sent_at: string | null }
 
 /** 받은 메일 중 기획전 제안으로 볼 제목 (정산 · 계약 · 문의 답장 · 점검 공지 같은 건 뺀다) */
@@ -169,7 +173,7 @@ function parseProposal(m: Msg, platform: string): MailEvent[] {
   if (!r) return [];
   // 받은 메일은 본문을 안 본다 (전체 공지에 다른 브랜드 예시가 섞인다). 파일명엔 '협찬요청리스트_코페리.xlsx' 처럼 브랜드가 있다
   const names = [subject, ...(m.attachments ?? []).map((a) => a.name)];
-  const brand = brandOf(...names) ?? productBrand(...names) ?? ACCOUNT_BRAND[platform] ?? null;
+  const brand = brandOf(...names) ?? productBrand(...names) ?? acctBrand(m, platform) ?? null;
   const label = PLATFORM_LABEL[platform];
   return [{
     key: `${platform}|${brand ?? ''}|${name}`, platform, brand, name,
@@ -197,7 +201,7 @@ export function parseMail(m: Msg): MailEvent[] {
   else add(cleanName(m.subject ?? '', platform), '');
   const names = [...(m.attachments ?? []).map((a) => a.name), m.subject ?? ''];
   const texts = [own, ...atts.map((a) => a.text ?? '')];
-  const brand = brandOf(...names, ...texts) ?? productBrand(...names, ...texts) ?? ACCOUNT_BRAND[platform] ?? null;
+  const brand = brandOf(...names, ...texts) ?? productBrand(...names, ...texts) ?? acctBrand(m, platform) ?? null;
   const out: MailEvent[] = [];
   for (const g of groups.values()) {
     // 기간: 내 본문 → (29CM) 첨부 엑셀 '종료기간' → 인용된 원문.
