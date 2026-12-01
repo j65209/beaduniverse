@@ -264,6 +264,36 @@ function faceItems(){
 const picUrl=p=>B.sbUrl+'/storage/v1/object/public/design-tpl/'+p;
 const DEFAULT_PLAN=['rps','song','act','face','chosung','ox'];   // 12-01 확정 구성 — 약 2시간
 const gdef=id=>GAMES.find(g=>g.id===id);
+/* 게임마다 본 게임 전에 보여 주는 예시 (12-01) — 소개 → [예시 보기] → 예시(정답 공개) → [본 게임 시작]. 점수는 없다.
+   q = TV에 크게 나오는 것, a = 정답, how = 정답과 함께 나오는 한 줄 설명 */
+const EXAMPLES={
+  rps:[{cat:'TV가 낸 손',q:'✌️',a:'✊ 바위를 낸 사람만 생존',how:'TV를 이기는 손을 낸 사람만 서 있고, 비기거나 진 사람은 앉습니다.'}],
+  chosung:[{cat:'음식',q:'ㄸㅂㅇ',a:'떡볶이',how:'분류와 초성을 보고 가장 먼저 외친 팀이 100점!'}],
+  act:[{cat:'제시어',q:'수영',a:'팔을 휘저으며 헤엄치는 시늉 → "수영!"',how:'출제자는 말 없이 몸으로만. 소리를 내면 패스입니다.'}],
+  emoji:[
+    {cat:'영화',q:'🦖🏝️',a:'쥬라기 공원',how:'이모지를 이어서 뜻을 떠올려 보세요.'},
+    {cat:'동화',q:'🐷🐷🐷🐺',a:'아기 돼지 삼형제',how:'등장인물을 이모지로 나타내기도 합니다.'},
+    {cat:'속담',q:'⏰ = 💰',a:'시간은 금이다',how:'속담은 낱말 하나하나를 이모지로 바꿔 놓았습니다.'}],
+  bomb:[{cat:'주제 · 과일 이름',q:'🍎 → 🍌 → 🍇 → 💥',a:'사과 → 바나나 → 포도 → 펑!',how:'주제에 맞는 단어를 외치면 다음 팀으로. 폭탄이 터진 팀만 점수를 못 받습니다.'}],
+  draw:[{cat:'제시어',q:'우산',a:'☂️ 모양만 그려도 → "우산!"',how:'글자와 숫자는 쓸 수 없습니다. 그림만으로!'}],
+  spot:[{cat:'한 칸만 다른 그림',q:'🍎🍎🍎🍏🍎',a:'4번째 칸 🍏',how:'본 게임에서는 C5처럼 좌표를 외치면 됩니다.'}],
+  ox:[{cat:'O/X 문제',q:'하루는 24시간이다',a:'⭕ O',how:'O면 머리 위로 동그라미, X면 팔로 엑스. 틀린 사람은 앉습니다.'}],
+  back:[{cat:'제시어',q:'사과',a:'"빨갛고 동그란 과일!" → "사과!"',how:'맞히는 사람만 TV를 등지고, 팀원은 제시어를 직접 말하지 않고 설명합니다.'}],
+  memory:[{cat:'8초 동안 외우기',q:'🐶 🐱 🐰 🦊',a:'🐶 🐰 🦊 → 사라진 것은 🐱',how:'외운 뒤 다시 나온 그림에서 빠진 하나를 외치세요.'}],
+  fetch:[{cat:'미션',q:'빨간색 물건',a:'빨간 펜을 들고 진행자에게 달려오기!',how:'가장 먼저 가져와 보여 준 팀이 점수를 받습니다.'}],
+  song:[{cat:'1초 듣기',q:'🎵 1초 → 3초 → 5초 → 10초',a:'강남스타일 - 싸이',how:'1초에 맞히면 200점, 못 맞히면 조금씩 더 들려줍니다.'}],
+  face:[{cat:'확대한 사진',q:'🔍 👁️',a:'누구인지 외치기!',how:'사진 일부만 크게 보여 주고 점점 넓혀 갑니다. 빨리 맞힐수록 높은 점수.'}],
+  ten:[{cat:'시계 없이 10초',q:'0.00 → ? ? ? → 9.87',a:'10초와 0.13초 차이',how:'3초 뒤 시계가 사라집니다. 10초라고 느낄 때 스톱!'}],
+};
+function exView(g,st){
+  const list=EXAMPLES[g.id]||[], it=list[st.i]||list[0], more=st.i+1<list.length;
+  return `<div class="ye-pr ye-ex" data-key="ex${g.id}${st.i}">
+    <div class="ye-quiz-top"><span class="ye-badge">예시${list.length>1?` ${st.i+1} / ${list.length}`:''}</span><span class="ye-tag">${esc(it.cat)} · 연습 (점수 없음)</span></div>
+    <div class="ye-pr-stage"><div class="ye-bigtext ye-ex-q">${esc(it.q)}</div></div>
+    <div class="ye-pr-ans">${st.show?`<span class="ye-answer" data-key="a">${esc(it.a)}</span><p class="ye-ex-how">${esc(it.how)}</p>`:''}</div>
+    ${H()?`<div class="ye-hostbar"><span class="ye-hostlabel">예시 · 정답 ${esc(it.a)}</span>${st.show?'':'<button class="ye-btn" data-a="exShow">정답 보기</button>'}${st.show&&more?'<button class="ye-btn" data-a="exNext">다음 예시</button>':''}<button class="ye-btn ${st.show&&!more?'ye-btn-primary ye-btn-lg':'ye-btn-ghost'}" data-a="gStart">본 게임 시작</button></div>`:''}
+  </div>`;
+}
 function chapters(){ return [CH1].concat((SETUP.plan||[]).map(gdef).filter(Boolean),[FINAL]).map((c,i)=>Object.assign({},c,{no:i+1})); }
 const chap=id=>chapters().find(c=>c.id===id);
 const curG=()=>gdef(S.cur.id);
@@ -498,7 +528,7 @@ function rawScore(id){
   if(id==='c1') return {};
   if(id==='c7') return finalScore();
   const g=gdef(id), st=S.g[id];
-  return g&&st?SCORE[g.type](st,g):{};
+  return g&&st&&st.step!=='ex'?SCORE[g.type](st,g):{};
 }
 function chScore(id){ const o=rawScore(id), a=(S.adj||{})[id]||{}; S.teams.forEach(t=>{ o[t.id]=(o[t.id]||0)+(a[t.id]||0); }); return o; }
 function total(tid){ return chapters().reduce((s,c)=>s+(chScore(c.id)[tid]||0),0); }
@@ -514,12 +544,14 @@ function finalQuestion(){
 function stageWait(t,s){ return `<div class="ye-wait"><span class="ye-wait-dot"></span><h3>${esc(t)}</h3>${s?`<p>${esc(s)}</p>`:''}</div>`; }
 function introCard(c,action){
   const need=c.id!=='c1'&&!S.teams.length;
+  const ex=action==='gStart'&&(EXAMPLES[c.id]||[]).length;
   return `<div class="ye-intro">
     <div class="ye-intro-poster"><span class="ye-intro-no">${pad2(c.no)}</span><small>CHAPTER ${pad2(c.no)}</small><h3>${esc(c.title)}</h3><p>${esc(c.story)}</p></div>
     <div class="ye-intro-body">
       <ol class="ye-rules">${c.rules.map(r=>`<li>${esc(r)}</li>`).join('')}</ol>
       <dl class="ye-meta"><div><dt>시간</dt><dd>${c.min}분</dd></div><div><dt>준비물</dt><dd>${esc(c.props)}</dd></div><div><dt>배점</dt><dd>${esc(c.score)}</dd></div></dl>
-      ${H()?`<div class="ye-actions"><button class="ye-btn ye-btn-primary ye-btn-lg" data-a="${action}" ${need?'disabled':''}>시작하기</button></div>${need?'<p class="ye-note">챕터 1에서 팀을 먼저 만들어 주세요.</p>':''}`:''}
+      ${ex?`<p class="ye-ex-note">👀 본 게임 전에 예시를 ${ex>1?ex+"개 ":""}먼저 보여 드립니다</p>`:""}
+      ${H()?`<div class="ye-actions"><button class="ye-btn ye-btn-primary ye-btn-lg" data-a="${ex?"gEx":action}" ${need?"disabled":""}>${ex?"예시 보기":"시작하기"}</button></div>${need?'<p class="ye-note">챕터 1에서 팀을 먼저 만들어 주세요.</p>':''}`:''}
     </div>
   </div>`;
 }
@@ -597,6 +629,7 @@ function c1Naming(){
 /* ---------- 게임 화면 ---------- */
 function gameView(g,st){
   if(!st) return introCard(g,'gStart');
+  if(st.step==='ex') return exView(g,st);
   if(st.step==='result') return resultView(g.id);
   return {prompt:gPrompt,turn:gTurn,rps:gRps,ox:gOx,bomb:gBomb,ten:gTen,song:gSong,face:gFace}[g.type](g,st);
 }
@@ -1224,6 +1257,9 @@ const A={
   },
   tToggle(){ commit(s=>{ const t=s.timer; if(!t) return; if(t.run){ t.left=Math.max(0,t.ends-Date.now()); t.run=false; } else { t.ends=Date.now()+t.left; t.run=true; } }); },
   tAdd(el){ commit(s=>{ const t=s.timer; if(!t) return; const ms=+el.dataset.ms; if(t.run){ t.ends=Math.max(t.ends,Date.now())+ms; } else t.left+=ms; t.dur+=ms; }); },
+  gEx(){ const g=curG(); commit(s=>{ s.g[g.id]={step:'ex',i:0,show:false}; setFx(s,'onair'); }); },
+  exShow(){ commit(s=>{ s.g[s.cur.id].show=true; setFx(s,'reveal'); }); },
+  exNext(){ commit(s=>{ const st=s.g[s.cur.id]; st.i++; st.show=false; }); },
   gStart(){ const g=curG(); commit(s=>{ s.g[g.id]=START[g.type](g,s); setFx(s,'onair'); }); },
   /* 팀 뽑기 */
   c1Setup(){ commit(s=>{ s.c1.step='setup'; ensureCaptains(s); }); },
@@ -1365,7 +1401,7 @@ function bindPath(path,val){
 function phaseKey(){
   if(S.cur.view!=='ch') return '';
   const g=curG(), st=g&&S.g[g.id];
-  if(!st||st.step==='result') return '';
+  if(!st||st.step==='result'||st.step==='ex') return '';
   if(g.type==='rps'&&st.at) return 'r'+st.n+'-'+rpsPhase(st);
   if(g.type==='bomb'&&st.lit) return 'b'+st.r+'-'+(bombBoomed(st)?'boom':'lit');
   if(g.type==='song'&&st.play){ const w=songWait(st); return 's'+st.i+'-'+st.play.n+'-'+(songOn(st)?'on':'off')+(w!=null?'-'+Math.ceil(w/1000):''); }
