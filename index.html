@@ -12733,6 +12733,36 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
     .kd-table tr.kd-row .col-ord .kd-ord-meta,.kd-table tr.kd-row .col-ord .kd-status{margin-top:0}
     .kd-table tr.kd-row .col-img{grid-row:2 / span 2}
   }
+  /* PC 표 — 같은 신청서 둘째 줄부터는 신청서 정보를 숨긴다 (줄마다 넣는 건 모바일 펼침용) */
+  @media (min-width:721px){ .kd-table td.kd-ord-rep > *{display:none} }
+  /* 물류팀 최근 발주 — 모바일 2열 카드 (2026-12-01 사장님 "모바일 2열 · 이미지+단가+수량+상품메모 작게, 나머지는 클릭해서")
+     접힌 카드 = 사진 · 단가 · 수량 · 메모 2줄. 누르면(kd-open) 한 줄 전체로 펴져 원래 카드(신청서 · 상태 · ERP · 링크)가 보인다 */
+  @media (max-width:720px){
+    .kd-table tbody{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:6px 8px 14px;align-items:start}
+    .kd-table tr.kd-row{margin:0;cursor:pointer}
+    .kd-table tr.kd-row.kd-open{grid-column:1 / -1;cursor:default;box-shadow:0 4px 16px rgba(0,0,0,.08)}
+    .kd-table tr.kd-row:not(.kd-open){
+      grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto auto;
+      gap:4px 6px;padding:6px
+    }
+    .kd-table tr.kd-row:not(.kd-open) .col-ord,
+    .kd-table tr.kd-row:not(.kd-open) .col-link,
+    .kd-table tr.kd-row:not(.kd-open) .kd-erp-slot,
+    .kd-table tr.kd-row:not(.kd-open) .kd-bpick-slot{display:none}
+    .kd-table tr.kd-row:not(.kd-open) .col-img{grid-column:1 / -1;grid-row:1}
+    .kd-table tr.kd-row:not(.kd-open) .kd-thumb-wrap{display:block}
+    .kd-table tr.kd-row:not(.kd-open) .kd-thumb{width:100%;height:auto;aspect-ratio:1/1;border-radius:8px;display:block}
+    .kd-table tr.kd-row:not(.kd-open) .col-price{grid-column:1;grid-row:2;font-size:13px;align-self:center}
+    .kd-table tr.kd-row:not(.kd-open) .col-qty{grid-column:2;grid-row:2;font-size:13px;text-shadow:none;align-self:center;text-align:right}
+    body:not(.secret-ok) .kd-table tr.kd-row:not(.kd-open) .col-qty{grid-column:1 / -1;text-align:left}
+    .kd-table tr.kd-row:not(.kd-open) .col-qty .qty-unit{font-size:.8em}
+    .kd-table tr.kd-row:not(.kd-open) .col-memo{grid-column:1 / -1;grid-row:3;padding:4px 0 0;font-size:10.5px;line-height:1.35}
+    .kd-table tr.kd-row:not(.kd-open) .kd-memo-text{-webkit-line-clamp:2;line-clamp:2}
+    /* 접혀 있어도 확인할 게 있는 카드(ERP 확인 필요 · 브랜드 고르기)는 빨간 테두리 */
+    .kd-table tr.kd-row:not(.kd-open):has(.kd-erp.warn,.kd-bpick){border-color:var(--danger);box-shadow:inset 0 0 0 1px var(--danger)}
+    /* 펼친 카드는 메모 전체 */
+    .kd-table tr.kd-row.kd-open .kd-memo-text{-webkit-line-clamp:unset;line-clamp:unset;display:block}
+  }
   @media (pointer:coarse), (max-width:600px){
     /* ③ 글자 버튼 · 입력칸 */
     .btn-back{min-height:36px;padding:7px 12px;font-size:12.5px}
@@ -37783,11 +37813,10 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
       const groupCls=`po-row-g${ordTone[r._gk]||0}`;
       const stMap={'취소':'kd-st-cancel','출고완료':'kd-st-done','전체입고':'kd-st-full','부분입고':'kd-st-part'};
       const statusCls=stMap[r.status]||'kd-st-other';
-      const ordCell = isFirst
-        ? `<div class="kd-ord">${escapeHTML(r.ord_no)}</div>
+      // 신청서 정보는 줄마다 넣는다 — PC 표에선 첫 줄만 보이고(kd-ord-rep 숨김), 모바일 2열 카드는 눌러서 펼칠 때 보인다 (2026-12-01)
+      const ordCell = `<div class="kd-ord">${escapeHTML(r.ord_no)}</div>
            <div class="kd-ord-meta">${escapeHTML(r.date)} · #${r.serial}</div>
-           ${r.status?`<div class="kd-status ${statusCls}">${escapeHTML(r.status)}</div>`:''}`
-        : '';
+           ${r.status?`<div class="kd-status ${statusCls}">${escapeHTML(r.status)}</div>`:''}`;
       // alicdn 등 중국 CDN이 Referer 검사로 hotlink 차단 → referrerpolicy=no-referrer 로 우회
       // hover 시 확대 미리보기 (.kd-thumb-zoom)
       const imgCell=r.image_url
@@ -37805,7 +37834,7 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
       const oidAttr = r.product_url ? escapeHTML(r.product_url) : '';
       const stBucket=_kdStatusBucket(r.status||'');
       return `<tr class="${groupCls} kd-row" data-ord="${escapeHTML(r.ord_no)}" data-purl="${oidAttr}" data-status="${escapeHTML(stBucket)}" data-sn="${escapeHTML(_pomSn(r.sales_no))}">
-        <td class="col-ord">${ordCell}</td>
+        <td class="col-ord${isFirst?'':' kd-ord-rep'}">${ordCell}</td>
         <td class="col-img">${imgCell}</td>
         <td class="col-price secret-only">${secOk?`¥${escapeHTML(r.price_cny||'0')}`:''}</td>
         <td class="col-qty">${escapeHTML(r.qty||'0')}<span class="qty-unit">개</span></td>
@@ -37813,7 +37842,22 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
         <td class="col-link"><span class="kd-link-cell">${urlCell}<span class="kd-hist-slot"></span></span></td>
       </tr>`;
     }).join('');
+    // 모바일 2열 카드에서 펼쳐 둔 카드는 다시 그려도 펼친 채로
+    const openKeys=new Set([...tbody.querySelectorAll('tr.kd-row.kd-open')].map(tr=>tr.dataset.ord+'|'+tr.dataset.purl+'|'+tr.dataset.sn));
     tbody.innerHTML=renderedHTML;
+    if(openKeys.size) tbody.querySelectorAll('tr.kd-row').forEach(tr=>{ if(openKeys.has(tr.dataset.ord+'|'+tr.dataset.purl+'|'+tr.dataset.sn)) tr.classList.add('kd-open'); });
+    if(!tbody._kdTap){
+      // 모바일(≤720px) 카드 누르면 펼침/접기 — 링크 · 버튼 · 매핑 딱지 누른 건 그대로 둔다
+      tbody._kdTap=true;
+      tbody.addEventListener('click',e=>{
+        if(!window.matchMedia('(max-width:720px)').matches) return;
+        if(e.target.closest('a,button,input,select,[data-pmap],[role="button"]')) return;
+        const tr=e.target.closest('tr.kd-row');
+        if(!tr) return;
+        tr.classList.toggle('kd-open');
+        if(tr.classList.contains('kd-open')) tr.scrollIntoView({block:'nearest',behavior:'smooth'});
+      });
+    }
     attachKDHistoryChips();
     pomLoad().catch(()=>{});   // 재고 마스터 발주일 매칭 표시 (1분 캐시)
     pmdLoad().catch(()=>{});   // MD 발주리스트 자동 추가 · 브랜드 확인 필요 (1분 캐시)
