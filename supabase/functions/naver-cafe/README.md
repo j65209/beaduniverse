@@ -14,6 +14,13 @@
 - 네이버 앱 '모델 구인' Client ID/Secret: Edge Function 비밀값 `NAVER_CLIENT_ID`·`NAVER_CLIENT_SECRET`, 없으면 `naver_cafe_config.client_id`·`client_secret` (2026-11-20 은 표에 넣음)
 - 네이버 앱 Callback URL: `https://db.beaduniverse.kr/functions/v1/naver-cafe`
 
+## 카페 여러 곳 (2026-12-01~)
+- `naver_cafe_config` 한 줄 = 카페·게시판 하나 (1 모델나라 · 2 모두의풋살). 글은 `naver_cafe_posts.config_id` 로 구분
+- `days` 요일만 올림(0=일…6=토, null=매일) · `token_from` = 다른 줄의 네이버 로그인 같이 씀(2번은 1번 계정)
+- 다른 계정으로 바꾸려면 그 줄에 login_state 를 발급해 연결(연결되면 token_from 은 저절로 비워짐)
+- `/run` 은 시간이 된 줄을 모두 올림, 시험은 `{"force":true,"id":2}` · `/schedule` 도 `{"id":2}`
+- cron_key · client_id/secret 은 1번 줄 것
+
 ## 자주 쓰는 SQL
 ```sql
 -- 로그인 연결 주소 만들기(30분) → https://…/functions/v1/naver-cafe/connect?k=<값>

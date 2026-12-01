@@ -9,6 +9,9 @@
 //   POST /naver-cafe/schedule (x-cafe-cron)    → 다음 게시 시각 다시 뽑기 {"today":true|false}
 // - 네이버 앱(이름 '모델 구인') Client ID/Secret: Edge Function 비밀값 NAVER_CLIENT_ID/NAVER_CLIENT_SECRET,
 //   없으면 naver_cafe_config.client_id/client_secret (2026-11-20 은 표에 넣어 씀)
+// - 카페 여러 곳 (2026-12-01): naver_cafe_config 한 줄 = 카페·게시판 하나. 글(naver_cafe_posts)은 config_id 로 어느 카페인지.
+//   days(0=일…6=토, null=매일) 요일에만 올림. token_from 이 있으면 그 줄의 네이버 로그인을 같이 씀.
+//   cron_key · client_id/secret 은 1번 줄 것. /run 은 시간이 된 줄을 모두 차례로 올림.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -50,19 +53,24 @@ function esc(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 }
 
-async function getConfig(): Promise<Row> {
-  const { data, error } = await db.from("naver_cafe_config").select("*").eq("id", 1).single();
+async function getConfig(id = 1): Promise<Row> {
+  const { data, error } = await db.from("naver_cafe_config").select("*").eq("id", id).single();
   if (error) throw error;
   return data;
 }
 
-async function setConfig(patch: Row): Promise<void> {
-  const { error } = await db.from("naver_cafe_config").update({ ...patch, updated_at: new Date().toISOString() }).eq("id", 1);
+async function setConfig(patch: Row, id = 1): Promise<void> {
+  const { error } = await db.from("naver_cafe_config").update({ ...patch, updated_at: new Date().toISOString() }).eq("id", id);
   if (error) throw error;
 }
 
-async function writeLog(ok: boolean, detail: string, postId: number | null = null): Promise<void> {
-  await db.from("naver_cafe_log").insert({ ok, detail: detail.slice(0, 2000), post_id: postId });
+async function writeLog(ok: boolean, detail: string, postId: number | null = null, configId = 1): Promise<void> {
+  await db.from("naver_cafe_log").insert({ ok, detail: detail.slice(0, 2000), post_id: postId, config_id: configId });
+}
+
+// 알림 앞에 붙이는 카페 이름
+function tag(cfg: Row): string {
+  return cfg.name ? `[${cfg.name}] ` : "";
 }
 
 // 알림: 꿀꿀집 텔레그램(봇·방은 sns_settings 의 tg_bot_token·tg_chat_id 를 같이 씀). 실패해도 글쓰기엔 영향 없음.
@@ -99,12 +107,15 @@ function nextRun(cfg: Row, today: boolean): Date {
   const startM = minutesOf(cfg.window_start);
   const endM = minutesOf(cfg.window_end);
   const nowM = (now - midnightUtc) / 60000;
+  const days: number[] | null = Array.isArray(cfg.days) && cfg.days.length ? cfg.days.map(Number) : null;
+  const okDay = (b: number) => !days || days.includes(new Date(b + KST_MS).getUTCDay());
   let base = midnightUtc;
   let lo = startM;
-  if (today && nowM < endM - 3) {
+  if (today && nowM < endM - 3 && okDay(base)) {
     lo = Math.max(startM, Math.ceil(nowM) + 2);
   } else {
     base += DAY_MS;
+    for (let n = 0; n < 7 && !okDay(base); n++) base += DAY_MS; // 정한 요일까지 건너뜀
   }
   const spanSec = Math.max(60, (endM - lo) * 60);
   return new Date(base + lo * 60000 + Math.floor(rand01() * spanSec) * 1000);
@@ -128,7 +139,9 @@ async function naverToken(params: Record<string, string>): Promise<Row> {
   return await r.json().catch(() => ({ error: `http_${r.status}` }));
 }
 
-async function accessToken(cfg: Row): Promise<string> {
+async function accessToken(owner: Row): Promise<string> {
+  // token_from: 다른 줄(보통 1번)의 네이버 로그인을 같이 씀
+  const cfg = owner.token_from && owner.token_from !== owner.id ? await getConfig(owner.token_from) : owner;
   if (cfg.access_token && cfg.access_expires_at && new Date(cfg.access_expires_at).getTime() > Date.now() + 120000) {
     return cfg.access_token;
   }
@@ -140,7 +153,7 @@ async function accessToken(cfg: Row): Promise<string> {
     access_expires_at: new Date(Date.now() + (Number(j.expires_in) || 3600) * 1000).toISOString(),
   };
   if (j.refresh_token) patch.refresh_token = j.refresh_token;
-  await setConfig(patch);
+  await setConfig(patch, cfg.id);
   return j.access_token;
 }
 
@@ -208,29 +221,49 @@ async function writeArticle(cfg: Row, token: string, post: Row): Promise<WriteRe
 // 이 코드는 다시 해도 소용없음 → 끄고 알림 (활동 정지·스팸 차단·권한 없음·카페 권한 동의 빠짐(024))
 const STOP_CODES = new Set(["AP002", "AP003", "AP004", "AP005", "AP006", "AP007", "AP008", "CA002", "0005", "024"]);
 
-async function run(force: boolean): Promise<Row> {
+// 시간이 된 카페 줄을 모두 차례로. force 는 id 하나만(기본 1).
+async function run(force: boolean, onlyId: number | null): Promise<Row> {
+  const nowIso = new Date().toISOString();
+  let ids: number[];
+  if (force || onlyId) {
+    ids = [onlyId ?? 1];
+  } else {
+    const { data, error } = await db.from("naver_cafe_config").select("id")
+      .eq("enabled", true).lte("next_run_at", nowIso).order("id");
+    if (error) throw error;
+    ids = (data ?? []).map((r: Row) => r.id);
+  }
+  if (!ids.length) return { skipped: "not_due" };
+  const out: Row = {};
+  for (const id of ids) out[id] = await runOne(id, force);
+  return out;
+}
+
+async function runOne(id: number, force: boolean): Promise<Row> {
   const nowIso = new Date().toISOString();
   const staleIso = new Date(Date.now() - 10 * 60000).toISOString();
-  let q = db.from("naver_cafe_config").update({ running_since: nowIso }).eq("id", 1)
+  let q = db.from("naver_cafe_config").update({ running_since: nowIso }).eq("id", id)
     .or(`running_since.is.null,running_since.lt.${staleIso}`);
   if (!force) q = q.eq("enabled", true).lte("next_run_at", nowIso);
   const { data: locked, error } = await q.select("*");
   if (error) throw error;
   if (!locked?.length) return { skipped: "not_due" };
   const cfg = locked[0];
+  const set = (patch: Row) => setConfig(patch, id);
+  const log = (ok: boolean, d: string, pid: number | null = null) => writeLog(ok, d, pid, id);
 
   let post: Row | undefined;
   try {
     if (!cfg.club_id || !cfg.menu_id) throw new Error("카페·게시판이 아직 안 정해졌어요");
     const { data: posts, error: pe } = await db.from("naver_cafe_posts").select("*")
-      .eq("status", "ready").order("sort_order").order("id").limit(1);
+      .eq("status", "ready").eq("config_id", id).order("sort_order").order("id").limit(1);
     if (pe) throw pe;
     post = posts?.[0];
     if (!post) {
       const next = nextRun(cfg, false);
-      await writeLog(false, "올릴 글이 없어 건너뜀");
-      await setConfig({ running_since: null, next_run_at: next.toISOString(), last_result: "올릴 글 없음" });
-      await notify(`ℹ️ 네이버 카페 · 올릴 글이 없어 오늘은 건너뛰었어요.\n다음 확인: ${kstLabel(next)}`);
+      await log(false, "올릴 글이 없어 건너뜀");
+      await set({ running_since: null, next_run_at: next.toISOString(), last_result: "올릴 글 없음" });
+      await notify(`${tag(cfg)}ℹ️ 네이버 카페 · 올릴 글이 없어 오늘은 건너뛰었어요.\n다음 확인: ${kstLabel(next)}`);
       return { skipped: "no_post", next: next.toISOString() };
     }
 
@@ -240,7 +273,7 @@ async function run(force: boolean): Promise<Row> {
     if (res.ok) {
       const patch: Row = { posted_at: nowIso, article_url: res.url, attempts: 0, last_error: null };
       if (post.repeat) {
-        const { data: mx } = await db.from("naver_cafe_posts").select("sort_order")
+        const { data: mx } = await db.from("naver_cafe_posts").select("sort_order").eq("config_id", id)
           .order("sort_order", { ascending: false }).limit(1);
         patch.sort_order = (mx?.[0]?.sort_order ?? 0) + 1; // 돌려 쓰기: 맨 뒤로
       } else {
@@ -248,43 +281,50 @@ async function run(force: boolean): Promise<Row> {
       }
       await db.from("naver_cafe_posts").update(patch).eq("id", post.id);
       const next = nextRun(cfg, false);
-      await writeLog(true, `올림 ${res.url}`, post.id);
-      await setConfig({ running_since: null, next_run_at: next.toISOString(), last_result: `${kstLabel(new Date())} 올림 ${res.url}` });
-      await notify(`📝 네이버 카페 글 올림 · ${cfg.menu_name ?? `게시판 ${cfg.menu_id}`}\n${post.subject}\n${res.url}\n다음 예정: ${kstLabel(next)}`);
+      await log(true, `올림 ${res.url}`, post.id);
+      await set({ running_since: null, next_run_at: next.toISOString(), last_result: `${kstLabel(new Date())} 올림 ${res.url}` });
+      await notify(`${tag(cfg)}📝 네이버 카페 글 올림 · ${cfg.menu_name ?? `게시판 ${cfg.menu_id}`}\n${post.subject}\n${res.url}\n다음 예정: ${kstLabel(next)}`);
       return { ok: true, url: res.url, next: next.toISOString() };
     }
 
     const attempts = (post.attempts ?? 0) + 1;
     const detail = `실패 ${res.status} ${res.code} ${res.msg}`;
     await db.from("naver_cafe_posts").update({ attempts, last_error: detail }).eq("id", post.id);
-    await writeLog(false, detail, post.id);
+    await log(false, detail, post.id);
 
     if (STOP_CODES.has(res.code)) {
       if (res.code === "AP005") await db.from("naver_cafe_posts").update({ status: "failed" }).eq("id", post.id);
-      await setConfig({ running_since: null, enabled: false, last_result: `멈춤 — ${detail}` });
-      await notify(`⛔ 네이버 카페 자동 글 멈춤\n${detail}\n고친 뒤 다시 켜야 올라가요.`);
+      await set({ running_since: null, enabled: false, last_result: `멈춤 — ${detail}` });
+      await notify(`${tag(cfg)}⛔ 네이버 카페 자동 글 멈춤\n${detail}\n고친 뒤 다시 켜야 올라가요.`);
       return { ok: false, stopped: true, detail };
     }
     // 일시 오류(서버 오류 등)는 20~40분 뒤 최대 3번, 그 뒤엔 내일
     const retry = res.status >= 500 && attempts < 3;
     const next = retry ? new Date(Date.now() + (20 + Math.floor(rand01() * 20)) * 60000) : nextRun(cfg, false);
     if (!retry) await db.from("naver_cafe_posts").update({ attempts: 0 }).eq("id", post.id);
-    await setConfig({ running_since: null, next_run_at: next.toISOString(), last_result: detail });
-    await notify(`⚠️ 네이버 카페 글 실패\n${detail}\n다음 시도: ${kstLabel(next)}`);
+    await set({ running_since: null, next_run_at: next.toISOString(), last_result: detail });
+    await notify(`${tag(cfg)}⚠️ 네이버 카페 글 실패\n${detail}\n다음 시도: ${kstLabel(next)}`);
     return { ok: false, detail, next: next.toISOString() };
   } catch (e) {
     const detail = `오류 ${(e as Error).message}`;
-    await writeLog(false, detail, post?.id ?? null);
+    await log(false, detail, post?.id ?? null);
     const next = nextRun(cfg, false);
-    await setConfig({ running_since: null, next_run_at: next.toISOString(), last_result: detail });
-    await notify(`⚠️ 네이버 카페 글 오류\n${detail}\n다음 시도: ${kstLabel(next)}`);
+    await set({ running_since: null, next_run_at: next.toISOString(), last_result: detail });
+    await notify(`${tag(cfg)}⚠️ 네이버 카페 글 오류\n${detail}\n다음 시도: ${kstLabel(next)}`);
     return { ok: false, detail, next: next.toISOString() };
   }
 }
 
+// 로그인 연결 주소(login_state)로 어느 카페 줄인지 찾음
+async function configByState(k: string): Promise<Row> {
+  if (!k) return {};
+  const { data } = await db.from("naver_cafe_config").select("*").eq("login_state", k).limit(1);
+  return data?.[0] ?? {};
+}
+
 async function handleConnect(url: URL): Promise<Response> {
   const k = url.searchParams.get("k") ?? "";
-  const cfg = await getConfig();
+  const cfg = await configByState(k);
   if (!k || k !== cfg.login_state || !cfg.login_state_expires || new Date(cfg.login_state_expires) < new Date()) {
     return page("연결 주소가 만료됐어요", `<p>Claude 에게 새 연결 주소를 달라고 해 주세요.</p>`, 403);
   }
@@ -306,7 +346,7 @@ async function handleCallback(url: URL): Promise<Response> {
   if (err) {
     return page("연결이 취소됐어요", `<p>${esc(url.searchParams.get("error_description") ?? err)}</p><p class="muted">다시 하려면 Claude 에게 새 연결 주소를 달라고 해 주세요.</p>`, 400);
   }
-  const cfg = await getConfig();
+  const cfg = await configByState(state);
   if (!code || !state || state !== cfg.login_state || !cfg.login_state_expires || new Date(cfg.login_state_expires) < new Date()) {
     return page("연결 주소가 만료됐어요", `<p>Claude 에게 새 연결 주소를 달라고 해 주세요.</p>`, 403);
   }
@@ -328,8 +368,9 @@ async function handleCallback(url: URL): Promise<Response> {
     account_label: label,
     login_state: null,
     login_state_expires: null,
-  });
-  await writeLog(true, `네이버 로그인 연결${label ? ` (${label})` : ""}`);
+    token_from: null,
+  }, cfg.id);
+  await writeLog(true, `네이버 로그인 연결${label ? ` (${label})` : ""}`, null, cfg.id);
   return page("연결됐어요 ✅", `<p>네이버 계정${label ? ` <b>${esc(label)}</b>` : ""} 연결이 끝났어요.</p><p class="muted">이 창은 닫아도 됩니다.</p>`);
 }
 
@@ -357,7 +398,7 @@ Deno.serve(async (req: Request) => {
       if (!(await authed(req))) return json({ error: "unauthorized" }, 401);
       const body: Row = await req.json().catch(() => ({}));
 
-      if (action === "run") return json(await run(body.force === true));
+      if (action === "run") return json(await run(body.force === true, body.id ? Number(body.id) : null));
 
       if (action === "notify") {
         const text = String(body.text ?? "").trim();
@@ -366,9 +407,10 @@ Deno.serve(async (req: Request) => {
       }
 
       if (action === "schedule") {
-        const cfg = await getConfig();
+        const sid = Number(body.id ?? 1);
+        const cfg = await getConfig(sid);
         const next = nextRun(cfg, body.today === true);
-        await setConfig({ next_run_at: next.toISOString() });
+        await setConfig({ next_run_at: next.toISOString() }, sid);
         return json({ next: next.toISOString(), kst: kstLabel(next) });
       }
 
