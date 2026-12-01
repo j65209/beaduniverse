@@ -58,8 +58,7 @@ const FINAL_QS=[
 const ACT_WORDS=['복권 긁기','라면 끓이기','셀카 찍기','줄넘기','낚시','볼링 치기','골프 스윙','스쿼트','수영','권투','태권도','테니스','배드민턴','농구 슛','양궁','스키 타기','스케이트','서핑','요가','마라톤','고양이 세수','펭귄 걸음','원숭이','캥거루','닭','코끼리','오리','뱀','거북이','토끼','의사','소방관','요리사','미용사','경찰','선생님','택시 기사','가수','지휘자','마술사','우산 뒤집힘','지하철 손잡이','자판기 동전 넣기','치킨 뜯기','귤 까기','붕어빵 먹기','군고구마 호호 불기','눈사람 만들기','눈싸움','트리 장식','새해 소원 빌기','떡국 먹기','제야의 종 치기','세뱃돈 받기','새해 일출 보기','산타 선물 배달','핫팩 흔들기','캐럴 부르기','로봇청소기','병뚜껑 따기','지각 직전 달리기','월요일 아침 기상','커피 쏟기','양치질','머리 감기','넥타이 매기','모기 잡기','방귀 참기','재채기 참기','졸다가 깨기','롤러코스터 타기','귀신의 집','프러포즈','결혼식 입장','돌잡이','주차하다 긁기'];
 const BACK_WORDS=['냉장고','세탁기','돋보기','젓가락','지우개','수박','고구마','김밥','떡볶이','치킨','삼겹살','비행기','지하철','자전거','헬리콥터','바다','사막','화산','무지개','북극곰','기린','코뿔소','문어','피아노','기타','바이올린','드럼','축구','야구','올림픽','월드컵','대통령','아이돌','유튜브','넷플릭스','크리스마스','설날','추석','어린이날','제주도','부산','경복궁','남산타워','에펠탑','피라미드','자유의 여신상','달력','시계','거울','우산','선풍기','에어컨','헤어드라이어','치약','칫솔','수건','비누','고속도로','휴게소','호두과자','찜질방','노래방','편의점','동물원','놀이공원','수족관','도서관','미술관','박물관','병원','약국','학교','유치원'];
 const DRAW_WORDS=['우산','안경','기린','나비','달팽이','자전거','비행기','로켓','선풍기','토끼','고양이','강아지','물고기','피자','햄버거','아이스크림','케이크','바나나','수박','포도','눈사람','크리스마스 트리','산타','선물 상자','풍선','하트','별','달','태양','구름','무지개','번개','집','성','다리','등대','기차','배','자동차','신호등','시계','전화기','컵','숟가락','망치','열쇠','왕관','칼','활','문어','고래','상어','거북이','공룡','유령','마녀 모자','외계인','로봇','인어','해파리'];
-const WHEEL=[{l:'+500',v:500,c:'#d8ff3c'},{l:'+100',v:100,c:'#f4f1ea'},{l:'−100',v:-100,c:'#a9a6ae'},{l:'+300',v:300,c:'#ff6b3d'},{l:'꽝',v:0,c:'#d9d4c8'},{l:'+200',v:200,c:'#7fa6ff'},{l:'−200',v:-200,c:'#8f8c94'},{l:'+100',v:100,c:'#ff9ee0'}];   // 12-01 스튜디오 팔레트
-const WHEEL_MS=4800, RPS_BEAT=650;
+const RPS_BEAT=650;
 
 const TEAM_IDS=['a','b','c','d'];
 const TEAM_COLORS=['#ff6b3d','#d8ff3c','#7fa6ff','#ff9ee0'];   // 12-01 스튜디오 디자인 팔레트
@@ -126,10 +125,6 @@ const GAMES=[
    story:'틀리면 앉습니다. 끝까지 서 있으세요.',
    rules:['전원 일어나서 머리 위로 O 또는 X를 만듭니다.','틀린 사람은 앉습니다.','끝까지 서 있는 사람 1명당 100점입니다.'],
    props:'없음',score:'생존자 1명당 100점'},
-  {id:'wheel',type:'wheel',icon:'🎡',title:'운명의 룰렛',sub:'보너스 찬스',min:5,
-   story:'마지막 승부 전에 운을 시험합니다.',
-   rules:['점수가 낮은 팀부터 한 번씩 룰렛을 돌립니다.','나온 칸만큼 점수가 오르거나 내립니다.'],
-   props:'없음',score:'−200점 ~ +500점'},
   {id:'back',type:'turn',mode:'back',icon:'🙈',title:'등 돌려 스피드 퀴즈',sub:'한 명만 TV를 등지고',min:15,teamSec:160,pts:50,words:BACK_WORDS,
    story:'모두가 아는 답을 한 사람만 모릅니다.',
    rules:['맞히는 사람 한 명만 TV를 등지고 앉습니다.','나머지 팀원은 TV의 제시어를 말로 설명합니다. 제시어를 직접 말하면 패스입니다.','맞히면 1개당 50점입니다. 팀원이 돌아가며 맞힙니다.'],
@@ -267,7 +262,7 @@ function faceItems(){
   return shuffle(list).map(f=>Object.assign(f,{fx:22+Math.round(Math.random()*56),fy:12+Math.round(Math.random()*40)}));   // 처음 보이는 곳이 얼굴 한가운데가 아니게 넓게
 }
 const picUrl=p=>B.sbUrl+'/storage/v1/object/public/design-tpl/'+p;
-const DEFAULT_PLAN=['rps','song','act','face','chosung','ox','wheel'];   // 12-01 확정 구성 — 약 2시간
+const DEFAULT_PLAN=['rps','song','act','face','chosung','ox'];   // 12-01 확정 구성 — 약 2시간
 const gdef=id=>GAMES.find(g=>g.id===id);
 function chapters(){ return [CH1].concat((SETUP.plan||[]).map(gdef).filter(Boolean),[FINAL]).map((c,i)=>Object.assign({},c,{no:i+1})); }
 const chap=id=>chapters().find(c=>c.id===id);
@@ -487,7 +482,6 @@ const START={
   ten(g,s){ s.timer=null; const R=Math.min(4,Math.max(...s.teams.map(t=>t.members.length))), order=[]; for(let r=0;r<R;r++) s.teams.forEach(t=>order.push({t:t.id,m:t.members[r%t.members.length],r})); return {step:'play',order,cur:0,phase:'ready',at:0,ms:{}}; },
   song(g,s){ s.timer=null; return {step:'play',items:songItems(),i:0,lv:0,play:null,show:false,win:{}}; },
   face(g,s){ s.timer=null; return {step:'play',items:faceItems(),i:0,lv:0,show:false,win:{}}; },
-  wheel(g,s){ s.timer=null; const order=s.teams.map(t=>t.id).sort((a,b)=>total(a)-total(b)); return {step:'play',order,cur:0,rot:0,k:-1,at:0,res:{}}; },
 };
 const SCORE={
   song(st){ const o={}; Object.values(st.win||{}).forEach(w=>{ if(w&&w.t) o[w.t]=(o[w.t]||0)+w.p; }); return o; },
@@ -498,7 +492,6 @@ const SCORE={
   ox(st){ const o={}; if(st.step==='result') Object.keys(st.alive).forEach(t=>o[t]=st.alive[t]*100); return o; },
   bomb(st){ const o={}; st.boom.forEach(loser=>{ S.teams.forEach(t=>{ if(t.id!==loser) o[t.id]=(o[t.id]||0)+50; }); }); return o; },
   ten(st){ const o={}, rounds={}; st.order.forEach((p,i)=>{ if(st.ms[i]!=null) (rounds[p.r]=rounds[p.r]||[]).push({t:p.t,d:Math.abs(st.ms[i]-10000)}); }); Object.values(rounds).forEach(a=>{ const best=Math.min(...a.map(x=>x.d)); a.forEach(x=>{ if(x.d===best) o[x.t]=(o[x.t]||0)+100; }); }); return o; },
-  wheel(st){ const o={}; Object.keys(st.res).forEach(t=>o[t]=WHEEL[st.res[t]].v); return o; },
 };
 function finalScore(){ const c=S.c7,o={}; S.teams.forEach(t=>{ const b=+c.bets[t.id]||0; if(c.right[t.id]===true) o[t.id]=(o[t.id]||0)+b; if(c.right[t.id]===false) o[t.id]=(o[t.id]||0)-b; }); awardsReady().forEach((a,i)=>{ if(c.awardShown[i]){ const t=teamOf(a.winner); if(t) o[t.id]=(o[t.id]||0)+100; } }); return o; }
 function rawScore(id){
@@ -605,7 +598,7 @@ function c1Naming(){
 function gameView(g,st){
   if(!st) return introCard(g,'gStart');
   if(st.step==='result') return resultView(g.id);
-  return {prompt:gPrompt,turn:gTurn,rps:gRps,ox:gOx,bomb:gBomb,ten:gTen,wheel:gWheel,song:gSong,face:gFace}[g.type](g,st);
+  return {prompt:gPrompt,turn:gTurn,rps:gRps,ox:gOx,bomb:gBomb,ten:gTen,song:gSong,face:gFace}[g.type](g,st);
 }
 function spotGrid(it,show){
   const g=it.grid, cells=[`<span class="ye-spot-h"></span>`];
@@ -746,23 +739,6 @@ function gTen(g,st){
     <p class="ye-ten-msg">${done?(ms===10000?'완벽합니다!':'10초와 '+(Math.abs(ms-10000)/1000).toFixed(2)+'초 차이'):st.phase==='run'?'정확히 10초에 멈추세요':'시작하면 3초 뒤 시계가 사라집니다'}</p>
     <div class="ye-ten-row">${round.map(x=>{ const v=st.ms[x.i], tm=teamById(x.p.t); return `<span style="--tc:${color(tm)}" data-key="${x.i}"><b>${esc(tm.name)}</b>${v!=null?(v/1000).toFixed(2)+'초':'-'}</span>`; }).join('')}</div>
     ${H()?`<div class="ye-actions">${st.phase==='ready'?'<button class="ye-btn ye-btn-primary ye-btn-lg" data-a="nStart">시작</button>':st.phase==='run'?'<button class="ye-btn ye-c3-hit ye-big-tap" data-a="nStop">스톱!</button>':`<button class="ye-btn ye-btn-primary ye-btn-lg" data-a="nNext">${last?'결과 보기':'다음 사람'}</button>`}</div>`:''}
-  </div>`;
-}
-function wheelSvg(rot){
-  const n=WHEEL.length, a=360/n, pt=d=>{ const r=(d-90)*Math.PI/180; return (100+100*Math.cos(r)).toFixed(2)+' '+(100+100*Math.sin(r)).toFixed(2); };
-  const seg=WHEEL.map((w,i)=>`<path d="M100 100L${pt(i*a)}A100 100 0 0 1 ${pt((i+1)*a)}Z" fill="${w.c}" stroke="#0d0d0f" stroke-width="1.2"></path><text x="100" y="33" text-anchor="middle" transform="rotate(${(i+.5)*a} 100 100)" class="ye-wheel-t">${esc(w.l)}</text>`).join('');
-  return `<svg viewBox="0 0 200 200" class="ye-wheel-disc" style="transform:rotate(${rot}deg)" aria-hidden="true">${seg}<circle cx="100" cy="100" r="12" fill="#2f5396"></circle></svg>`;
-}
-function gWheel(g,st){
-  const tid=st.order[st.cur], t=teamById(tid), done=st.k>=0&&Date.now()>=st.at+WHEEL_MS, spinning=st.k>=0&&!done, last=st.cur===st.order.length-1, w=st.k>=0?WHEEL[st.k]:null;
-  return `<div class="ye-wheelwrap">
-    <div class="ye-wheel"><i class="ye-wheel-pin"></i>${wheelSvg(st.rot)}</div>
-    <div class="ye-wheel-side">
-      <span class="ye-badge">${st.cur+1} / ${st.order.length}</span>
-      <div class="ye-wheel-team" style="--tc:${color(t)}">${esc(t.name)}</div>
-      <div class="ye-wheel-res ${done?'is-done':''}" data-key="${st.cur}-${done?1:0}">${done?esc(w.l)+(w.v?'점':'!'):spinning?'돌아가는 중':'룰렛을 돌려 주세요'}</div>
-      ${H()?`<div class="ye-actions ye-actions-left">${done?`<button class="ye-btn ye-btn-primary ye-btn-lg" data-a="wNext">${last?'결과 보기':'다음 팀'}</button>`:`<button class="ye-btn ye-btn-primary ye-btn-lg" data-a="wSpin" ${spinning?'disabled':''}>돌리기</button>`}</div>`:''}
-    </div>
   </div>`;
 }
 
@@ -1031,7 +1007,7 @@ function viewChapter(){
   else { const st=S.g[c.id]; step=st?st.step:'intro'; body=gameView(c,st); }
   const fullBleed=c.id==='c7'&&step==='credits';
   const big=c.type==='turn'&&step==='play';
-  const noBoard=fullBleed||c.id==='c1'||c.id==='c7'||step==='intro'||c.type==='wheel';
+  const noBoard=fullBleed||c.id==='c1'||c.id==='c7'||step==='intro';
   const foot=H()?`<div class="ye-foot"><button class="ye-link" data-a="restart" data-id="${c.id}">이 챕터 다시 하기</button>${S.cleared[c.id]||c.id==='c1'?'':`<button class="ye-link" data-a="skip" data-id="${c.id}">건너뛰기</button>`}</div>`:'';
   return `<section class="ye-ch ${fullBleed?'is-full':''}" data-key="${c.id}">
     ${fullBleed?'':`<header class="ye-ch-head">${H()?'<button class="ye-back" data-a="toMap">‹ 지도</button>':''}<div class="ye-ch-title"><small>CHAPTER ${pad2(c.no)}</small><h2>${esc(c.title)}</h2></div>${S.timer&&!big?`<span class="ye-timer" data-timer>${clock(leftMs())}</span>`:''}</header>`}
@@ -1334,9 +1310,6 @@ const A={
   nStart(){ commit(s=>{ const st=s.g[s.cur.id]; st.phase='run'; st.at=Date.now(); }); },
   nStop(){ const now=Date.now(); commit(s=>{ const st=s.g[s.cur.id]; st.ms[st.cur]=now-st.at; st.phase='done'; setFx(s,'reveal'); }); },
   nNext(){ commit(s=>{ const st=s.g[s.cur.id]; if(st.cur+1<st.order.length){ st.cur++; st.phase='ready'; st.at=0; } else st.step='result'; }); },
-  /* 룰렛 */
-  wSpin(){ commit(s=>{ const st=s.g[s.cur.id], k=Math.floor(Math.random()*WHEEL.length), a=360/WHEEL.length; st.k=k; st.at=Date.now(); st.res[st.order[st.cur]]=k; st.rot=Math.ceil(st.rot/360)*360+1800+(360-(k+.5)*a); setFx(s,'drum'); }); },
-  wNext(){ commit(s=>{ const st=s.g[s.cur.id]; if(st.cur+1<st.order.length){ st.cur++; st.k=-1; st.at=0; } else st.step='result'; }); },
   /* 최종 결전 */
   c7Bet(){ commit(s=>{ const c=s.c7; c.step='bet'; c.bets={}; c.right={}; c.award=0; c.awardShown={}; c.rank=0; }); },
   c7Pct(el){ const t=el.dataset.t, p=+el.dataset.p; commit(s=>{ const max=Math.max(0,totalBeforeFinal(t)); s.c7.bets[t]=Math.floor(max*p/100/10)*10; }); },
@@ -1385,7 +1358,6 @@ function phaseKey(){
   if(g.type==='rps'&&st.at) return 'r'+st.n+'-'+rpsPhase(st);
   if(g.type==='bomb'&&st.lit) return 'b'+st.r+'-'+(bombBoomed(st)?'boom':'lit');
   if(g.type==='song'&&st.play){ const w=songWait(st); return 's'+st.i+'-'+st.play.n+'-'+(songOn(st)?'on':'off')+(w!=null?'-'+Math.ceil(w/1000):''); }
-  if(g.type==='wheel'&&st.at) return 'w'+st.cur+'-'+(Date.now()>=st.at+WHEEL_MS?'done':'spin');
   return '';
 }
 function onPhase(pk){
