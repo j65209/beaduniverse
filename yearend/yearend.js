@@ -86,10 +86,10 @@ const CH1={id:'c1',icon:'🃏',title:'운명의 팀 뽑기',sub:'팀 나누기',
   story:'오늘 함께 싸울 팀부터 정합니다.',
   rules:['주장이 뒤집힌 카드를 차례로 고릅니다.','카드를 뒤집으면 우리 팀원이 공개됩니다.','같은 부서끼리 몰리지 않게 미리 섞어 둡니다.','팀이 완성되면 팀 이름을 정합니다.'],
   props:'없음',score:'점수 없음'};
-const FINAL={id:'c7',icon:'🏆',title:'최종 결전',sub:'베팅 · 어워즈 · 시상',min:20,
+const FINAL={id:'c7',icon:'🏆',title:'최종 결전',sub:'베팅 · 최종 순위 · 시상',min:20,
   story:'지금까지 모은 점수를 걸고 마지막 승부를 겨룹니다.',
-  rules:['지금까지 모은 점수의 일부를 겁니다.','마지막 문제를 맞히면 건 점수만큼 얻고, 틀리면 잃습니다.','2026 어워즈 수상자가 있는 팀은 100점을 받습니다.','마지막에 최종 순위를 공개합니다.'],
-  props:'상금 · 선물',score:'베팅 점수 ± · 어워즈 1개당 100점'};
+  rules:['지금까지 모은 점수의 일부를 겁니다.','마지막 문제를 맞히면 건 점수만큼 얻고, 틀리면 잃습니다.','마지막에 최종 순위를 공개합니다.'],
+  props:'상금 · 선물',score:'베팅 점수 ±'};
 const GAMES=[
   {id:'rps',type:'rps',icon:'✌️',title:'TV와 가위바위보',sub:'전원 기립 서바이벌',min:5,
    story:'모두 일어나세요. 오늘의 상대는 TV입니다.',
@@ -178,13 +178,51 @@ const MELODY=[
   ['클래식','운명 교향곡','R:.5 G4:.5 G4:.5 G4:.5 Eb4:3 R:.5 F4:.5 F4:.5 F4:.5 D4:3'],
   ['클래식','결혼 행진곡','G4 C5:.75 C5:.25 C5:2 G4 D5:.75 B4:.25 C5:2 G4 C5:.75 F5:.25 F5 E5:.75 D5:.25 C5:.75 B4:.25 C5:2'],
 ];
+const BASE_SONGS=[
+  ['강남스타일 - 싸이','9bZkp7q19f0'],
+  ['Dynamite - 방탄소년단','gdZLi9oWNZg'],
+  ['뚜두뚜두 - 블랙핑크','IHNzOHi8sJs'],
+  ['TT - 트와이스','ePpPVE-GGJw'],
+  ['좋은 날 - 아이유','jeqdYqsrsA0'],
+  ['뱅뱅뱅 - 빅뱅','2ips2mM7Zqw'],
+  ['Hype Boy - 뉴진스','11cta61wi0g'],
+  ['Next Level - 에스파','4TWR90KJl84'],
+  ['LOVE DIVE - 아이브','Y8JFxS1HlDo'],
+  ['Gee - 소녀시대','U7mPqycQ0tQ'],
+  ['으르렁 - 엑소','I3dezFzsNss'],
+  ['APT. - 로제 & 브루노 마스','ekr2nIex040'],
+  ['봄날 - 방탄소년단','xEeFrLSkMm8'],
+  ['밤편지 - 아이유','BzYnNdJhZQw'],
+  ['ANTIFRAGILE - 르세라핌','pyf8cbqyfPs'],
+  ['I AM - 아이브','6ZUIwj3FgUY'],
+  ['CHEER UP - 트와이스','c7rCyll5AeY'],
+  ['빨간 맛 - 레드벨벳','WyiIGEHQP8o'],
+  ['Blueming - 아이유','D1PvIWdJ8xo'],
+  ['아무노래 - 지코','UuV2BmJ1p_I']
+];   // 12-01 기본 노래 — 공식 뮤직비디오(모두 퍼가기 허용 확인). 진행 준비에서 노래를 넣으면 그 목록을 쓴다
 function ytId(u){ const m=/(?:youtu\.be\/|[?&]v=|\/shorts\/|\/embed\/|\/live\/)([\w-]{11})/.exec(String(u||'')); return m?m[1]:(/^[\w-]{11}$/.test(String(u||'').trim())?String(u).trim():''); }
 function songItems(){
   const mine=(SETUP.songs||[]).map(x=>({a:String(x.a||'').trim(),yt:ytId(x.url),st:Math.max(0,+x.st||0)})).filter(x=>x.a&&x.yt);
   if(mine.length) return mine.map(x=>Object.assign({cat:'노래'},x));
-  return shuffle(MELODY).map(([cat,a,mel])=>({cat,a,mel}));
+  return shuffle(BASE_SONGS).slice(0,15).map(([a,yt])=>({cat:'노래',a,yt,st:0}));   // 기본 20곡 중 15곡 무작위
 }
-function faceItems(){ return shuffle((SETUP.faces||[]).filter(f=>f.p&&String(f.a||'').trim())).map(f=>({a:String(f.a).trim(),p:f.p,fx:25+Math.round(Math.random()*50),fy:22+Math.round(Math.random()*40)})); }
+const BASE_FACES=[
+  ["유재석", "yearend2026/base-288bb338086b68a43da6cc0b.jpg", "Mcjoun · CC BY 4.0 · Wikimedia Commons"],
+  ["아이유", "yearend2026/base-01b8cdb3abf395565ad4a32d.jpg", "티비텐 TV10 · CC BY 3.0 · Wikimedia Commons"],
+  ["손흥민", "yearend2026/base-55725be7880c84fb3e8978f2.jpg", "Ujishadow · CC BY-SA 4.0 · Wikimedia Commons"],
+  ["김연아", "yearend2026/base-e5be1804880f83249c3f358b.jpg", "https://www.flickr.com/photos/paparazzistudio/ · CC BY 2.0 · Wikimedia Commons"],
+  ["마동석", "yearend2026/base-06c988f96c4819fa855360b5.jpg", "Gage Skidmore · CC BY-SA 3.0 · Wikimedia Commons"],
+  ["공유", "yearend2026/base-0414365a299ef42315095eb9.jpg", "Marie Claire Korea · CC BY 3.0 · Wikimedia Commons"],
+  ["차은우", "yearend2026/base-13ac61a36350c0bbe53bd7ca.jpg", "K-POPIT 케이팝잇 · CC BY 3.0 · Wikimedia Commons"],
+  ["장원영", "yearend2026/base-c789e48f85b998bea8a18f96.jpg", "TV10 · CC BY 4.0 · Wikimedia Commons"],
+  ["카리나", "yearend2026/base-e3a2e0b002391ddc55399ebd.jpg", "10Asia · CC BY 3.0 · Wikimedia Commons"],
+  ["제니", "yearend2026/base-c0cdf1b85253639e0d4630a4.jpg", "티비텐 · CC BY 4.0 · Wikimedia Commons"]
+];   // 12-01 기본 인물 사진 — 위키미디어 공용 자유 이용 사진(출처 · 저작권 표시는 정답 공개 때)
+function faceItems(){
+  let list=(SETUP.faces||[]).filter(f=>f.p&&String(f.a||'').trim()).map(f=>({a:String(f.a).trim(),p:f.p}));
+  if(!list.length) list=BASE_FACES.map(([a,p,cr])=>({a,p,cr}));   // 사진을 안 넣었으면 기본 10장
+  return shuffle(list).map(f=>Object.assign(f,{fx:30+Math.round(Math.random()*40),fy:20+Math.round(Math.random()*30)}));
+}
 const picUrl=p=>B.sbUrl+'/storage/v1/object/public/design-tpl/'+p;
 const DEFAULT_PLAN=['rps','chosung','act','song','emoji','bomb','face','draw','spot','ox','wheel'];
 const gdef=id=>GAMES.find(g=>g.id===id);
@@ -428,7 +466,7 @@ function rawScore(id){
 function chScore(id){ const o=rawScore(id), a=(S.adj||{})[id]||{}; S.teams.forEach(t=>{ o[t.id]=(o[t.id]||0)+(a[t.id]||0); }); return o; }
 function total(tid){ return chapters().reduce((s,c)=>s+(chScore(c.id)[tid]||0),0); }
 function totalBeforeFinal(tid){ return chapters().filter(c=>c.id!=='c7').reduce((s,c)=>s+(chScore(c.id)[tid]||0),0); }
-function awardsReady(){ return (SETUP.awards||[]).filter(a=>a.title&&a.winner); }
+function awardsReady(){ return []; }   // 12-01 사장님 "어워즈는 삭제"
 function finalQuestion(){
   const f=SETUP.finalQ||{};
   if(f.q&&f.o1&&f.o2&&f.o3&&f.o4) return {q:f.q,opts:[f.o1,f.o2,f.o3,f.o4],a:+f.a||0,tag:'대표 출제'};
@@ -577,6 +615,7 @@ function gFace(g,st){
     <div class="ye-pr-stage"><div class="ye-face" data-key="face${st.i}"><img src="${esc(picUrl(it.p))}" alt="" style="transform:scale(${z});transform-origin:${it.fx}% ${it.fy}%"></div>
       ${lvDots(FACE_PTS,lv,'점')}</div>
     <div class="ye-pr-ans">${st.show?`<span class="ye-answer" data-key="a">${esc(it.a)}</span>`:''}${won?`<span class="ye-wonby" style="--tc:${color(won)}">${esc(won.name)} +${w.p}점</span>`:''}</div>
+    ${st.show&&it.cr?`<p class="ye-credit">사진: ${esc(it.cr)}</p>`:''}
     ${H()?`<div class="ye-hostbar"><span class="ye-hostlabel">진행자만 보임 · 정답 ${esc(it.a)}</span>
       ${st.show||st.lv>=FACE_ZOOM.length-1?'':`<button class="ye-btn ye-btn-primary" data-a="fMore" data-k="p">조금 더 보여 주기</button>`}
       ${teamButtons('fWin',t=>w&&w.t===t.id)}
@@ -764,7 +803,7 @@ function c7Q(){
     <h3 class="ye-q">${esc(q.q)}</h3>
     <div class="ye-opts">${q.opts.map((o,i)=>`<div class="ye-opt ${show?(i===q.a?'is-ans':'is-dim'):''}"><span>${i+1}</span><b>${esc(o)}</b></div>`).join('')}</div>
     ${show?`<div class="ye-betres">${S.teams.map(t=>{ const b=+c.bets[t.id]||0, r=c.right[t.id]; return `<div style="--tc:${color(t)}" class="${r===true?'is-win':r===false?'is-lose':''}"><span>${esc(t.name)}</span><small>베팅 ${fmt(b)}</small><b>${r===true?'+'+fmt(b):r===false?'−'+fmt(b):'대기'}</b>${H()?`<em><button class="ye-mini" data-a="c7Right" data-t="${t.id}" data-v="1">적중</button><button class="ye-mini" data-a="c7Right" data-t="${t.id}" data-v="0">실패</button></em>`:''}</div>`; }).join('')}</div>`:''}
-    ${H()?`<div class="ye-hostbar">${show?`<button class="ye-btn ye-btn-primary" data-a="c7Awards" ${S.teams.every(t=>c.right[t.id]!==undefined)?'':'disabled'}>2026 어워즈로</button>`:`<span class="ye-hostlabel">진행자만 보임 · 정답 ${q.a+1}번</span>${timerTools()}<button class="ye-btn ye-btn-primary" data-a="c7Show">정답 공개</button>`}</div>`:''}
+    ${H()?`<div class="ye-hostbar">${show?`<button class="ye-btn ye-btn-primary" data-a="c7Awards" ${S.teams.every(t=>c.right[t.id]!==undefined)?'':'disabled'}>최종 순위로</button>`:`<span class="ye-hostlabel">진행자만 보임 · 정답 ${q.a+1}번</span>${timerTools()}<button class="ye-btn ye-btn-primary" data-a="c7Show">정답 공개</button>`}</div>`:''}
   </div>`;
 }
 function c7Awards(){
@@ -853,26 +892,17 @@ function viewPrep(){
     </section>
     <section class="ye-sec"><h3>게임 구성 <span class="ye-sum">팀 뽑기 · 최종 결전 포함 ${chs.length}챕터 · 약 ${Math.floor(totalMin/60)}시간 ${totalMin%60}분</span></h3><p class="ye-hint">순서를 바꾸거나 넣고 뺄 수 있습니다. 지도에 바로 반영됩니다.</p>${prepGames()}</section>
     <section class="ye-sec"><h3>🎵 1초 노래 퀴즈 · 노래 목록 <span class="ye-sum">${(s.songs||[]).filter(x=>x.a&&ytId(x.url)).length}곡</span></h3>
-      <p class="ye-hint">유튜브에서 노래를 찾아 주소를 붙여 넣으세요. '몇 초부터'에 후렴 시작 초를 적으면 거기서부터 들려줍니다. 비워 두면 동요 · 캐럴 · 클래식 멜로디 ${MELODY.length}곡을 직접 연주합니다.</p>
+      <p class="ye-hint">비워 두면 아래 <b>기본 ${BASE_SONGS.length}곡</b> 중 15곡이 무작위로 나옵니다. 직접 고르고 싶으면 '노래 추가'로 유튜브 주소와 정답을 넣으세요. 그러면 넣은 노래만 나옵니다. '몇 초부터'에 후렴 시작 초를 적으면 거기서부터 들려줍니다.</p>
+      ${(s.songs||[]).some(x=>x.a&&ytId(x.url))?'':`<p class="ye-hint ye-base-songs">기본 곡: ${BASE_SONGS.map(x=>esc(x[0])).join(' · ')}</p>`}
       <div class="ye-songs">${(s.songs||[]).map((x,i)=>{ const id=ytId(x.url); return `<div class="ye-song-edit" data-key="sg${i}">${id?`<img src="https://i.ytimg.com/vi/${esc(id)}/default.jpg" alt="">`:'<span class="ye-song-noimg">🎵</span>'}<input type="text" value="${esc(x.a||'')}" data-bind="setup.songs.${i}.a" placeholder="정답 (예: 아로하 - 조정석)" aria-label="정답"><input type="text" value="${esc(x.url||'')}" data-bind="setup.songs.${i}.url" placeholder="유튜브 주소" aria-label="유튜브 주소"><label class="ye-song-st"><input type="number" min="0" value="${+x.st||0}" data-bind="setup.songs.${i}.st" data-num="1" aria-label="몇 초부터">초부터</label><button class="ye-mini" data-a="songDel" data-i="${i}">삭제</button></div>`; }).join('')}</div>
       <button class="ye-mini" data-a="songAdd">노래 추가</button>
     </section>
     <section class="ye-sec"><h3>🕵️ 누구일까요? · 사진 <span class="ye-sum">${(s.faces||[]).filter(f=>f.p&&f.a).length}장</span></h3>
-      <p class="ye-hint">연예인 · 직원 어릴 때 사진 등을 넣고 정답(이름)을 적으세요. 사진을 이 칸에 끌어다 놓거나, 복사한 뒤 붙여넣기(⌘V)해도 됩니다. 사진 주소를 아는 사람은 볼 수 있으니 민감한 사진은 넣지 마세요.</p>
+      <p class="ye-hint">비워 두면 기본 사진 ${BASE_FACES.length}장(${BASE_FACES.map(x=>esc(x[0])).join(' · ')})이 나옵니다. 직접 넣으면 넣은 사진만 나옵니다. 연예인 · 직원 어릴 때 사진 등을 넣고 정답(이름)을 적으세요. 사진을 이 칸에 끌어다 놓거나, 복사한 뒤 붙여넣기(⌘V)해도 됩니다. 사진 주소를 아는 사람은 볼 수 있으니 민감한 사진은 넣지 마세요.</p>
       <div class="ye-faces" data-drop="face">${(s.faces||[]).map((f,i)=>`<div class="ye-face-edit" data-key="fc${i}"><img src="${esc(picUrl(f.p))}" alt=""><input type="text" value="${esc(f.a||'')}" data-bind="setup.faces.${i}.a" placeholder="정답 (이름)" aria-label="정답"><button class="ye-mini" data-a="faceDel" data-i="${i}">삭제</button></div>`).join('')}
         <button class="ye-face-add" data-a="facePick">＋ 사진 넣기</button></div>
     </section>
     <section class="ye-sec"><h3>방송 단체 게임 모음 <span class="ye-sum">지구오락실 · 신서유기 · 틈만나면</span></h3><p class="ye-hint">팀 대항으로 하기 좋은 것만 모았습니다. ✓ 표시는 이 화면에 이미 들어 있는 게임(또는 비슷한 게임)입니다.</p>${showGames()}</section>
-    <section class="ye-sec"><h3>행사 정보</h3><div class="ye-form2">${field('날짜','setup.date',s.date,'예: 12월 19일 금요일')}${field('장소','setup.place',s.place,'예: 가평 펜션')}</div></section>
-    <section class="ye-sec"><h3>상품과 벌칙</h3><div class="ye-form2">${field('1등','setup.p1',s.p1,'예: 상금 30만원')}${field('2등','setup.p2',s.p2)}${field('3등','setup.p3',s.p3)}${field('꼴등 벌칙','setup.last',s.last,'예: 2027년 시무식 사회')}</div></section>
-    <section class="ye-sec"><h3>2026 어워즈</h3><p class="ye-hint">수상자를 고른 상만 시상식에 나옵니다. 수상자가 속한 팀은 100점을 받습니다.</p>
-      <div class="ye-awards">${s.awards.map((a,i)=>`<div class="ye-award-edit" data-key="aw${i}"><input type="text" value="${esc(a.title)}" data-bind="setup.awards.${i}.title" placeholder="상 이름" aria-label="상 이름"><input type="text" value="${esc(a.desc)}" data-bind="setup.awards.${i}.desc" placeholder="설명" aria-label="설명"><select data-bind="setup.awards.${i}.winner" aria-label="수상자"><option value="" ${a.winner?'':'selected'}>수상자 선택</option>${names.map(n=>`<option value="${esc(n)}" ${a.winner===n?'selected':''}>${esc(n)}</option>`).join('')}</select><button class="ye-mini" data-a="awDel" data-i="${i}" aria-label="이 상 삭제">삭제</button></div>`).join('')}</div>
-      <button class="ye-mini" data-a="awAdd">상 추가</button>
-    </section>
-    <section class="ye-sec"><h3>최후의 문제</h3><p class="ye-hint">비워 두면 상식 문제가 무작위로 나옵니다.</p>
-      <div class="ye-form">${field('문제','setup.finalQ.q',f.q)}<div class="ye-form2">${[1,2,3,4].map(n=>field(n+'번 보기','setup.finalQ.o'+n,f['o'+n])).join('')}</div>
-      <label class="ye-field"><span>정답</span><select data-bind="setup.finalQ.a" data-num="1">${[0,1,2,3].map(n=>`<option value="${n}" ${(+f.a||0)===n?'selected':''}>${n+1}번</option>`).join('')}</select></label></div>
-    </section>
     <section class="ye-sec"><h3>대표님 한마디 (엔딩 크레딧)</h3><textarea rows="3" data-bind="setup.closing" aria-label="대표님 한마디">${esc(s.closing)}</textarea></section>
     <section class="ye-sec"><h3>준비물 체크</h3>
       <ul class="ye-checks">${PROPS.map(p=>`<li><label><input type="checkbox" data-c="check" data-id="${p.id}" ${s.checks[p.id]?'checked':''}><span>${esc(p.label)}</span><small>${esc(p.ch)}</small></label></li>`).join('')}</ul>
