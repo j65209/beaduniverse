@@ -13520,6 +13520,23 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
       <div class="metaads-idle" id="metaadsIdle" hidden></div>
     </div>
 
+    <!-- 네이버 검색광고 — 메타 광고 바로 아래 (2026-12-01 사장님 "응, 붙여"). 맥미니 naver-ad-live 30분 → 프록시 /meta-ads/naver-sa.json (PIN).
+         ROAS = 네이버 집계 전환매출 ÷ 광고비. 열쇠 연결 전(파일 없음)에는 칸째 숨김. 그리는 곳 checkNaverSa() -->
+    <div class="sub-modules-section sub-modules-metaads sub-modules-naversa" id="naverSaSection" hidden>
+      <div class="sub-modules-eyebrow">
+        <span class="folder-icon">🔎</span>
+        <span class="folder-label">네이버 검색광고</span>
+        <span class="folder-meta"><span class="fm-long">ROAS = 네이버 집계 전환매출 ÷ 광고비</span><span class="folder-meta-upd" id="naverSaUpdated"></span></span>
+      </div>
+      <div class="sub-modules">
+        <div class="sub-module m-metaads m-naversa" id="naverSaCard">
+          <div class="sub-module-title">브라이트비드 편집샵</div>
+          <div class="sub-module-sub" id="naverSaSub">확인 중…</div>
+          <div class="sub-module-tag" id="naverSaTag"></div>
+        </div>
+      </div>
+    </div>
+
     <!-- 리오더 경보 전체 창 -->
     <div id="reoModal" class="rcv-modal" hidden onclick="if(event.target===this) reoModalClose()">
       <div class="rcv-panel reo-panel" role="dialog" aria-modal="true" aria-labelledby="reoModalTitle">
@@ -41787,6 +41804,34 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
     await Promise.all(METAADS_BRANDS.map(b => _metaadsCheckOne(b.id, cards ? (cards[b.id] || null) : undefined)));
     _metaadsRenderIdle();
     _metaadsRenderUpdated();
+    checkNaverSa();
+  }
+  /* 네이버 검색광고 칸 — 메타 칸과 같은 모양 (오늘 · 어제 ROAS + 어제 대비). 파일이 없으면(열쇠 연결 전) 칸째 숨김, 못 받으면 '상태 확인 실패' */
+  async function checkNaverSa(){
+    const sec = document.getElementById('naverSaSection'), sub = document.getElementById('naverSaSub'), card = document.getElementById('naverSaCard');
+    if(!sec || !sub) return;
+    let d;
+    try{ d = await metaAdsFetch('naver-sa'); }catch(e){ sec.hidden = false; sub.textContent = '상태 확인 실패'; return; }
+    if(!d){ sec.hidden = true; return; }
+    sec.hidden = false;
+    const t = d.today || {}, y = d.yesterday || {};
+    const won = n => Math.round(Number(n)||0).toLocaleString('ko-KR') + '원';
+    const v = x => (x.spend > 0 && x.roas != null) ? Number(x.roas).toFixed(2) : '-';
+    const tv = v(t), yv = v(y);
+    if(!(t.spend > 0) && !(y.spend > 0)){
+      sub.innerHTML = '<span class="mar-msg">최근 광고 집행 없음</span>';
+    } else {
+      const cell = (l, x, c) => `<div class="mar-cell${c}"><span class="mar-l">${l}</span><b class="mar-v${x === '-' ? ' is-none' : ''}">${x}</b></div>`;
+      let dh = '';
+      if(tv !== '-' && yv !== '-' && Number(yv) > 0){
+        const pct = Math.round((Number(tv) - Number(yv)) / Number(yv) * 100);
+        dh = Math.abs(pct) < 1 ? '<span class="mar-d is-flat">어제와 같음</span>' : `<span class="mar-d ${pct > 0 ? 'is-up' : 'is-down'}">${pct > 0 ? '▲' : '▼'} ${Math.abs(pct)}%</span>`;
+      }
+      sub.innerHTML = `<div class="mar-pair">${cell('오늘', tv, ' is-today')}${cell('어제', yv, '')}</div><div class="mar-foot"><span class="mar-u">ROAS</span>${dh}</div>`;
+    }
+    if(card) card.title = `오늘  광고비 ${won(t.spend)} · 클릭 ${t.clk||0} · 전환 ${t.conv||0} · 전환매출 ${won(t.convAmt)}\n어제  광고비 ${won(y.spend)} · 클릭 ${y.clk||0} · 전환 ${y.conv||0} · 전환매출 ${won(y.convAmt)}`;
+    const up = document.getElementById('naverSaUpdated'), at = d.generated_at ? new Date(d.generated_at) : null;
+    if(up){ up.textContent = at ? `최신화 ${_metaadsFmtDate(at)}` : ''; up.classList.toggle('is-stale', !!at && Date.now() - at.getTime() > 90*60*1000); }
   }
   /* 광고 집행 없음 · 리포트 없음 브랜드는 타일을 접고 한 줄로 (판정은 _metaadsCheckOne 의 roasText 그대로) */
   function _metaadsRenderIdle(){
