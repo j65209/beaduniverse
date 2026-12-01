@@ -393,12 +393,12 @@ async function flush(){
     }catch(e){
       const m = String(e && e.message || e);
       if(/too_big/.test(m)){ S.dirty.delete(id); say('글이 너무 길어 저장하지 못했어요 — 나눠서 적어 주세요', 'err'); }
-      else fail = m;
+      else{ fail = m; break; }   // 12-01: 서버가 막혔을 때(402 등) 남은 글을 하나씩 다 두드리지 않는다
     }
   }
   S.saving = false;
   persistDirty();
-  if(fail){ S.fails++; saveTag('err'); scheduleSave(Math.min(30000, 2500 * S.fails)); }
+  if(fail){ S.fails++; saveTag('err'); scheduleSave(Math.min(5 * 60000, 5000 * S.fails)); }   // 12-01: 실패가 이어지면 최대 5분 간격
   else if(S.dirty.size) saveTag('saving');
   else{ S.saveAt = Date.now(); saveTag('saved'); cacheWrite(); }
 }
