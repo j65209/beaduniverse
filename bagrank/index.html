@@ -67,9 +67,29 @@
   .thumbs a { display:block; width:56px }
   .thumbs img { width:56px; height:56px; object-fit:cover; border-radius:8px; background:#f1f3f6; border:1px solid var(--line); display:block }
   .thumbs span { display:block; font-size:10.5px; color:var(--t3); text-align:center; margin-top:2px; font-variant-numeric:tabular-nums }
+  /* 상품 사진에 마우스를 올리면: 큰 사진 + 리뷰 분석 (12-01 사장님 "이미지 마우스오버 · 리뷰 베스트, 워스트") */
+  .pop { position:fixed; z-index:20; width:380px; max-width:calc(100vw - 16px); max-height:calc(100vh - 16px); overflow:auto; background:#fff; border:1px solid var(--line); border-radius:14px; box-shadow:0 12px 36px rgba(15,23,42,.18); padding:12px; font-size:13px; line-height:1.5 }
+  .pop .hd { display:grid; grid-template-columns:150px minmax(0,1fr); gap:12px }
+  .pop .big { width:150px; height:150px; object-fit:cover; border-radius:10px; background:#f1f3f6; border:1px solid var(--line); display:block }
+  .pop .pn { font-weight:700; font-size:13.5px; line-height:1.4 }
+  .pop .pb { color:var(--t3); font-size:12px; margin-top:2px }
+  .pop .sc { margin-top:8px; font-size:13px; color:var(--t2) }
+  .pop .sc b { font-size:20px; color:var(--text); margin-right:2px }
+  .pop .go { display:inline-block; margin-top:8px; font-size:12px; font-weight:600; color:var(--t2); border:1px solid var(--line); border-radius:999px; padding:3px 10px }
+  .pop h4 { margin:12px 0 5px; font-size:12.5px; font-weight:800 }
+  .pop h4.w { color:var(--bad) }
+  .pop .chips { display:flex; flex-wrap:wrap; gap:4px; margin-bottom:6px }
+  .pop .chips span { font-size:11.5px; font-weight:600; color:var(--t2); background:#f1f3f6; border-radius:5px; padding:1px 7px }
+  .pop .chips span i { font-style:normal; color:var(--t3); margin-left:3px; font-weight:500 }
+  .pop q { display:block; quotes:none; color:var(--text); background:#f8f9fb; border-radius:8px; padding:7px 9px; margin-top:5px }
+  .pop q small { display:block; color:var(--t3); font-size:11px; margin-bottom:1px }
+  .pop .none { color:var(--t3); font-size:12.5px; margin-top:10px }
+  .thumbs a:hover img, .thumbs a.on img { outline:2px solid var(--text); outline-offset:1px }
   .msg { color:var(--t2); padding:60px 16px; text-align:center }
   .more { display:block; width:100%; font:inherit; font-size:14px; font-weight:600; color:var(--t2); background:#fff; border:0; border-top:1px solid var(--line); padding:12px; cursor:pointer }
   @media (max-width:760px) {
+    .pop { width:auto; left:8px !important; right:8px; top:auto !important; bottom:8px; max-height:72vh }   /* 휴대폰: 아래에서 올라오는 칸 */
+    .pop .hd { grid-template-columns:110px minmax(0,1fr) } .pop .big { width:110px; height:110px }
     .row { grid-template-columns:32px 40px minmax(0,1fr); gap:10px; padding:10px 12px }
     .logo { width:40px; height:40px }
     .thumbs { grid-column:2 / 4 }   /* 휴대폰: 상품 사진은 이름 아래 한 줄로 (옆으로 밀기 없음) */
@@ -115,10 +135,10 @@
     mus: [['M', '월간'], ['W', '주간'], ['D', '일간'], ['R', '기간 직접']], zz: [['P', '최신'], ['R', '기간 직접']] };
   var DAYPER = { c29: 'D', wc: 'D', mus: 'D', zz: 'P' };   // '기간 직접' 때 날마다 더할 자료
   var PL = {
-    c29: { name: '29CM', acc: '액세서리', brand: function (x) { return 'https://www.29cm.co.kr/store/brand/' + x.bid; }, prod: function (x) { return 'https://www.29cm.co.kr/products/' + x.cid; }, th: '?width=150' },
-    wc: { name: 'W컨셉', acc: '액세서리', brand: function (x) { return 'https://display.wconcept.co.kr/rn/brand/' + x.bid; }, prod: function (x) { return 'https://www.wconcept.co.kr/Product/' + x.cid; }, th: '?RS=150' },
-    zz: { name: '지그재그', acc: '패션잡화', brand: function (x) { return 'https://zigzag.kr/search?keyword=' + encodeURIComponent(x.b); }, prod: function (x) { return 'https://zigzag.kr/catalog/products/' + x.cid; }, th: '?width=150&height=150&quality=80&format=webp' },
-    mus: { name: '무신사', acc: '소품', brand: function (x) { return 'https://www.musinsa.com/brand/' + encodeURIComponent(x.bid); }, prod: function (x) { return 'https://www.musinsa.com/products/' + x.cid; }, th: '?w=150' }
+    c29: { name: '29CM', acc: '액세서리', brand: function (x) { return 'https://www.29cm.co.kr/store/brand/' + x.bid; }, prod: function (x) { return 'https://www.29cm.co.kr/products/' + x.cid; }, th: '?width=150', big: '?width=500' },
+    wc: { name: 'W컨셉', acc: '액세서리', brand: function (x) { return 'https://display.wconcept.co.kr/rn/brand/' + x.bid; }, prod: function (x) { return 'https://www.wconcept.co.kr/Product/' + x.cid; }, th: '?RS=150', big: '?RS=500' },
+    zz: { name: '지그재그', acc: '패션잡화', brand: function (x) { return 'https://zigzag.kr/search?keyword=' + encodeURIComponent(x.b); }, prod: function (x) { return 'https://zigzag.kr/catalog/products/' + x.cid; }, th: '?width=150&height=150&quality=80&format=webp', big: '?width=500&height=500&quality=80&format=webp' },
+    mus: { name: '무신사', acc: '소품', brand: function (x) { return 'https://www.musinsa.com/brand/' + encodeURIComponent(x.bid); }, prod: function (x) { return 'https://www.musinsa.com/products/' + x.cid; }, th: '?w=150', big: '?w=500' }
   };
   var ASK = ' · 이곳은 자동 수집을 막아 두어, 새로 받으려면 Claude 에게 "PLAT 순위 새로" 라고 해 주세요';
   var ui = { p: 'c29', cat: 'bag', g: 'A', per: { c29: 'M', mus: 'M', wc: 'M', zz: 'P' }, from: addDay(kstDay(), -6), to: kstDay() };
@@ -220,7 +240,7 @@
     list.forEach(function (x, i) { x.rank = i + 1; });
     var qq = q.trim().toLowerCase().replace(/\s+/g, ''), r = list;
     if (qq) r = list.filter(function (x) { return (x.name + x.en).toLowerCase().replace(/\s+/g, '').indexOf(qq) >= 0; });
-    var multi = list.nd > 1, box = el('div', 'list'), f = document.createDocumentFragment();
+    var multi = list.nd > 1, box = el('div', 'list'), f = document.createDocumentFragment(), want29 = [];
     r.slice(0, qq ? 999 : shown).forEach(function (x) {
       var row = el('div', 'row');
       row.appendChild(el('div', 'rk', String(x.rank)));
@@ -240,7 +260,7 @@
       if (x.items) {
         var th = el('div', 'thumbs');
         x.items.slice(0, 4).forEach(function (it) {
-          var a = el('a'); a.href = it.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.title = it.n;
+          var a = el('a'); a.href = it.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a._it = it; a._b = x.name; if (ui.p === 'c29') want29.push(it.cid);
           var im = el('img'); im.loading = 'lazy'; im.referrerPolicy = 'no-referrer'; im.alt = ''; im.src = it.img ? it.img + PL[ui.p].th : ''; a.appendChild(im);
           a.appendChild(el('span', '', (multi ? '최고 ' : '') + it.r + '위')); th.appendChild(a);
         });
@@ -252,9 +272,69 @@
     if (!r.length) box.appendChild(el('div', 'msg', '찾는 브랜드가 없어요'));
     if (!qq && r.length > shown) { var mb = el('button', 'more', '더 보기 (' + (r.length - shown) + '곳 더)'); mb.onclick = function () { shown += 100; drawList(cur); }; box.appendChild(mb); }
     out.replaceChildren(box);
+    loadRev(want29);
   }
+  // ── 상품 사진 마우스오버: 큰 사진 + 리뷰 분석 (bagrank_reviews, 맥미니 bagrank-review 가 29CM 상품 리뷰를 매일 150개씩 읽어 채움) ──
+  var rev = {}, revAsk = {}, pop = el('div', 'pop'), popA = null, hideT = 0, touch = matchMedia('(hover: none)').matches;
+  pop.hidden = true; document.body.appendChild(pop);
+  function loadRev(cids) {   // 화면에 나온 29CM 상품의 분석을 한꺼번에 (80개씩)
+    var need = cids.filter(function (c) { return c && !revAsk[c]; }); need.forEach(function (c) { revAsk[c] = 1; });
+    for (var i = 0; i < need.length; i += 80) (function (part) {
+      api('bagrank_reviews?select=cid,cnt,avg,best,worst,pros,cons,at&plat=eq.c29&cid=in.(' + part.join(',') + ')')
+        .then(function (j) { j.forEach(function (r) { rev[r.cid] = r; }); part.forEach(function (c) { if (!rev[c]) rev[c] = 0; }); if (popA && part.indexOf(popA._it.cid) >= 0) fillPop(popA); })
+        .catch(function () { part.forEach(function (c) { delete revAsk[c]; }); });
+    })(need.slice(i, i + 80));
+  }
+  function chips(list) { var c = el('div', 'chips'); (list || []).forEach(function (x) { var sp = el('span', '', x[0]); sp.appendChild(el('i', '', x[1])); c.appendChild(sp); }); return c; }
+  function quote(r) { var qn = el('q'); qn.appendChild(el('small', '', '★' + r.p + (r.o ? ' · ' + r.o : '') + (r.d ? ' · ' + fmtD(r.d) : '') + (r.h ? ' · 도움돼요 ' + r.h : ''))); qn.appendChild(document.createTextNode(r.t)); return qn; }
+  function fillPop(a) {
+    var it = a._it, r = ui.p === 'c29' ? rev[it.cid] : 0;
+    pop.replaceChildren();
+    var hd = el('div', 'hd'), im = el('img', 'big'); im.referrerPolicy = 'no-referrer'; im.alt = ''; im.src = it.img ? it.img + (PL[ui.p].big || '') : ''; hd.appendChild(im);
+    var info = el('div'); info.appendChild(el('div', 'pn', it.n)); info.appendChild(el('div', 'pb', a._b + ' · 최고 ' + it.r + '위'));
+    if (r && r.cnt) { var sc = el('div', 'sc'); sc.appendChild(el('b', '', '★' + (r.avg != null ? Number(r.avg).toFixed(1) : '-'))); sc.appendChild(document.createTextNode(' 리뷰 ' + Number(r.cnt).toLocaleString() + '개')); info.appendChild(sc); }
+    var go = el('a', 'go', PL[ui.p].name + '에서 보기 ↗'); go.href = it.url; go.target = '_blank'; go.rel = 'noopener noreferrer'; info.appendChild(go);
+    hd.appendChild(info); pop.appendChild(hd);
+    if (ui.p !== 'c29') { pop.appendChild(el('div', 'none', '리뷰 분석은 29CM 만 있어요 · ' + PL[ui.p].name + '은 자동 수집이 막혀 있어요')); return; }
+    if (r === undefined) { pop.appendChild(el('div', 'none', '리뷰 분석 불러오는 중…')); return; }
+    if (!r) { pop.appendChild(el('div', 'none', '아직 리뷰 분석 전이에요 · 매일 아침 순위 높은 상품부터 150개씩 채워요')); return; }
+    if (!r.cnt) { pop.appendChild(el('div', 'none', '아직 리뷰가 없는 상품이에요')); return; }
+    pop.appendChild(el('h4', '', '베스트 · 좋다는 점'));
+    if (r.pros && r.pros.length) pop.appendChild(chips(r.pros));
+    (r.best || []).slice(0, 2).forEach(function (x) { pop.appendChild(quote(x)); });
+    pop.appendChild(el('h4', 'w', '워스트 · 아쉽다는 점'));
+    if (r.cons && r.cons.length) pop.appendChild(chips(r.cons));
+    if (r.worst && r.worst.length) r.worst.slice(0, 2).forEach(function (x) { pop.appendChild(quote(x)); });
+    else pop.appendChild(el('div', 'none', '별점 낮은 리뷰가 거의 없어요'));
+    pop.appendChild(el('div', 'none', '추천순 · 별점 낮은순 리뷰 20개씩을 읽어 묶었어요 · ' + fmtAt(r.at) + ' 기준'));
+  }
+  function place(a) {
+    if (innerWidth <= 760) return;   // 휴대폰은 CSS 로 아래에 붙임
+    var b = a.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+    var left = b.left - w - 10; if (left < 8) left = Math.min(b.right + 10, innerWidth - w - 8);
+    var top = Math.max(8, Math.min(b.top - 20, innerHeight - h - 8));
+    pop.style.left = left + 'px'; pop.style.top = top + 'px';
+  }
+  function showPop(a) {
+    clearTimeout(hideT); if (popA && popA !== a) popA.classList.remove('on');
+    popA = a; a.classList.add('on'); pop.hidden = false; fillPop(a); place(a);
+    var im = pop.querySelector('.big'); if (im) im.onload = function () { if (popA === a) place(a); };
+  }
+  function hidePop() { if (popA) popA.classList.remove('on'); popA = null; pop.hidden = true; }
+  var outBox = $('out');
+  if (!touch) {
+    outBox.addEventListener('mouseover', function (e) { var a = e.target.closest('.thumbs a'); if (a && a !== popA) showPop(a); else if (a) clearTimeout(hideT); });
+    outBox.addEventListener('mouseout', function (e) { var a = e.target.closest('.thumbs a'); if (a && !a.contains(e.relatedTarget) && !pop.contains(e.relatedTarget)) hideT = setTimeout(hidePop, 150); });
+    pop.addEventListener('mouseenter', function () { clearTimeout(hideT); });
+    pop.addEventListener('mouseleave', function () { hideT = setTimeout(hidePop, 150); });
+  } else {   // 휴대폰 · 태블릿: 사진을 누르면 분석 칸, 칸 안 '…에서 보기' 로 상품 화면
+    outBox.addEventListener('click', function (e) { var a = e.target.closest('.thumbs a'); if (!a) return; e.preventDefault(); if (popA === a) hidePop(); else showPop(a); });
+    document.addEventListener('click', function (e) { if (popA && !pop.contains(e.target) && !e.target.closest('.thumbs a')) hidePop(); });
+  }
+  window.addEventListener('scroll', function () { if (popA && innerWidth > 760) hidePop(); }, { passive: true });
+
   function go() {
-    drawBar(); set(ST, JSON.stringify(ui));
+    hidePop(); drawBar(); set(ST, JSON.stringify(ui));
     var my = ++want; $('out').replaceChildren(el('div', 'msg', '불러오는 중…'));
     loadDays(ui.p).then(loadRows).then(function (rows) { if (my !== want) return; cur = rows; drawList(rows); })
       .catch(function () { if (my === want) $('out').replaceChildren(el('div', 'msg', '자료를 못 읽었어요 · 잠시 뒤 다시 열어 주세요')); });
