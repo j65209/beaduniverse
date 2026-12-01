@@ -638,6 +638,7 @@ function gPrompt(g,st){
 const songOn=st=>!!(st.play&&!st.play.stop&&Date.now()<st.play.at+st.play.sec*1000+2500);
 function lvDots(list,lv,unit){ return `<div class="ye-lv">${list.map((v,i)=>`<span class="${i<lv?'is-done':''} ${i===lv?'is-next':''}">${v}${unit}</span>`).join('')}</div>`; }
 function noItems(msg){ return `<div class="ye-pr"><div class="ye-pr-stage">${stageWait(msg,'진행 준비에서 넣은 뒤 이 챕터를 다시 시작하세요.')}</div>${H()?'<div class="ye-hostbar"><button class="ye-btn" data-a="toMap">지도로</button></div>':''}</div>`; }
+function songAns(a){ const i=String(a||"").indexOf(" - "), t=i<0?a:a.slice(0,i), s=i<0?"":a.slice(i+3); return `<div class="ye-song-ans" data-key="a"><b>${esc(t)}</b>${s?`<span>${esc(s)}</span>`:""}</div>`; }   // 정답 공개: 제목 · 가수를 크게 (12-01)
 function gSong(g,st){
   const it=st.items[st.i]; if(!it) return noItems('노래가 없습니다');
   const last=st.i===st.items.length-1, w=st.win[st.i], won=w&&teamById(w.t), on=songOn(st), lv=st.lv, pts=SONG_PTS[Math.max(0,lv-1)];
@@ -647,7 +648,7 @@ function gSong(g,st){
     <div class="ye-pr-stage"><div class="ye-song ${on?'is-on':''}" data-key="song"><div class="ye-eq"><i></i><i></i><i></i><i></i><i></i></div>
       ${st.show&&it.yt?`<img class="ye-song-thumb" src="https://i.ytimg.com/vi/${esc(it.yt)}/hqdefault.jpg" alt="">`:''}
       ${lvDots(SONG_LV,lv,'초')}<p class="ye-song-sub">${st.show?'':lv?`지금 맞히면 <b>${pts}점</b>${waitTxt?' · '+waitTxt:''}`:'준비되면 들려 드립니다'}</p></div></div>
-    <div class="ye-pr-ans">${st.show?`<span class="ye-answer" data-key="a">${esc(it.a)}</span>`:''}${won?`<span class="ye-wonby" style="--tc:${color(won)}">${esc(won.name)} +${w.p}점</span>`:''}</div>
+    <div class="ye-pr-ans">${st.show?songAns(it.a):''}${won?`<span class="ye-wonby" style="--tc:${color(won)}">${esc(won.name)} +${w.p}점</span>`:''}</div>
     ${H()?`<div class="ye-hostbar"><span class="ye-hostlabel">진행자만 보임 · 정답 ${esc(it.a)}${it.yt?'':' (멜로디)'}</span>
       ${st.show?'':(lv<SONG_LV.length?`<button class="ye-btn ye-btn-primary" data-a="sPlay">▶ ${lv?'바로 '+nextSec+'초 듣기':'시작 · 1초 듣기'}</button>`+(lv&&st.auto?'<button class="ye-mini" data-a="sHold">⏸ 자동 넘김 멈춤</button>':''):'')+(lv?`<button class="ye-mini" data-a="sAgain">다시 듣기</button>`:'')}
       ${lv||st.show?teamButtons('sWin',t=>w&&w.t===t.id):''}
