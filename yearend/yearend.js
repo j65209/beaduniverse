@@ -200,54 +200,74 @@ const BASE_SONGS=[
   ['CHEER UP - 트와이스','c7rCyll5AeY'],
   ['빨간 맛 - 레드벨벳','WyiIGEHQP8o'],
   ['Blueming - 아이유','D1PvIWdJ8xo'],
-  ['아무노래 - 지코','UuV2BmJ1p_I']
+  ['아무노래 - 지코','UuV2BmJ1p_I'],
+  ['Super Shy - 뉴진스','ArmDp-zijuc'],
+  ['Supernova - 에스파','phuiiNCxRMg'],
+  ['Magnetic - 아일릿','Vk5-c_v4gMU'],
+  ['Whiplash - 에스파','jWQx2f-CErU'],
+  ['How Sweet - 뉴진스','Q3K0TOvTOno'],
+  ['Golden - 케이팝 데몬 헌터스','yebNIHKAC4A'],
+  ['Attention - 뉴진스','js1CtxSY38I']
 ];   // 12-01 기본 노래 — 공식 뮤직비디오(모두 퍼가기 허용 확인). 진행 준비에서 노래를 넣으면 그 목록을 쓴다
 function ytId(u){ const m=/(?:youtu\.be\/|[?&]v=|\/shorts\/|\/embed\/|\/live\/)([\w-]{11})/.exec(String(u||'')); return m?m[1]:(/^[\w-]{11}$/.test(String(u||'').trim())?String(u).trim():''); }
 function songItems(){
   const mine=(SETUP.songs||[]).map(x=>({a:String(x.a||'').trim(),yt:ytId(x.url),st:Math.max(0,+x.st||0)})).filter(x=>x.a&&x.yt);
   if(mine.length) return mine.map(x=>Object.assign({cat:'노래'},x));
-  return shuffle(BASE_SONGS).slice(0,15).map(([a,yt])=>({cat:'노래',a,yt,st:0}));   // 기본 20곡 중 15곡 무작위
+  return shuffle(BASE_SONGS).slice(0,15).map(([a,yt])=>({cat:'노래',a,yt,st:0}));   // 기본 곡 중 15곡 무작위
 }
 const BASE_FACES=[
-  ["유재석", "yearend2026/base-288bb338086b68a43da6cc0b.jpg", "Mcjoun · CC BY 4.0 · Wikimedia Commons"],
-  ["아이유", "yearend2026/base-01b8cdb3abf395565ad4a32d.jpg", "티비텐 TV10 · CC BY 3.0 · Wikimedia Commons"],
-  ["손흥민", "yearend2026/base-55725be7880c84fb3e8978f2.jpg", "Ujishadow · CC BY-SA 4.0 · Wikimedia Commons"],
-  ["김연아", "yearend2026/base-e5be1804880f83249c3f358b.jpg", "https://www.flickr.com/photos/paparazzistudio/ · CC BY 2.0 · Wikimedia Commons"],
-  ["마동석", "yearend2026/base-06c988f96c4819fa855360b5.jpg", "Gage Skidmore · CC BY-SA 3.0 · Wikimedia Commons"],
-  ["공유", "yearend2026/base-0414365a299ef42315095eb9.jpg", "Marie Claire Korea · CC BY 3.0 · Wikimedia Commons"],
-  ["차은우", "yearend2026/base-13ac61a36350c0bbe53bd7ca.jpg", "K-POPIT 케이팝잇 · CC BY 3.0 · Wikimedia Commons"],
-  ["장원영", "yearend2026/base-c789e48f85b998bea8a18f96.jpg", "TV10 · CC BY 4.0 · Wikimedia Commons"],
-  ["카리나", "yearend2026/base-e3a2e0b002391ddc55399ebd.jpg", "10Asia · CC BY 3.0 · Wikimedia Commons"],
-  ["제니", "yearend2026/base-c0cdf1b85253639e0d4630a4.jpg", "티비텐 · CC BY 4.0 · Wikimedia Commons"],
-  ["쯔양", "yearend2026/base-0452c33ea60265328ae9992b.jpg", "TV10 · CC BY 4.0 · Wikimedia Commons"],
-  ["빠니보틀", "yearend2026/base-b43ccf42976aac7d33a57437.jpg", "빠니보틀 · CC BY 2.0 kr · Wikimedia Commons"],
-  ["백종원", "yearend2026/base-0d785b36dd619752d9de8e38.jpg", "밥상위의 국가대표 우리돼지 한돈 · CC BY 3.0 · Wikimedia Commons"],
-  ["안세영", "yearend2026/base-1d26aae427203270d2fe8497.jpg", "Nardisoero · CC BY-SA 4.0 · Wikimedia Commons"],
-  ["이강인", "yearend2026/base-9e7796565c3a59c9df629b85.jpg", "Republic of  Korea from Seoul, Republic of Korea · CC BY-SA 2.0 · Wikimedia Commons"],
-  ["하니 (뉴진스)", "yearend2026/base-1d16b51cf496813d6eae062a.jpg", "Marie Claire Korea · CC BY 3.0 · Wikimedia Commons"],
-  ["덱스", "yearend2026/base-7a2b0db6bf41809bda496874.jpg", "티비텐 · CC BY 3.0 · Wikimedia Commons"],
-  ["기안84", "yearend2026/base-05c2298dfa4a9df9d8afabae.jpg", "뉴스인스타 · CC BY 3.0 · Wikimedia Commons"],
-  ["장도연", "yearend2026/base-297afa860705031c83bf2048.jpg", "TV10 · CC BY 4.0 · Wikimedia Commons"],
-  ["서태지", "yearend2026/base-e4bacb834e1ce023881b9148.jpg", "acrofan.com · CC BY-SA 3.0 · Wikimedia Commons"],
-  ["김건모", "yearend2026/base-817b61a58aee075baef775c5.jpg", "EXPO 2012 YEOSU KOREA · CC BY 2.0 kr · Wikimedia Commons"],
-  ["조용필", "yearend2026/base-794fcdcc1802380355cf61dc.jpg", "acrofan.com · CC BY-SA 3.0 · Wikimedia Commons"],
-  ["김완선", "yearend2026/base-18360b2e7699e5ee2c2bb83e.jpg", "김태은TV 송광호노래교실 · CC BY 3.0 · Wikimedia Commons"],
-  ["엄정화", "yearend2026/base-9ea49b9dfe3b88c1799da623.jpg", "와사비콘텐츠 · CC BY 2.0 kr · Wikimedia Commons"],
-  ["이효리", "yearend2026/base-6bac92c0675a5034b87dbe2b.jpg", "머길 · CC BY 3.0 · Wikimedia Commons"],
-  ["성시경", "yearend2026/base-a88d992d8a07e26462655a01.jpg", "월아조운 · CC BY 2.0 kr · Wikimedia Commons"],
-  ["김종국", "yearend2026/base-606e53f2d8810defc4804651.jpg", "SBS Radio · CC BY 3.0 · Wikimedia Commons"],
-  ["은지원", "yearend2026/base-2e671960d67bda566d4ba09c.jpg", "LG전자 · CC BY 2.0 · Wikimedia Commons"],
-  ["장윤정", "yearend2026/base-2d9a5e2d1eae1a156f75eb9d.jpg", "KIYOUNG KIM · CC BY 2.0 · Wikimedia Commons"],
-  ["송가인", "yearend2026/base-63a881b4fc13d3530cfd1d93.jpg", "NewsInStar · CC BY 3.0 · Wikimedia Commons"],
-  ["임영웅", "yearend2026/base-ce1eedc43c91634bfdffbce4.jpg", "구전녹용 · CC BY 3.0 · Wikimedia Commons"],
-  ["데프콘", "yearend2026/base-a540512d4ac696e4b0e01015.jpg", "_Ghyuk · CC BY 4.0 · Wikimedia Commons"],
-  ["노홍철", "yearend2026/base-082f8d29c79e1aa594ce288e.jpg", "Park Dae ung · CC BY 4.0 · Wikimedia Commons"],
-  ["조세호", "yearend2026/base-1bc60ab89d80535cb9d496a2.jpg", "재뻘TV · CC BY 3.0 · Wikimedia Commons"],
-  ["이수근", "yearend2026/base-e8365b19782cfb4e8a9f4058.jpg", "K-POPIT 케이팝잇 · CC BY 3.0 · Wikimedia Commons"]
+  ["유재석", "yearend2026/base-288bb338086b68a43da6cc0b.jpg", "Mcjoun · CC BY 4.0 · Wikimedia Commons", "예능인", "now"],
+  ["아이유", "yearend2026/base-01b8cdb3abf395565ad4a32d.jpg", "티비텐 TV10 · CC BY 3.0 · Wikimedia Commons", "가수", "now"],
+  ["손흥민", "yearend2026/base-55725be7880c84fb3e8978f2.jpg", "Ujishadow · CC BY-SA 4.0 · Wikimedia Commons", "운동선수", "now"],
+  ["김연아", "yearend2026/base-e5be1804880f83249c3f358b.jpg", "https://www.flickr.com/photos/paparazzistudio/ · CC BY 2.0 · Wikimedia Commons", "운동선수", "now"],
+  ["마동석", "yearend2026/base-06c988f96c4819fa855360b5.jpg", "Gage Skidmore · CC BY-SA 3.0 · Wikimedia Commons", "배우", "now"],
+  ["공유", "yearend2026/base-0414365a299ef42315095eb9.jpg", "Marie Claire Korea · CC BY 3.0 · Wikimedia Commons", "배우", "now"],
+  ["차은우", "yearend2026/base-13ac61a36350c0bbe53bd7ca.jpg", "K-POPIT 케이팝잇 · CC BY 3.0 · Wikimedia Commons", "배우 · 가수", "now"],
+  ["장원영", "yearend2026/base-c789e48f85b998bea8a18f96.jpg", "TV10 · CC BY 4.0 · Wikimedia Commons", "아이돌", "now"],
+  ["카리나", "yearend2026/base-e3a2e0b002391ddc55399ebd.jpg", "10Asia · CC BY 3.0 · Wikimedia Commons", "아이돌", "now"],
+  ["제니", "yearend2026/base-c0cdf1b85253639e0d4630a4.jpg", "티비텐 · CC BY 4.0 · Wikimedia Commons", "아이돌", "now"],
+  ["쯔양", "yearend2026/base-0452c33ea60265328ae9992b.jpg", "TV10 · CC BY 4.0 · Wikimedia Commons", "유튜버", "now"],
+  ["빠니보틀", "yearend2026/base-b43ccf42976aac7d33a57437.jpg", "빠니보틀 · CC BY 2.0 kr · Wikimedia Commons", "유튜버", "now"],
+  ["백종원", "yearend2026/base-0d785b36dd619752d9de8e38.jpg", "밥상위의 국가대표 우리돼지 한돈 · CC BY 3.0 · Wikimedia Commons", "요리 · 방송", "now"],
+  ["안세영", "yearend2026/base-1d26aae427203270d2fe8497.jpg", "Nardisoero · CC BY-SA 4.0 · Wikimedia Commons", "운동선수", "now"],
+  ["이강인", "yearend2026/base-9e7796565c3a59c9df629b85.jpg", "Republic of  Korea from Seoul, Republic of Korea · CC BY-SA 2.0 · Wikimedia Commons", "운동선수", "now"],
+  ["하니 (뉴진스)", "yearend2026/base-1d16b51cf496813d6eae062a.jpg", "Marie Claire Korea · CC BY 3.0 · Wikimedia Commons", "아이돌", "now"],
+  ["덱스", "yearend2026/base-7a2b0db6bf41809bda496874.jpg", "티비텐 · CC BY 3.0 · Wikimedia Commons", "방송인", "now"],
+  ["기안84", "yearend2026/base-05c2298dfa4a9df9d8afabae.jpg", "뉴스인스타 · CC BY 3.0 · Wikimedia Commons", "웹툰 작가 · 방송", "now"],
+  ["장도연", "yearend2026/base-297afa860705031c83bf2048.jpg", "TV10 · CC BY 4.0 · Wikimedia Commons", "개그우먼", "now"],
+  ["서태지", "yearend2026/base-e4bacb834e1ce023881b9148.jpg", "acrofan.com · CC BY-SA 3.0 · Wikimedia Commons", "옛 가수", "old"],
+  ["김건모", "yearend2026/base-817b61a58aee075baef775c5.jpg", "EXPO 2012 YEOSU KOREA · CC BY 2.0 kr · Wikimedia Commons", "옛 가수", "old"],
+  ["조용필", "yearend2026/base-794fcdcc1802380355cf61dc.jpg", "acrofan.com · CC BY-SA 3.0 · Wikimedia Commons", "옛 가수", "old"],
+  ["김완선", "yearend2026/base-18360b2e7699e5ee2c2bb83e.jpg", "김태은TV 송광호노래교실 · CC BY 3.0 · Wikimedia Commons", "옛 가수", "old"],
+  ["엄정화", "yearend2026/base-9ea49b9dfe3b88c1799da623.jpg", "와사비콘텐츠 · CC BY 2.0 kr · Wikimedia Commons", "옛 가수 · 배우", "old"],
+  ["이효리", "yearend2026/base-6bac92c0675a5034b87dbe2b.jpg", "머길 · CC BY 3.0 · Wikimedia Commons", "가수", "now"],
+  ["성시경", "yearend2026/base-a88d992d8a07e26462655a01.jpg", "월아조운 · CC BY 2.0 kr · Wikimedia Commons", "가수", "now"],
+  ["김종국", "yearend2026/base-606e53f2d8810defc4804651.jpg", "SBS Radio · CC BY 3.0 · Wikimedia Commons", "가수 · 예능", "now"],
+  ["은지원", "yearend2026/base-2e671960d67bda566d4ba09c.jpg", "LG전자 · CC BY 2.0 · Wikimedia Commons", "옛 아이돌", "old"],
+  ["장윤정", "yearend2026/base-2d9a5e2d1eae1a156f75eb9d.jpg", "KIYOUNG KIM · CC BY 2.0 · Wikimedia Commons", "트로트 가수", "old"],
+  ["송가인", "yearend2026/base-63a881b4fc13d3530cfd1d93.jpg", "NewsInStar · CC BY 3.0 · Wikimedia Commons", "트로트 가수", "now"],
+  ["임영웅", "yearend2026/base-ce1eedc43c91634bfdffbce4.jpg", "구전녹용 · CC BY 3.0 · Wikimedia Commons", "트로트 가수", "now"],
+  ["데프콘", "yearend2026/base-a540512d4ac696e4b0e01015.jpg", "_Ghyuk · CC BY 4.0 · Wikimedia Commons", "래퍼 · 방송", "now"],
+  ["노홍철", "yearend2026/base-082f8d29c79e1aa594ce288e.jpg", "Park Dae ung · CC BY 4.0 · Wikimedia Commons", "방송인", "now"],
+  ["조세호", "yearend2026/base-1bc60ab89d80535cb9d496a2.jpg", "재뻘TV · CC BY 3.0 · Wikimedia Commons", "개그맨", "now"],
+  ["이수근", "yearend2026/base-e8365b19782cfb4e8a9f4058.jpg", "K-POPIT 케이팝잇 · CC BY 3.0 · Wikimedia Commons", "개그맨", "now"],
+  ["민지 (뉴진스)", "yearend2026/base-16f3ed3109045ba050641756.jpg", "티비텐‎ · CC BY 3.0 · Wikimedia Commons", "아이돌", "now"],
+  ["안유진 (아이브)", "yearend2026/base-b1a2cdcc9874856a98fa6651.jpg", "K-POPIT 케이팝잇 · CC BY 3.0 · Wikimedia Commons", "아이돌", "now"],
+  ["이영지", "yearend2026/base-0990f9a4d09537881758044f.jpg", "K-POPIT 케이팝잇 · CC BY 3.0 · Wikimedia Commons", "래퍼 · 유튜브", "now"],
+  ["페이커", "yearend2026/base-e69051a544894a2286ee8dfe.jpg", "Marie Claire · CC BY 4.0 · Wikimedia Commons", "프로게이머", "now"],
+  ["김연경", "yearend2026/base-d917c3c0f96d81ae72b71f39.jpg", "TV10 · CC BY 4.0 · Wikimedia Commons", "운동선수", "now"],
+  ["비비", "yearend2026/base-b8db2308ecc508a86c38236f.jpg", "K-POPIT 케이팝잇 · CC BY 3.0 · Wikimedia Commons", "가수", "now"],
+  ["김채원 (르세라핌)", "yearend2026/base-4574bb51f23a33d3f6f6c3ac.jpg", "K-POPIT 케이팝잇 · CC BY 3.0 · Wikimedia Commons", "아이돌", "now"],
+  ["원빈 (라이즈)", "yearend2026/base-9ba1f927918e5911beeb61c4.jpg", "TenAsia · CC BY 3.0 · Wikimedia Commons", "아이돌", "now"],
+  ["최현욱", "yearend2026/base-203303f75f909b803968b5ee.jpg", "Marie Claire Korea · CC BY 3.0 · Wikimedia Commons", "배우", "now"],
+  ["신유빈", "yearend2026/base-be0fa9c2cac7164439e17abc.jpg", "KTTL 한국프로탁구리그 (한국실업탁구연맹) · CC BY 3.0 · Wikimedia Commons", "운동선수", "now"]
 ];   // 12-01 기본 인물 사진 — 위키미디어 공용 자유 이용 사진(출처 · 저작권 표시는 정답 공개 때)
 function faceItems(){
   let list=(SETUP.faces||[]).filter(f=>f.p&&String(f.a||'').trim()).map(f=>({a:String(f.a).trim(),p:f.p}));
-  if(!list.length) list=shuffle(BASE_FACES).slice(0,12).map(([a,p,cr])=>({a,p,cr}));   // 사진을 안 넣었으면 기본 사진 중 12장 무작위
+  if(!list.length){   // 사진을 안 넣었으면 기본 사진 12장 — 03년생도 알게 요즘 얼굴 10 + 예전 가수 2
+    const now=shuffle(BASE_FACES.filter(x=>x[4]!=='old')).slice(0,10), old=shuffle(BASE_FACES.filter(x=>x[4]==='old')).slice(0,2);
+    list=now.concat(old).map(([a,p,cr,tag])=>({a,p,cr,tag}));
+  }
   return shuffle(list).map(f=>Object.assign(f,{fx:35+Math.round(Math.random()*30),fy:15+Math.round(Math.random()*25)}));   // 얼굴이 있는 위쪽 가운데 근처
 }
 const picUrl=p=>B.sbUrl+'/storage/v1/object/public/design-tpl/'+p;
@@ -288,7 +308,7 @@ function loadUi(){ const o={}; try{ const s=JSON.parse(localStorage.getItem(UI_K
 function saveUi(){ try{ localStorage.setItem(UI_KEY,JSON.stringify({sound:L.sound,pv:L.pv})); }catch(e){} try{ sessionStorage.setItem(UI_KEY+'_mode',L.mode); sessionStorage.setItem(UI_KEY+'_reh',L.rehearsal?'1':'0'); }catch(e){} }
 
 let root=null, S=readLocal(LS_KEY)||freshState(), SETUP=readSetup()||freshSetup();
-const L=Object.assign({mode:'host',sound:true,rehearsal:false,pv:true},loadUi(),{panel:null,real:null,routeShown:null,routeAnim:0,auto:0,synced:false,bound:false,opened:false,peopleJson:'',endedTimer:-1,tickSec:-1,phase:'',nextBeep:0,idleT:0});
+const L=Object.assign({mode:'host',sound:true,rehearsal:false,pv:false},loadUi(),{panel:null,real:null,routeShown:null,routeAnim:0,auto:0,synced:false,bound:false,opened:false,peopleJson:'',endedTimer:-1,tickSec:-1,phase:'',nextBeep:0,idleT:0});
 const rt={chan:null,starting:false,bc:null,wake:null};
 const doc=()=>L.rehearsal?{k:KV_KEY+'_rehearsal',ls:LS_KEY+'_rehearsal'}:{k:KV_KEY,ls:LS_KEY};
 
@@ -639,7 +659,7 @@ function gFace(g,st){
   const it=st.items[st.i]; if(!it) return noItems('사진이 없습니다');
   const last=st.i===st.items.length-1, w=st.win[st.i], won=w&&teamById(w.t), lv=st.show?FACE_ZOOM.length-1:st.lv, z=FACE_ZOOM[lv];
   return `<div class="ye-pr" data-key="${g.id}${st.i}">
-    <div class="ye-quiz-top"><span class="ye-badge">문제 ${st.i+1} / ${st.items.length}</span><span class="ye-tag">${st.show?'정답':`${FACE_PTS[lv]}점 단계`}</span></div>
+    <div class="ye-quiz-top"><span class="ye-badge">문제 ${st.i+1} / ${st.items.length}</span><span class="ye-tag">${st.show?'정답':`${FACE_PTS[lv]}점 단계`}</span>${it.tag?`<span class="ye-tag">힌트: ${esc(it.tag)}</span>`:''}</div>
     <div class="ye-pr-stage"><div class="ye-face" data-key="face${st.i}"><img src="${esc(picUrl(it.p))}" alt="" style="transform:scale(${z});transform-origin:${it.fx}% ${it.fy}%"></div>
       ${lvDots(FACE_PTS,lv,'점')}</div>
     <div class="ye-pr-ans">${st.show?`<span class="ye-answer" data-key="a">${esc(it.a)}</span>`:''}${won?`<span class="ye-wonby" style="--tc:${color(won)}">${esc(won.name)} +${w.p}점</span>`:''}</div>
@@ -920,7 +940,7 @@ function viewPrep(){
     </section>
     <section class="ye-sec"><h3>TV 연결 순서</h3>
       <p class="ye-hint"><b>맥북 한 대로 진행</b> — 맥북 화면은 진행자용, 큰 TV는 손님용입니다.</p>
-      <ol class="ye-steps"><li>맥북을 HDMI(USB-C 젠더)로 TV에 연결합니다. 시스템 설정 › 디스플레이에서 <b>확장</b>으로 둡니다. (미러링 말고)</li><li>시스템 설정 › 사운드 › 출력을 <b>TV</b>로 바꿉니다. 노래 퀴즈 소리가 TV로 나갑니다.</li><li>맥북 오피스에서 2026 송년회를 열고 아래 <b>TV 창 열기</b>를 누릅니다. 새 창을 TV 화면으로 끌어다 놓고 <b>전체화면</b>을 누른 뒤, TV 창을 한 번 클릭합니다. (소리 켜기)</li><li>맥북 화면에 남은 진행자 창에서 버튼이나 키보드로 진행합니다. 정답과 제시어는 진행자 창에만 나옵니다. 효과음은 TV에서만 나옵니다.</li><li>휴대폰으로도 같은 화면을 열면 함께 조작할 수 있습니다. 와이파이가 약하면 맥북을 휴대폰 핫스팟에 연결하세요.</li></ol>
+      <ol class="ye-steps"><li>맥북을 HDMI(USB-C 젠더)로 TV에 연결합니다. 시스템 설정 › 디스플레이에서 <b>확장</b>으로 둡니다. (미러링 말고)</li><li>시스템 설정 › 사운드 › 출력을 <b>TV</b>로 바꿉니다. 노래 퀴즈 소리가 TV로 나갑니다.</li><li>맥북 크롬에서 오피스 › 2026 송년회를 열고 <b>TV 창 열기</b>를 누릅니다. 처음 한 번은 '창 배치' 허용을 묻습니다. <b>허용</b>을 누르면 TV 창이 TV(2번 모니터)에 바로 열립니다.</li><li>TV 화면을 마우스로 한 번 클릭합니다. 전체화면이 되고 소리가 켜집니다.</li><li>맥북(1번 모니터)에는 진행자 화면만 남습니다. 버튼이나 키보드로 진행하고, 정답과 제시어는 맥북에만 보입니다. 효과음과 노래는 TV에서만 나옵니다.</li><li>휴대폰으로도 같은 화면을 열면 함께 조작할 수 있습니다. 와이파이가 약하면 맥북을 휴대폰 핫스팟에 연결하세요.</li></ol>
       <div class="ye-actions ye-actions-left"><button class="ye-btn ye-btn-primary" data-a="tvWin">TV 창 열기</button></div>
       ${KEYHELP}
     </section>
@@ -1048,7 +1068,7 @@ function view(){
     if(L.rehearsal) out+=`<div class="ye-rehearsal"><b>리허설 중</b> 실제 기록과 분리되어 있습니다.<button class="ye-mini" data-a="rehearseEnd">끝내기</button></div>`;
   }else{
     out+=`<div class="ye-stagebar">${L.rehearsal?'<span>리허설</span>':''}<button data-a="fs">전체화면</button><button data-a="host">진행자 화면</button></div>`;
-    if(!L.unlocked) out+=`<button class="ye-unlock" data-a="unlock">🔊 소리를 켜려면 이 화면을 한 번 클릭해 주세요</button>`;
+    if(!L.unlocked) out+=`<button class="ye-unlock" data-a="unlock">🔊 TV 화면을 한 번 클릭해 주세요 (전체화면 · 소리 켜기)</button>`;
   }
   if(H()&&L.panel==='prep') out+=viewPrep();
   else if(H()&&L.pv) out+=`<div class="ye-split" data-key="split"><div class="ye-main">${S.cur.view==='ch'&&chap(S.cur.id)?viewChapter():viewMap()}</div>${stagePreview()}</div>`;
@@ -1279,8 +1299,23 @@ const A={
   songDel(el){ commitSetup(s=>{ s.songs.splice(+el.dataset.i,1); }); },
   faceDel(el){ commitSetup(s=>{ s.faces.splice(+el.dataset.i,1); }); },
   facePick(){ const f=document.createElement('input'); f.type='file'; f.accept='image/*'; f.multiple=true; f.onchange=()=>addFaces(f.files); f.click(); },
-  tvWin(){ const u=location.origin+location.pathname+'?ye=tv#yearend'; const w=window.open(u,'yearend-tv','popup=yes,width=1280,height=760'); if(!w) B.toast('팝업이 막혔어요. 주소창 오른쪽에서 팝업을 허용해 주세요','err'); },
-  unlock(){ L.unlocked=true; Snd.unlock(); render(); },
+  /* TV 창 — 맥북(1번 모니터)엔 진행자 화면, TV(2번 모니터)엔 손님 화면. 크롬 '창 배치' 권한으로 TV 모니터에 바로 연다 */
+  async tvWin(){
+    const u=location.origin+location.pathname+'?ye=tv#yearend';
+    let opts='popup=yes,width=1280,height=760', tv=null;
+    try{
+      if('getScreenDetails' in window){
+        const d=await window.getScreenDetails();
+        tv=d.screens.find(x=>x!==d.currentScreen&&!x.isInternal)||d.screens.find(x=>x!==d.currentScreen)||null;
+        if(tv) opts=`popup=yes,left=${tv.availLeft},top=${tv.availTop},width=${tv.availWidth},height=${tv.availHeight}`;
+      }
+    }catch(e){}
+    const w=window.open(u,'yearend-tv',opts);
+    if(!w){ B.toast(tv?'TV를 찾았어요. TV 창 열기를 한 번 더 눌러 주세요':'팝업이 막혔어요. 주소창 오른쪽에서 팝업을 허용해 주세요','err'); return; }
+    if(tv){ try{ w.moveTo(tv.availLeft,tv.availTop); w.resizeTo(tv.availWidth,tv.availHeight); }catch(e){} B.toast('TV 창을 TV 화면에 열었어요. TV 화면을 한 번 클릭하면 전체화면 · 소리가 켜져요'); }
+    else B.toast('TV(2번 모니터)를 못 찾았어요. TV를 연결하고 디스플레이를 확장으로 둔 뒤 다시 누르거나, 새 창을 TV 쪽으로 끌어 주세요','err');
+  },
+  unlock(){ L.unlocked=true; Snd.unlock(); A.fs(); render(); },
   pWin(el){ const t=el.dataset.t; commit(s=>{ const st=s.g[s.cur.id]; st.win[st.i]=st.win[st.i]===t?null:t; st.show=true; s.timer=null; setFx(s,st.win[st.i]?'ding':'pass'); }); },
   pShow(){ commit(s=>{ const st=s.g[s.cur.id]; st.show=true; s.timer=null; setFx(s,'reveal'); }); },
   pNext(){ const g=curG(); commit(s=>{ const st=s.g[s.cur.id]; if(st.i+1<st.items.length){ st.i++; st.show=false; timerSet(s,(g.secs||20)*1000); } else { st.step='result'; s.timer=null; } }); },
@@ -1420,7 +1455,7 @@ function bind(){
   if(L.bound) return; L.bound=true;
   root.addEventListener('click',e=>{ const el=e.target.closest('[data-a]'); if(!el||!root.contains(el)||el.disabled) return; Snd.unlock(); const f=A[el.dataset.a]; if(f) f(el,e); });
   root.addEventListener('change',e=>{ const el=e.target; if(el.dataset.bind){ bindPath(el.dataset.bind,el.dataset.num?+el.value:el.value); } else if(el.dataset.c&&C[el.dataset.c]){ C[el.dataset.c](el); } });
-  document.addEventListener('pointerdown',()=>{ Snd.unlock(); if(!L.unlocked){ L.unlocked=true; if(L.mode==='stage'&&!viewHidden()) render(); } },{passive:true});
+  document.addEventListener('pointerdown',()=>{ Snd.unlock(); if(!L.unlocked){ L.unlocked=true; if(L.mode==='stage'&&!viewHidden()){ A.fs(); render(); } } },{passive:true});
   /* 12-01 단축키 뺌 — 키 입력은 TV 화면 소리 켜기에만 쓴다 */
   document.addEventListener('keydown',e=>{
     if(viewHidden()||e.metaKey||e.ctrlKey||e.altKey) return;
