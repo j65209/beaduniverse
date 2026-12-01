@@ -36,7 +36,6 @@ const EMOJI=[
   ['속담','🐄🏚️🔨','소 잃고 외양간 고친다'],['속담','🐵🌳⬇️','원숭이도 나무에서 떨어진다'],['속담','🐳🐳🦐','고래 싸움에 새우 등 터진다'],['속담','🌾🙇','벼는 익을수록 고개를 숙인다'],['사자성어','🐦🐦🪨','일석이조'],
   ['음식','🍗🍺','치맥'],['음식','🐟🍞','붕어빵'],['음식','🐖🔥🥬','삼겹살'],
 ];
-const MEMORY_POOL=['🐶','🐱','🐰','🦊','🐻','🐼','🐯','🦁','🐮','🐷','🐸','🐵','🐔','🐧','🦉','🐢','🐙','🦀','🐟','🦋','🌵','🌻','🍎','🍌','🍇','🍉','🍓','🍕','🍔','🍩','🍦','☕','⚽','🏀','🎸','🎈','🎁','👑','👓','🌂','🔑','🚗','🚲','✈️','🚀','⏰','📷','💡'];
 const FETCH=['빨간색 물건','동전 3개','머리끈','립밤','안경','이어폰','열쇠','볼펜','영수증','휴지 한 장','충전 케이블','파란색 옷을 입은 사람','모자','껌 또는 사탕','오늘 찍은 사진이 있는 휴대폰','팀원 전원의 왼쪽 신발'];
 const OX=[
   ['문어의 심장은 3개다',true],['펭귄은 북극에 산다',false],['코알라는 곰의 한 종류다',false],['바나나는 나무가 아니라 풀에서 열린다',true],['번개는 같은 곳에 두 번 치지 않는다',false],['낙타 혹에는 물이 저장되어 있다',false],['금성은 태양계에서 가장 뜨거운 행성이다',true],['태양계에서 가장 큰 행성은 토성이다',false],['상어의 뼈대는 연골로 이루어져 있다',true],['타조의 눈은 뇌보다 크다',true],['오징어의 피는 파란색이다',true],['비행기 블랙박스는 검은색이다',false],['일반 피아노의 건반은 모두 88개다',true],['축구공은 육각형 조각으로만 만들어진다',false],['에펠탑은 여름에 더 높아진다',true],['고양이는 단맛을 느끼지 못한다',true],['소의 위는 네 부분으로 나뉘어 있다',true],['코끼리는 점프를 하지 못한다',true],['사과는 물에 가라앉는다',false],['세계에서 가장 높은 산은 K2다',false],['동지는 1년 중 낮이 가장 짧은 날이다',true],['사람 몸에서 가장 큰 기관은 피부다',true],['세종대왕은 조선의 제4대 왕이다',true],['한글의 기본 자음은 14개다',true],['대한민국의 국화는 장미다',false],['달의 중력은 지구보다 강하다',false],['남극이 북극보다 더 춥다',true],['호주의 수도는 시드니다',false],['캐나다의 수도는 토론토다',false],['돌고래는 포유류다',true],['박쥐는 조류다',false],
@@ -112,11 +111,6 @@ const GAMES=[
    story:'모두가 아는 답을 한 사람만 모릅니다.',
    rules:['맞히는 사람 한 명만 TV를 등지고 앉습니다.','나머지 팀원은 TV의 제시어를 말로 설명합니다. 제시어를 직접 말하면 패스입니다.','맞히면 1개당 50점입니다. 팀원이 돌아가며 맞힙니다.'],
    props:'없음',score:'정답 1개당 50점'},
-  {id:'memory',type:'prompt',kind:'memory',icon:'🧠',title:'사라진 것 찾기',sub:'8초 기억력',min:5,secs:8,unit:'라운드',
-   story:'8초 안에 전부 외우세요.',
-   rules:['그림 12개가 8초 동안 나옵니다.','순서가 섞여 다시 나올 때 하나가 사라져 있습니다.','사라진 것을 가장 먼저 외친 팀이 100점입니다.'],
-   props:'없음',score:'라운드당 100점',
-   make(){ return Array.from({length:8},()=>{ const all=shuffle(MEMORY_POOL).slice(0,12), miss=Math.floor(Math.random()*12), left=shuffle(all.filter((_,i)=>i!==miss)); return {mem:{all,left},a:all[miss]}; }); }},
   {id:'fetch',type:'prompt',kind:'fetch',icon:'🏃',title:'가져와! 미션',sub:'먼저 가져오는 팀',min:10,secs:40,unit:'미션',
    story:'주머니와 가방을 뒤질 시간입니다.',
    rules:['TV에 나온 것을 찾아 진행자에게 가져옵니다.','가장 먼저 가져온 팀이 100점입니다.','뛰다가 다치지 않게 조심해 주세요.'],
@@ -259,7 +253,6 @@ const EXAMPLES={
     {cat:'속담',q:'⏰ = 💰',a:'시간은 금이다',how:'속담은 낱말 하나하나를 이모지로 바꿔 놓았습니다.'}],
   ox:[{cat:'O/X 문제',q:'하루는 24시간이다',a:'⭕ O',how:'O면 머리 위로 동그라미, X면 팔로 엑스. 틀린 사람은 앉습니다.'}],
   back:[{cat:'제시어',q:'사과',a:'"빨갛고 동그란 과일!" → "사과!"',how:'맞히는 사람만 TV를 등지고, 팀원은 제시어를 직접 말하지 않고 설명합니다.'}],
-  memory:[{cat:'8초 동안 외우기',q:'🐶 🐱 🐰 🦊',a:'🐶 🐰 🦊 → 사라진 것은 🐱',how:'외운 뒤 다시 나온 그림에서 빠진 하나를 외치세요.'}],
   fetch:[{cat:'미션',q:'빨간색 물건',a:'빨간 펜을 들고 진행자에게 달려오기!',how:'가장 먼저 가져와 보여 준 팀이 점수를 받습니다.'}],
   song:[{cat:'1초 듣기',q:'🎵 1초 → 3초 → 5초 → 10초',a:'강남스타일 - 싸이',how:'1초에 맞히면 200점, 못 맞히면 조금씩 더 들려줍니다.'}],
   face:[{cat:'확대한 사진',q:'🔍 👁️',a:'누구인지 외치기!',how:'사진 일부만 크게 보여 주고 점점 넓혀 갑니다. 빨리 맞힐수록 높은 점수.'}],
@@ -292,7 +285,7 @@ function freshSetup(){ return {rev:0,date:'',place:'',p1:'',p2:'',p3:'',last:'',
 /* 12-01 새 게임(노래 · 누구일까요)을 이미 저장된 게임 구성에도 한 번 끼워 넣는다 — 모든 기기가 같은 규칙이라 결과가 같다 */
 function setupFix(d){ if(d&&!d.plan3){ d=Object.assign({},d,{plan:DEFAULT_PLAN.slice(),plan2:true,plan3:true}); }   /* 12-01 Claude 가 정한 구성으로 한 번 바꿈 (사장님 "너가 만들어서 진행될 수 있게") */
   if(d&&Array.isArray(d.plan)&&!d.plan2){ const p=d.plan.slice(); [['song','act'],['face','bomb']].forEach(([id,after])=>{ if(p.includes(id)) return; const i=p.indexOf(after); if(i<0) p.push(id); else p.splice(i+1,0,id); }); d=Object.assign({},d,{plan:p,plan2:true}); }
-  if(d&&Array.isArray(d.plan)&&d.plan.some(id=>!gdef(id))) d=Object.assign({},d,{plan:d.plan.filter(id=>gdef(id))});   // 지운 게임(12-01 이심전심 밸런스 · 룰렛 · 폭탄 돌리기 · 그림으로 말해요 · 다른 그림 찾기)은 저장된 구성에서도 뺀다
+  if(d&&Array.isArray(d.plan)&&d.plan.some(id=>!gdef(id))) d=Object.assign({},d,{plan:d.plan.filter(id=>gdef(id))});   // 지운 게임(12-01 이심전심 밸런스 · 룰렛 · 폭탄 돌리기 · 그림으로 말해요 · 다른 그림 찾기 · 사라진 것 찾기)은 저장된 구성에서도 뺀다
   return d; }
 function readSetup(){ try{ const w=JSON.parse(localStorage.getItem(SET_LS)||'null'); return w&&w.d?Object.assign(freshSetup(),setupFix(w.d)):null; }catch(e){ return null; } }
 function normalize(s){
@@ -612,10 +605,6 @@ function gameView(g,st){
   return {prompt:gPrompt,turn:gTurn,rps:gRps,ox:gOx,ten:gTen,song:gSong,face:gFace}[g.type](g,st);
 }
 function promptBody(g,st,it){
-  if(it.mem){
-    const look=!st.show&&S.timer&&leftMs()>0, list=look?it.mem.all:it.mem.left;
-    return `<div class="ye-mem-title">${look?'외우세요!':'사라진 것은?'}</div><div class="ye-mem" data-key="${look?'look':'find'}">${list.map(e=>`<span>${e}</span>`).join('')}</div>`;
-  }
   return `<div class="ye-bigtext is-${g.kind}">${esc(it.big)}</div>`;
 }
 function gPrompt(g,st){
