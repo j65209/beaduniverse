@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>스마트스토어 광고분석 · 비드유니버스</title>
+<script src="../boss-guard.js?v=1201b"></script><script>window.BossGuard||document.write('<script src="../boss-guard.js?r='+Date.now()+'"><\/script>')</script><!-- 대표 이름은 대표 PIN 으로만 (boss-guard.js) -->
+<script src="../office-undo.js?v=1201db"></script><!-- 어디서든 되돌리기 (office-undo.js) -->
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" type="image/png" sizes="32x32" href="../assets/favicon-32.png?v=2">
+<script>
+  /* 오피스 안 화면(iframe, index.html 의 TOOL_PAGES 'ssad')이면 '← 오피스' 는 그 화면을 닫는다 (bbToolClose). 혼자 열면 이 페이지의 잠금 화면. */
+  (function () {
+    var inOffice = false, home = '';
+    try { inOffice = window.parent !== window && typeof window.parent.bbToolClose === 'function'; } catch (e) { /* 다른 출처 */ }
+    if (inOffice) { try { home = window.parent.location.href.split('#')[0]; } catch (e) { /* noop */ } }
+    if (!home) { try { home = new URL('../', location.href).href; } catch (e) { home = '../'; } }
+    window.__inOffice = inOffice;
+    document.addEventListener('DOMContentLoaded', function () {
+      Array.prototype.forEach.call(document.querySelectorAll('a[href="../"]'), function (a) {
+        a.href = home;
+        if (inOffice) a.addEventListener('click', function (e) {
+          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button) return;
+          e.preventDefault();
+          try { window.parent.bbToolClose(); } catch (err) { location.href = home; }
+        });
+      });
+    });
+  })();
+</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard-dynamic-subset.css">
+<style>
+  /* 스마트스토어 광고분석 — 오피스 업무용 툴 (2026-12-01 사장님 "이건 업무용툴에 따로 빼줘 우선. 스마트스토어 광고분석")
+     · 자료 = 맥미니 sixshop-collector naver-ad-live 30분 → 프록시 GET /meta-ads/naver-sa.json (PIN). 금액이 있어 깃허브에 안 올림.
+     · 계정 = 네이버 검색광고 '브라이트비드 편집샵'(스마트스토어). ROAS = 네이버 집계 전환매출 ÷ 광고비 (공홈 실매출 아님 — 화면에 적음).
+     · 색은 무채색 + 경고 빨강 하나. 휴대폰은 옆으로 밀지 않고 줄을 접는다. */
+  :root { --bg: #f3f5f8; --panel: #fff; --line: #e5e7eb; --text: #0f172a; --t2: #475569; --t3: #8793a5; --ink: #0f172a; --soft: #cbd5e1; --red: #e11d48; --top: 58px;
+    --font: Pretendard, -apple-system, BlinkMacSystemFont, 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif }
+  * { box-sizing: border-box }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 var(--font); -webkit-font-smoothing: antialiased }
+  button, input { font-family: inherit; font-size: inherit; color: inherit }
+  button { cursor: pointer }
+  [hidden] { display: none !important }
+  .top { position: sticky; top: 0; z-index: 30; min-height: var(--top); display: flex; align-items: center; gap: 12px; padding: 8px 16px; background: #fff; border-bottom: 1px solid var(--line) }
+  .back { color: var(--t2); text-decoration: none; font-weight: 600; font-size: 13px; white-space: nowrap; padding: 6px 8px; border-radius: 8px }
+  .back:hover { background: var(--bg) }
+  .ttl { font-weight: 800; font-size: 15px; letter-spacing: -.2px; white-space: nowrap }
+  .stamp { font-size: 12px; color: var(--t3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0 }
+  .stamp.bad { color: var(--red); font-weight: 600 }
+  .btn { height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line); background: #fff; font-weight: 600; font-size: 13px; white-space: nowrap }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #fff; flex: none }
+  .seg button { height: 30px; padding: 0 11px; border: 0; background: transparent; font-weight: 600; font-size: 12.5px; color: var(--t2); white-space: nowrap }
+  .seg button.on { background: var(--ink); color: #fff }
+  main { max-width: 1180px; margin: 0 auto; padding: 14px 16px 40px; display: flex; flex-direction: column; gap: 14px }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px }
+  .card h2 { margin: 0 0 12px; font-size: 14px; font-weight: 800; display: flex; align-items: center; gap: 10px; flex-wrap: wrap }
+  .card h2 .sub { font-size: 12px; font-weight: 500; color: var(--t3) }
+  .card h2 .seg { margin-left: auto }
+  .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px }
+  .kpi { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px }
+  .kpi .l { font-size: 12px; color: var(--t3); font-weight: 600 }
+  .kpi .roas { font-size: 28px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.5px; line-height: 1.2; margin-top: 2px }
+  .kpi .roas small { font-size: 12px; font-weight: 600; color: var(--t3); margin-left: 4px }
+  .kpi .roas.low { color: var(--red) }
+  .kpi dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 8px 0 0; font-size: 12.5px }
+  .kpi dt { color: var(--t3) } .kpi dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600 }
+  .chart { width: 100%; height: 220px; display: block }
+  .legend { display: flex; gap: 14px; font-size: 12px; color: var(--t2); margin-top: 6px; flex-wrap: wrap }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px }
+  .tip { position: fixed; z-index: 50; pointer-events: none; background: var(--ink); color: #fff; font-size: 12px; padding: 7px 9px; border-radius: 8px; line-height: 1.5; white-space: nowrap }
+  table { width: 100%; border-collapse: collapse; font-size: 13px }
+  th, td { padding: 8px 8px; border-bottom: 1px solid var(--line); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap }
+  th { font-size: 12px; color: var(--t3); font-weight: 600; background: #fafbfc }
+  th:first-child, td:first-child { text-align: left; white-space: normal }
+  td .nm { font-weight: 700 } td .ty { font-size: 11.5px; color: var(--t3); margin-left: 6px }
+  td .off { font-size: 11px; color: var(--t3); border: 1px solid var(--line); border-radius: 999px; padding: 0 6px; margin-left: 6px }
+  tr.zero td { color: var(--t3) }
+  .low { color: var(--red) }
+  .note { font-size: 12px; color: var(--t3); line-height: 1.6 }
+  .empty { text-align: center; padding: 60px 20px; color: var(--t2); line-height: 1.7 }
+  .empty b { display: block; font-size: 16px; color: var(--text); margin-bottom: 6px }
+  .lock { position: fixed; inset: 0; z-index: 400; background: var(--bg); display: flex; align-items: center; justify-content: center; padding: 16px }
+  .lock-box { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 26px; width: min(340px, 100%); display: flex; flex-direction: column; gap: 10px; text-align: center }
+  .lock-box input { height: 42px; border: 1px solid var(--line); border-radius: 10px; text-align: center; font-size: 18px; letter-spacing: 4px; outline: none } .lock-box .err { color: var(--red); font-size: 12.5px; min-height: 18px }
+  .btn.pri { background: var(--ink); border-color: var(--ink); color: #fff }
+  @media (max-width: 860px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
+  /* 휴대폰: 표를 옆으로 밀지 않고 줄마다 2층으로 접는다 */
+  @media (max-width: 640px) {
+    main { padding: 10px 10px 30px; gap: 10px } .card { padding: 12px } .kpi { padding: 12px } .kpi .roas { font-size: 24px }
+    .top { padding: 8px 10px; gap: 8px }
+    table.fold thead { display: none }
+    table.fold tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px 8px; padding: 9px 0; border-bottom: 1px solid var(--line) }
+    table.fold td { border: 0; padding: 0; text-align: left; white-space: normal; font-size: 12.5px }
+    table.fold td:first-child { grid-column: 1 / -1; font-size: 13.5px; margin-bottom: 2px }
+    table.fold td[data-l]::before { content: attr(data-l); display: block; font-size: 11px; color: var(--t3) }
+  }
+  .ios-top { display: none }
+  @media (max-width: 960px) and (min-height: 521px) { html.ios-solo .ios-top { display: block; position: fixed; top: 0; left: 0; right: 0; z-index: 40; height: calc(env(safe-area-inset-top, 0px) + 12px); background: #fff } html.ios-solo body { padding-top: calc(env(safe-area-inset-top, 0px) + 12px) } html.ios-solo .top { top: calc(env(safe-area-inset-top, 0px) + 12px) } }
+</style>
+<script>try{if(window.parent===window&&window.CSS&&CSS.supports('-webkit-touch-callout','none'))document.documentElement.classList.add('ios-solo')}catch(e){}</script>
+</head>
+<body>
+<div class="ios-top" aria-hidden="true"></div>
+<div class="lock" id="lock" hidden>
+  <form class="lock-box" id="lockForm" autocomplete="off">
+    <b style="font-size:16px">스마트스토어 광고분석</b>
+    <span style="font-size:13px;color:var(--t3)">오피스 접속 코드를 넣어 주세요</span>
+    <input id="lockPin" type="password" inputmode="numeric" aria-label="접속 코드">
+    <div class="err" id="lockErr"></div>
+    <button class="btn pri" type="submit" style="height:40px">열기</button>
+  </form>
+</div>
+<header class="top">
+  <a class="back" href="../">← 오피스</a>
+  <div class="ttl">스마트스토어 광고분석</div>
+  <div class="stamp" id="stamp">불러오는 중…</div>
+</header>
+<main id="app" hidden>
+  <div class="kpis" id="kpis"></div>
+  <section class="card">
+    <h2>하루씩 흐름 <span class="sub" id="dayNote"></span><span class="seg" id="rangeSeg"><button data-v="30" class="on">30일</button><button data-v="90">90일</button></span></h2>
+    <svg class="chart" id="chart" role="img" aria-label="하루 광고비와 전환매출"></svg>
+    <div class="legend"><span><i style="background:var(--soft)"></i>광고비</span><span><i style="background:var(--ink)"></i>전환매출</span></div>
+  </section>
+  <section class="card">
+    <h2>캠페인 <span class="sub">지금 있는 캠페인</span><span class="seg" id="campSeg"><button data-v="last7" class="on">7일</button><button data-v="last30">30일</button><button data-v="yesterday">어제</button><button data-v="today">오늘</button></span></h2>
+    <table class="fold" id="campTbl"></table>
+  </section>
+  <section class="card">
+    <h2>월별 <span class="sub">최근 24개월 · 지운 캠페인 포함</span></h2>
+    <table class="fold" id="monTbl"></table>
+  </section>
+  <p class="note" id="basis"></p>
+</main>
+<div class="empty" id="empty" hidden></div>
+<div class="tip" id="tip" hidden></div>
+<script>
+(function () {
+  'use strict';
+  const PIN_HASH = { '1ca028f07214879e7a13ac5fddab2db2f66149572a62e814e97e7ad4ba286f4c': 'viewer', '61bac9d4e564d8096a969a0af7ec131066991620a2807be2b6b889cf8b24193e': 'master' };
+  const AUTH_VERSION = '4', MASTER_PIN_VER = '1';
+  const $ = id => document.getElementById(id);
+  const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* noop */ } };
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const S = { d: null, range: 30, camp: 'last7' };
+
+  /* ── 숫자 ── */
+  const won = n => Math.round(Number(n) || 0).toLocaleString('ko-KR') + '원';
+  const cnt = n => Math.round(Number(n) || 0).toLocaleString('ko-KR');
+  const short = n => { n = Number(n) || 0; return n >= 1e8 ? (n / 1e8).toFixed(1).replace(/\.0$/, '') + '억' : n >= 1e4 ? Math.round(n / 1e4).toLocaleString('ko-KR') + '만' : String(Math.round(n)); };
+  const roasOf = x => x && x.spend > 0 ? x.convAmt / x.spend : null;
+  const roasTxt = x => { const r = roasOf(x); return r == null ? '-' : r.toFixed(2); };
+  const isLow = x => { const r = roasOf(x); return r != null && r < 1; };   // 쓴 돈보다 전환매출이 적음 = 빨강
+  const cpc = x => x && x.clk > 0 ? won(x.spend / x.clk) : '-';
+  const fmtAt = d => { const p = n => String(n).padStart(2, '0'), now = new Date(); const same = d.toDateString() === now.toDateString(); return (same ? '오늘 ' : `${d.getMonth() + 1}/${d.getDate()} `) + `${p(d.getHours())}:${p(d.getMinutes())}`; };
+
+  /* ── 자료 ── */
+  function pin() { for (const w of [window.parent !== window ? window.parent : null, window.opener]) { try { if (w && typeof w.ghPin === 'function') return w.ghPin(); } catch (e) { /* 다른 출처 */ } } return '0017'; }
+  async function load() {
+    const t = await fetch('https://raw.githubusercontent.com/j65209/beaduniverse/main/tunnel.json?cb=' + Date.now(), { cache: 'no-store' }).then(r => r.json());
+    const base = String(t.url || '').replace(/\/$/, '');
+    const r = await fetch(base + '/meta-ads/naver-sa.json?cb=' + Date.now(), { headers: { 'X-Brightbeed-PIN': pin(), 'Accept': 'application/json' }, cache: 'no-store' });
+    if (r.status === 404) return null;
+    if (!r.ok) throw new Error('서버 PC(맥미니) 응답 ' + r.status);
+    return r.json();
+  }
+
+  /* ── 그리기 ── */
+  function kpis() {
+    const d = S.d;
+    const box = (l, x) => `<div class="kpi"><div class="l">${l}</div><div class="roas${isLow(x) ? ' low' : ''}">${roasTxt(x)}<small>ROAS</small></div>
+      <dl><dt>광고비</dt><dd>${won(x.spend)}</dd><dt>전환매출</dt><dd>${won(x.convAmt)}</dd><dt>클릭</dt><dd>${cnt(x.clk)}</dd><dt>전환</dt><dd>${cnt(x.conv)}</dd></dl></div>`;
+    $('kpis').innerHTML = box('오늘 (지금까지)', d.today || {}) + box('어제', d.yesterday || {}) + box('지난 7일', d.last7 || {}) + box('지난 30일', d.last30 || {});
+  }
+  function chart() {
+    const svg = $('chart'), W = svg.clientWidth || 800, H = 220, P = { l: 44, r: 8, t: 10, b: 22 };
+    const end = new Date(Date.now() + 9 * 36e5), days = [];
+    const map = new Map((S.d.days || []).map(x => [x.date, x]));
+    for (let i = S.range - 1; i >= 0; i--) { const k = new Date(end - i * 864e5).toISOString().slice(0, 10); days.push(map.get(k) || { date: k, spend: 0, convAmt: 0, clk: 0, conv: 0 }); }
+    const max = Math.max(1, ...days.map(x => Math.max(x.spend, x.convAmt)));
+    const iw = W - P.l - P.r, ih = H - P.t - P.b, bw = iw / days.length;
+    const y = v => P.t + ih - (v / max) * ih;
+    let g = '';
+    for (let k = 0; k <= 4; k++) { const v = max * k / 4, yy = y(v); g += `<line x1="${P.l}" x2="${W - P.r}" y1="${yy}" y2="${yy}" stroke="#eef1f5"/><text x="${P.l - 6}" y="${yy + 4}" text-anchor="end" font-size="10.5" fill="#8793a5">${short(v)}</text>`; }
+    days.forEach((x, i) => { const h = ih - (y(x.spend) - P.t); if (x.spend > 0) g += `<rect x="${P.l + i * bw + bw * .15}" y="${y(x.spend)}" width="${Math.max(1, bw * .7)}" height="${Math.max(0, h)}" rx="1.5" fill="#cbd5e1"/>`; });
+    const pts = days.map((x, i) => `${(P.l + i * bw + bw / 2).toFixed(1)},${y(x.convAmt).toFixed(1)}`).join(' ');
+    g += `<polyline points="${pts}" fill="none" stroke="#0f172a" stroke-width="1.8" stroke-linejoin="round"/>`;
+    const step = Math.ceil(days.length / 6);
+    days.forEach((x, i) => { if (i % step === 0 || i === days.length - 1) g += `<text x="${P.l + i * bw + bw / 2}" y="${H - 6}" text-anchor="middle" font-size="10.5" fill="#8793a5">${+x.date.slice(5, 7)}/${+x.date.slice(8)}</text>`; });
+    g += `<rect x="${P.l}" y="${P.t}" width="${iw}" height="${ih}" fill="transparent" id="hit"/>`;
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = g;
+    const tip = $('tip');
+    svg.onmousemove = e => {
+      const b = svg.getBoundingClientRect(), i = Math.floor(((e.clientX - b.left) * (W / b.width) - P.l) / bw);
+      const x = days[i]; if (!x) { tip.hidden = true; return; }
+      tip.innerHTML = `<b>${x.date}</b><br>광고비 ${won(x.spend)}<br>전환매출 ${won(x.convAmt)}<br>ROAS ${roasTxt(x)} · 클릭 ${cnt(x.clk)}`;
+      tip.hidden = false; tip.style.left = Math.min(e.clientX + 12, innerWidth - 190) + 'px'; tip.style.top = (e.clientY + 12) + 'px';
+    };
+    svg.onmouseleave = () => { tip.hidden = true; };
+    const sum = days.reduce((o, x) => ({ spend: o.spend + x.spend, convAmt: o.convAmt + x.convAmt }), { spend: 0, convAmt: 0 });
+    $('dayNote').textContent = `${S.range}일 합계 광고비 ${won(sum.spend)} · ROAS ${roasTxt(sum)}`;
+  }
+  function camps() {
+    const list = (S.d.campaigns || []).slice().sort((a, b) => ((b[S.camp] || {}).spend || 0) - ((a[S.camp] || {}).spend || 0));
+    const head = '<thead><tr><th>캠페인</th><th>광고비</th><th>전환매출</th><th>ROAS</th><th>클릭</th><th>클릭당</th><th>전환</th></tr></thead>';
+    const rows = list.map(c => { const x = c[S.camp] || {}; return `<tr class="${x.spend > 0 ? '' : 'zero'}"><td><span class="nm">${esc(c.name)}</span><span class="ty">${esc(c.type)}</span>${c.on ? '' : '<span class="off">꺼짐</span>'}</td>
+      <td data-l="광고비">${won(x.spend)}</td><td data-l="전환매출">${won(x.convAmt)}</td><td data-l="ROAS" class="${isLow(x) ? 'low' : ''}">${roasTxt(x)}</td><td data-l="클릭">${cnt(x.clk)}</td><td data-l="클릭당">${cpc(x)}</td><td data-l="전환">${cnt(x.conv)}</td></tr>`; }).join('');
+    $('campTbl').innerHTML = head + '<tbody>' + (rows || '<tr><td colspan="7">캠페인이 없어요</td></tr>') + '</tbody>';
+  }
+  function months() {
+    const list = (S.d.months || []).slice().reverse();
+    const head = '<thead><tr><th>월</th><th>광고비</th><th>전환매출</th><th>ROAS</th><th>클릭</th><th>클릭당</th><th>전환</th></tr></thead>';
+    const rows = list.map(m => `<tr><td><span class="nm">${m.month.slice(0, 4)}년 ${+m.month.slice(5)}월</span></td><td data-l="광고비">${won(m.spend)}</td><td data-l="전환매출">${won(m.convAmt)}</td><td data-l="ROAS" class="${isLow(m) ? 'low' : ''}">${roasTxt(m)}</td><td data-l="클릭">${cnt(m.clk)}</td><td data-l="클릭당">${cpc(m)}</td><td data-l="전환">${cnt(m.conv)}</td></tr>`).join('');
+    $('monTbl').innerHTML = head + '<tbody>' + (rows || '<tr><td colspan="7">아직 월별 자료가 없어요</td></tr>') + '</tbody>';
+  }
+  function paint() {
+    const d = S.d, at = d.generated_at ? new Date(d.generated_at) : null;
+    const stale = at && Date.now() - at.getTime() > 90 * 6e4;
+    $('stamp').className = 'stamp' + (stale ? ' bad' : '');
+    $('stamp').textContent = `${d.account || ''} · 네이버 검색광고` + (at ? ` · 최신화 ${fmtAt(at)}${stale ? ' (늦음)' : ''}` : '');
+    $('basis').textContent = `ROAS = ${d.roas_basis || '네이버 집계 전환매출 ÷ 광고비'} — 스마트스토어 실제 주문 금액과는 다를 수 있어요. 오늘 숫자는 네이버가 늦게 모아서 몇 시간 늦게 맞춰져요. 30분마다 새로 받아요.`;
+    kpis(); chart(); camps(); months();
+  }
+  function seg(id, key, cast) {
+    $(id).addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; [...$(id).children].forEach(x => x.classList.toggle('on', x === b)); S[key] = cast ? cast(b.dataset.v) : b.dataset.v; paint(); });
+  }
+  seg('rangeSeg', 'range', Number); seg('campSeg', 'camp');
+  let rt = 0; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (S.d) chart(); }, 150); });
+
+  async function start() {
+    try {
+      const d = await load();
+      if (!d) {
+        $('stamp').textContent = '연결 준비 중';
+        $('empty').innerHTML = '<b>아직 네이버 검색광고와 연결 전이에요</b>맥미니 화면에 뜨는 \'네이버 검색광고 연결\' 입력 창에 열쇠 3개를 넣으면<br>30분 안에 여기에 성과가 나와요.';
+        $('empty').hidden = false; return;
+      }
+      S.d = d; $('empty').hidden = true; $('app').hidden = false; paint();
+    } catch (e) {
+      $('stamp').className = 'stamp bad'; $('stamp').innerHTML = '자료를 못 불러왔어요 — ' + esc(e.message) + ' <button class="btn" id="retry" type="button">다시</button>';
+      $('retry').onclick = () => { $('stamp').textContent = '불러오는 중…'; start(); };
+    }
+  }
+  setInterval(() => { if (!document.hidden) start(); }, 10 * 6e4);
+
+  /* ── 잠금 · 시작 ── */
+  function isUnlocked() { if (window.__inOffice) return true; return lsGet('brightbeed_unlocked') === '1' && (lsGet('brightbeed_role') === 'master' || lsGet('brightbeed_viewer_ver') === '2') && lsGet('brightbeed_auth_ver') === AUTH_VERSION && !(lsGet('brightbeed_role') === 'master' && lsGet('brightbeed_master_ver') !== MASTER_PIN_VER); }
+  async function sha256hex(s) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); }
+  $('lockForm').addEventListener('submit', async e => {
+    e.preventDefault(); const v = $('lockPin').value.trim(); let role = null;
+    try { role = PIN_HASH[await sha256hex(v)] || null; } catch (err) { role = null; }
+    if (!role) { $('lockErr').textContent = '접속 코드가 올바르지 않아요'; $('lockPin').value = ''; $('lockPin').focus(); return; }
+    if (role !== 'master' && window.BossGuard) BossGuard.drop();
+    if (role !== 'master') lsSet('brightbeed_viewer_ver', '2'); lsSet('brightbeed_role', role); lsSet('brightbeed_auth_ver', AUTH_VERSION); if (role === 'master') lsSet('brightbeed_master_ver', MASTER_PIN_VER); lsSet('brightbeed_unlocked', '1');
+    $('lock').hidden = true; start();
+  });
+  if (isUnlocked()) start(); else { $('lock').hidden = false; setTimeout(() => $('lockPin').focus(), 50); }
+})();
+</script>
+</body>
+</html>
