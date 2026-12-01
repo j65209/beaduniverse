@@ -676,7 +676,7 @@
   let currentPeriod = null;
   let customSince = null, customUntil = null; // 커스텀 기간 (ISO date string)
   let lastRenderedData = null;
-  let currentSortKey = 'severity', currentSortDir = 'desc';
+  let currentSortKey = 'purchase_value', currentSortDir = 'desc';
 
   function escapeHtml(s){ return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
@@ -1026,7 +1026,8 @@
       <h2>🎬 소재 성과 <span class="count" id="creativeCount"></span></h2>
       <div class="creative-toolbar">
         <span style="font-size:11px;color:var(--muted)">그룹 내 정렬:</span>
-        <button class="creative-sort-btn active" data-csort="spend">지출↓</button>
+        <button class="creative-sort-btn active" data-csort="revenue">총 매출↓</button>
+        <button class="creative-sort-btn" data-csort="spend">지출↓</button>
         <button class="creative-sort-btn" data-csort="roas">ROAS↓</button>
         <button class="creative-sort-btn" data-csort="purchases">구매↓</button>
         <button class="creative-sort-btn" data-csort="ctr">CTR↓</button>
@@ -1052,11 +1053,11 @@
       <div class="table-wrap"><div class="table-scroll"><table id="campTbl">
         <thead><tr>
           <th class="name-col" data-key="name">캠페인 <span class="arrow">↕</span></th>
-          <th data-key="severity" class="sort-desc">우선순위 <span class="arrow">▼</span></th>
+          <th data-key="severity">우선순위 <span class="arrow">↕</span></th>
           <th data-key="roas">ROAS <span class="arrow">↕</span></th>
           <th data-key="cpa">CPA <span class="arrow">↕</span></th>
           <th data-key="spend">지출 <span class="arrow">↕</span></th>
-          <th data-key="purchase_value">매출 <span class="arrow">↕</span></th>
+          <th data-key="purchase_value" class="sort-desc">매출 <span class="arrow">▼</span></th>
           <th data-key="purchases">구매 <span class="arrow">↕</span></th>
           <th data-key="ctr">CTR <span class="arrow">↕</span></th>
           <th data-key="frequency">빈도수 <span class="arrow">↕</span></th>
@@ -1109,11 +1110,11 @@
     renderKpiCards(data);
 
     // 소재 섹션 초기 렌더
-    renderCreatives('spend');
+    renderCreatives('revenue');
     setupCreativeSort();
 
     // 테이블 초기 렌더
-    renderTable('severity', 'desc');
+    renderTable('purchase_value', 'desc');
     setupSort();
 
     // 필터 토글
@@ -1396,7 +1397,9 @@
         av = a[sortKey] ?? 0; bv = b[sortKey] ?? 0;
       }
       if (typeof av === 'string') return dir==='asc' ? av.localeCompare(bv) : bv.localeCompare(av);
-      return dir==='asc' ? av - bv : bv - av;
+      if (av !== bv) return dir==='asc' ? av - bv : bv - av;
+      // 동률이면 총 매출 → 지출 큰 순
+      return ((b.purchase_value||0) - (a.purchase_value||0)) || ((b.spend||0) - (a.spend||0));
     });
 
     const totalAll = (customSince ? periodCampaigns[currentPeriod] : (currentPeriod && periodCampaigns[currentPeriod])) || data.campaigns || [];
@@ -1499,7 +1502,7 @@
   }
 
   // === 소재 성과 렌더러 ===
-  let currentCreativeSort = 'spend';
+  let currentCreativeSort = 'revenue';
 
   function getAllAdsForPeriod() {
     if (!lastRenderedData) return [];
@@ -1544,7 +1547,7 @@
     }
 
     // 캠페인을 지출↓로 정렬
-    const sortedCamps = [...camps].sort((a, b) => (b.spend||0) - (a.spend||0));
+    const sortedCamps = [...camps].sort((a, b) => ((b.purchase_value||0) - (a.purchase_value||0)) || ((b.spend||0) - (a.spend||0)));
 
     let totalAdCount = 0;
     let totalActiveCount = 0;
@@ -1570,10 +1573,13 @@
       // 그룹 내부 정렬
       enrichedAds.sort((a, b) => {
         const ai = a.insights || {}, bi = b.insights || {};
-        if (sortKey === 'roas') return (bi.roas||0) - (ai.roas||0);
-        if (sortKey === 'purchases') return (bi.purchases||0) - (ai.purchases||0);
-        if (sortKey === 'ctr') return (bi.ctr||0) - (ai.ctr||0);
-        return (bi.spend||0) - (ai.spend||0);
+        const byRev = (bi.purchase_value||0) - (ai.purchase_value||0);
+        const bySpend = (bi.spend||0) - (ai.spend||0);
+        if (sortKey === 'roas') return (bi.roas||0) - (ai.roas||0) || byRev || bySpend;
+        if (sortKey === 'purchases') return (bi.purchases||0) - (ai.purchases||0) || byRev || bySpend;
+        if (sortKey === 'ctr') return (bi.ctr||0) - (ai.ctr||0) || byRev || bySpend;
+        if (sortKey === 'spend') return bySpend || byRev;
+        return byRev || bySpend;
       });
 
       // 캠페인 헤더 KPI
