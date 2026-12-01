@@ -16,6 +16,7 @@ const clone=o=>JSON.parse(JSON.stringify(o));
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
 const fmt=n=>{n=Math.round(n||0);return (n<0?'−':'')+Math.abs(n).toLocaleString('ko-KR')+'점';};
+const pad2=n=>String(n).padStart(2,'0');
 const clock=ms=>{const s=Math.ceil((ms||0)/1000);return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');};
 const $$=(sel,el)=>Array.from((el||root).querySelectorAll(sel));
 const CHO='ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
@@ -58,11 +59,11 @@ const FINAL_QS=[
 const ACT_WORDS=['복권 긁기','라면 끓이기','셀카 찍기','줄넘기','낚시','볼링 치기','골프 스윙','스쿼트','수영','권투','태권도','테니스','배드민턴','농구 슛','양궁','스키 타기','스케이트','서핑','요가','마라톤','고양이 세수','펭귄 걸음','원숭이','캥거루','닭','코끼리','오리','뱀','거북이','토끼','의사','소방관','요리사','미용사','경찰','선생님','택시 기사','가수','지휘자','마술사','우산 뒤집힘','지하철 손잡이','자판기 동전 넣기','치킨 뜯기','귤 까기','붕어빵 먹기','군고구마 호호 불기','눈사람 만들기','눈싸움','트리 장식','새해 소원 빌기','떡국 먹기','제야의 종 치기','세뱃돈 받기','새해 일출 보기','산타 선물 배달','핫팩 흔들기','캐럴 부르기','로봇청소기','병뚜껑 따기','지각 직전 달리기','월요일 아침 기상','커피 쏟기','양치질','머리 감기','넥타이 매기','모기 잡기','방귀 참기','재채기 참기','졸다가 깨기','롤러코스터 타기','귀신의 집','프러포즈','결혼식 입장','돌잡이','주차하다 긁기'];
 const BACK_WORDS=['냉장고','세탁기','돋보기','젓가락','지우개','수박','고구마','김밥','떡볶이','치킨','삼겹살','비행기','지하철','자전거','헬리콥터','바다','사막','화산','무지개','북극곰','기린','코뿔소','문어','피아노','기타','바이올린','드럼','축구','야구','올림픽','월드컵','대통령','아이돌','유튜브','넷플릭스','크리스마스','설날','추석','어린이날','제주도','부산','경복궁','남산타워','에펠탑','피라미드','자유의 여신상','달력','시계','거울','우산','선풍기','에어컨','헤어드라이어','치약','칫솔','수건','비누','고속도로','휴게소','호두과자','찜질방','노래방','편의점','동물원','놀이공원','수족관','도서관','미술관','박물관','병원','약국','학교','유치원'];
 const DRAW_WORDS=['우산','안경','기린','나비','달팽이','자전거','비행기','로켓','선풍기','토끼','고양이','강아지','물고기','피자','햄버거','아이스크림','케이크','바나나','수박','포도','눈사람','크리스마스 트리','산타','선물 상자','풍선','하트','별','달','태양','구름','무지개','번개','집','성','다리','등대','기차','배','자동차','신호등','시계','전화기','컵','숟가락','망치','열쇠','왕관','칼','활','문어','고래','상어','거북이','공룡','유령','마녀 모자','외계인','로봇','인어','해파리'];
-const WHEEL=[{l:'+500',v:500,c:'#ffc94d'},{l:'+100',v:100,c:'#ffffff'},{l:'−100',v:-100,c:'#9fb6e0'},{l:'+300',v:300,c:'#4fd6b8'},{l:'꽝',v:0,c:'#dfe6f3'},{l:'+200',v:200,c:'#ff8a7a'},{l:'−200',v:-200,c:'#7f95c4'},{l:'+100',v:100,c:'#b9a2ff'}];
+const WHEEL=[{l:'+500',v:500,c:'#d8ff3c'},{l:'+100',v:100,c:'#f4f1ea'},{l:'−100',v:-100,c:'#a9a6ae'},{l:'+300',v:300,c:'#ff6b3d'},{l:'꽝',v:0,c:'#d9d4c8'},{l:'+200',v:200,c:'#7fa6ff'},{l:'−200',v:-200,c:'#8f8c94'},{l:'+100',v:100,c:'#ff9ee0'}];   // 12-01 스튜디오 팔레트
 const WHEEL_MS=4800, RPS_BEAT=650;
 
 const TEAM_IDS=['a','b','c','d'];
-const TEAM_COLORS=['#ff8a7a','#ffc94d','#4fd6b8','#b9a2ff'];
+const TEAM_COLORS=['#ff6b3d','#d8ff3c','#7fa6ff','#ff9ee0'];   // 12-01 스튜디오 디자인 팔레트
 const TEAM_NAMES=['떡볶이','순대','튀김','어묵','치킨','피자','족발','보쌈'];
 const PROPS=[
   {id:'tv',ch:'TV',label:'TV와 HDMI 케이블'},
@@ -420,7 +421,7 @@ function confetti(ms){
   const cv=document.createElement('canvas');
   cv.className='ye-confetti'; cv.width=innerWidth; cv.height=innerHeight;
   document.body.appendChild(cv);
-  const g=cv.getContext('2d'), colors=['#ffffff','#ffc94d','#ff8a7a','#4fd6b8','#b9a2ff','#4f7fcf'];
+  const g=cv.getContext('2d'), colors=['#f4f1ea','#d8ff3c','#ff6b3d','#7fa6ff','#ff9ee0','#4f7fcf'];
   const bits=Array.from({length:170},()=>({x:Math.random()*cv.width,y:-20-Math.random()*cv.height*.5,w:6+Math.random()*9,h:8+Math.random()*12,vx:-1.6+Math.random()*3.2,vy:2.4+Math.random()*4.2,r:Math.random()*6.28,vr:-.2+Math.random()*.4,c:pick(colors)}));
   const start=performance.now(), dur=ms||3200;
   (function frame(now){
@@ -526,7 +527,7 @@ function stageWait(t,s){ return `<div class="ye-wait"><span class="ye-wait-dot">
 function introCard(c,action){
   const need=c.id!=='c1'&&!S.teams.length;
   return `<div class="ye-intro">
-    <div class="ye-intro-poster"><span class="ye-intro-icon">${c.icon}</span><small>CHAPTER ${c.no}</small><h3>${esc(c.title)}</h3><p>${esc(c.story)}</p></div>
+    <div class="ye-intro-poster"><span class="ye-intro-no">${pad2(c.no)}</span><small>CHAPTER ${pad2(c.no)}</small><h3>${esc(c.title)}</h3><p>${esc(c.story)}</p></div>
     <div class="ye-intro-body">
       <ol class="ye-rules">${c.rules.map(r=>`<li>${esc(r)}</li>`).join('')}</ol>
       <dl class="ye-meta"><div><dt>시간</dt><dd>${c.min}분</dd></div><div><dt>준비물</dt><dd>${esc(c.props)}</dd></div><div><dt>배점</dt><dd>${esc(c.score)}</dd></div></dl>
@@ -762,7 +763,7 @@ function gTen(g,st){
 }
 function wheelSvg(rot){
   const n=WHEEL.length, a=360/n, pt=d=>{ const r=(d-90)*Math.PI/180; return (100+100*Math.cos(r)).toFixed(2)+' '+(100+100*Math.sin(r)).toFixed(2); };
-  const seg=WHEEL.map((w,i)=>`<path d="M100 100L${pt(i*a)}A100 100 0 0 1 ${pt((i+1)*a)}Z" fill="${w.c}" stroke="#fff" stroke-width="1"></path><text x="100" y="33" text-anchor="middle" transform="rotate(${(i+.5)*a} 100 100)" class="ye-wheel-t">${esc(w.l)}</text>`).join('');
+  const seg=WHEEL.map((w,i)=>`<path d="M100 100L${pt(i*a)}A100 100 0 0 1 ${pt((i+1)*a)}Z" fill="${w.c}" stroke="#0d0d0f" stroke-width="1.2"></path><text x="100" y="33" text-anchor="middle" transform="rotate(${(i+.5)*a} 100 100)" class="ye-wheel-t">${esc(w.l)}</text>`).join('');
   return `<svg viewBox="0 0 200 200" class="ye-wheel-disc" style="transform:rotate(${rot}deg)" aria-hidden="true">${seg}<circle cx="100" cy="100" r="12" fill="#2f5396"></circle></svg>`;
 }
 function gWheel(g,st){
@@ -974,7 +975,7 @@ function node(c,i,list,cols,two){
   const clear=!!S.cleared[c.id], open=isOpen(i,list), cur=!clear&&i===currentIdx(list);
   const cls=clear?'is-clear':cur?'is-current':open?'is-open':'is-locked';
   const pos=two?`style="grid-row:${i<cols?1:2};grid-column:${i<cols?i+1:cols-(i-cols)}"`:'';
-  return `<button class="ye-node ${cls}" ${pos} ${H()&&open?`data-a="open" data-id="${c.id}"`:'tabindex="-1"'}><span class="ye-node-dot">${clear?'✓':open?c.icon:'🔒'}</span><span class="ye-node-text"><small>CHAPTER ${c.no}</small><b>${esc(c.title)}</b><em>${clear?'CLEAR':esc(c.sub)}</em></span></button>`;
+  return `<button class="ye-node ${cls}" ${pos} ${H()&&open?`data-a="open" data-id="${c.id}"`:'tabindex="-1"'}><span class="ye-node-dot">${clear?'✓':pad2(c.no)}</span><span class="ye-node-text"><small>CHAPTER ${pad2(c.no)}</small><b>${esc(c.title)}</b><em>${clear?'CLEAR':esc(c.sub)}</em></span></button>`;
 }
 function viewMap(){
   const list=chapters(), n=list.length, done=list.filter(c=>S.cleared[c.id]).length, s=SETUP, info=[s.date,s.place].filter(Boolean).join(' · ');
@@ -982,10 +983,11 @@ function viewMap(){
   return `<section class="ye-hero">
     <div class="ye-snow"></div>
     <div class="ye-hero-top">
-      <div><p class="ye-kicker">BEAD UNIVERSE${info?' · '+esc(info):''}</p><h2 class="ye-title">2026 송년회</h2><p class="ye-lead">${allDone?'2026년 완주! 올 한 해 정말 고생 많으셨습니다.':`팀을 꾸려 ${n}개의 관문을 하나씩 깨고, 올해의 우승 팀을 가립니다.`}</p></div>
-      <div class="ye-progress"><b>${done}</b><span>/ ${n}</span><small>CLEAR</small></div>
+      <div><p class="ye-kicker"><span>BEAD UNIVERSE®</span><span>${info?esc(info):'ANNUAL YEAR-END PARTY'}</span></p><h2 class="ye-title">2026 송년회</h2><p class="ye-serif">The Year-End <i>Party</i></p><p class="ye-lead">${allDone?'2026년 완주! 올 한 해 정말 고생 많으셨습니다.':`팀을 꾸려 ${n}개의 관문을 하나씩 깨고, 올해의 우승 팀을 가립니다.`}</p></div>
+      <div class="ye-progress"><b>${pad2(done)}</b><span>/${pad2(n)}</span><small>CHAPTERS CLEARED</small></div>
     </div>
     <div class="ye-route ${two?'is-two':''}" style="--cols:${cols}"><svg class="ye-route-svg" data-nomorph aria-hidden="true"></svg>${list.map((c,i)=>node(c,i,list,cols,two)).join('')}</div>
+    <div class="ye-ticker" aria-hidden="true"><div>${'<span>YEAR-END PARTY</span><i>✳</i><span>2026</span><i>✳</i><span>BEAD UNIVERSE</span><i>✳</i><span>TEAM BATTLE</span><i>✳</i>'.repeat(6)}</div></div>
   </section>
   ${S.teams.length?'<h3 class="ye-boardtitle">누적 점수</h3>':''}
   ${standings(false)}`;
@@ -1006,7 +1008,7 @@ function drawRoute(){
   const prog=mk('ye-route-prog',d);
   const lens=ds.map(x=>{ const t=mk('ye-route-tmp',x), l=x.indexOf('C')<0?0:t.getTotalLength(); t.remove(); return l; });
   const full=prog.getTotalLength();
-  const token=document.createElementNS(ns,'text'); token.setAttribute('class','ye-parcel'); token.setAttribute('text-anchor','middle'); token.textContent='🎅'; svg.appendChild(token);
+  const token=document.createElementNS(ns,'text'); token.setAttribute('class','ye-parcel'); token.setAttribute('text-anchor','middle'); token.textContent='● NOW'; svg.appendChild(token);
   const dy=parseFloat(getComputedStyle(wrap).fontSize)*2.6;
   const place=len=>{ prog.setAttribute('stroke-dasharray',full+' '+full); prog.setAttribute('stroke-dashoffset',full-len); const pt=prog.getPointAtLength(len); token.setAttribute('x',pt.x); token.setAttribute('y',pt.y-dy); };
   const target=currentIdx(chapters()), from=L.routeShown==null||L.routeShown>=lens.length?target:L.routeShown;
@@ -1030,7 +1032,7 @@ function viewClear(){
     const sc=chScore(id), rows=S.teams.map(t=>({t,v:sc[t.id]||0})).sort((a,b)=>b.v-a.v);
     body=`<div class="ye-clear-teams">${rows.map(r=>`<div style="--tc:${color(r.t)}"><b>${esc(r.t.name)}</b><strong>${r.v>0?'+':''}${fmt(r.v)}</strong></div>`).join('')}</div>`;
   }
-  return `<div class="ye-clear" role="dialog" aria-label="챕터 완료"><div class="ye-clear-in"><div class="ye-stamp">CLEAR</div><small>CHAPTER ${c.no}</small><h2>${esc(c.title)}</h2>${body}${H()?`<button class="ye-btn ye-btn-white ye-btn-lg" data-a="closeClear">${next?'다음 관문 · '+esc(next.title):'지도로'}</button>`:''}</div></div>`;
+  return `<div class="ye-clear" role="dialog" aria-label="챕터 완료"><div class="ye-clear-in"><div class="ye-stamp">CLEAR</div><small>CHAPTER ${pad2(c.no)}</small><h2>${esc(c.title)}</h2>${body}${H()?`<button class="ye-btn ye-btn-white ye-btn-lg" data-a="closeClear">${next?'다음 관문 · '+esc(next.title):'지도로'}</button>`:''}</div></div>`;
 }
 
 /* ---------- 화면 조립 ---------- */
@@ -1045,7 +1047,7 @@ function viewChapter(){
   const noBoard=fullBleed||c.id==='c1'||c.id==='c7'||step==='intro'||c.type==='wheel';
   const foot=H()?`<div class="ye-foot"><button class="ye-link" data-a="restart" data-id="${c.id}">이 챕터 다시 하기</button>${S.cleared[c.id]||c.id==='c1'?'':`<button class="ye-link" data-a="skip" data-id="${c.id}">건너뛰기</button>`}</div>`:'';
   return `<section class="ye-ch ${fullBleed?'is-full':''}" data-key="${c.id}">
-    ${fullBleed?'':`<header class="ye-ch-head">${H()?'<button class="ye-back" data-a="toMap">‹ 지도</button>':''}<div class="ye-ch-title"><small>CHAPTER ${c.no}</small><h2>${esc(c.title)}</h2></div>${S.timer&&!big?`<span class="ye-timer" data-timer>${clock(leftMs())}</span>`:''}</header>`}
+    ${fullBleed?'':`<header class="ye-ch-head">${H()?'<button class="ye-back" data-a="toMap">‹ 지도</button>':''}<div class="ye-ch-title"><small>CHAPTER ${pad2(c.no)}</small><h2>${esc(c.title)}</h2></div>${S.timer&&!big?`<span class="ye-timer" data-timer>${clock(leftMs())}</span>`:''}</header>`}
     <div class="ye-ch-body">${body}</div>
     ${noBoard?'':standings(true)}
     ${fullBleed?'':foot}
