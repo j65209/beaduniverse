@@ -111,11 +111,11 @@ const GAMES=[
    story:'모두가 아는 답을 한 사람만 모릅니다.',
    rules:['맞히는 사람 한 명만 TV를 등지고 앉습니다.','나머지 팀원은 TV의 제시어를 말로 설명합니다. 제시어를 직접 말하면 패스입니다.','맞히면 1개당 50점입니다. 팀원이 돌아가며 맞힙니다.'],
    props:'없음',score:'정답 1개당 50점'},
-  {id:'fetch',type:'prompt',kind:'fetch',icon:'🏃',title:'가져와! 미션',sub:'먼저 가져오는 팀',min:10,secs:40,unit:'미션',
+  {id:'fetch',type:'prompt',kind:'fetch',icon:'🏃',title:'가져와! 미션',sub:'먼저 가져오는 팀',min:5,secs:40,unit:'미션',
    story:'주머니와 가방을 뒤질 시간입니다.',
    rules:['TV에 나온 것을 찾아 진행자에게 가져옵니다.','가장 먼저 가져온 팀이 100점입니다.','뛰다가 다치지 않게 조심해 주세요.'],
    props:'없음',score:'미션당 100점',
-   make(){ return shuffle(FETCH).slice(0,10).map(big=>({big})); }},
+   make(){ return shuffle(FETCH).slice(0,5).map(big=>({big})); }},   // 12-01 10개 → 5개 (사장님 "반으로 줄이자")
   {id:'song',type:'song',icon:'🎵',title:'1초 노래 퀴즈',sub:'조금만 듣고 제목 맞히기',min:15,
    story:'귀를 쫑긋 세우세요. 딱 1초입니다.',
    rules:['노래를 1초 들려주고 잠시 멈춥니다. 아무도 못 맞히면 3초 → 5초 → 10초로 자동으로 이어집니다.','제목을 가장 먼저 외친 팀이 점수를 가져갑니다.','빨리 맞힐수록 높은 점수! 1초 200점 · 3초 150점 · 5초 이상 100점.'],
