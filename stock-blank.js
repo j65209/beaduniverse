@@ -19,9 +19,9 @@
   try { if (window.parent !== window) return; } catch (e) { return; }
   if (/[?&](app|embed)=/.test(location.search)) return;
   var WHO = ['김성군', '지희선', '전승훈', '전수빈'];
-  var SB = 'https://ckyjkxbqsyjoqpuqwoce.supabase.co';
+  var SB = 'https://db.beaduniverse.kr';
   // 오피스 화면 소스에도 들어 있는 공개 키 (비밀 아님)
-  var KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNreWpreGJxc3lqb3FwdXF3b2NlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg0MjI2NzEsImV4cCI6MjA5Mzk5ODY3MX0.C8WIGqf-zIYkCq0dGWTMjIYuPM-IVInMn1p6FaWbVKA';
+  var KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzk2MDg0Mjk1LCJleHAiOjE5NTM3NjQyOTV9.3kjk4GYxudPs3rhPbu2nwjO6fTICYRXCfYgOSMu1b7o';
   var STOCK_P = 11;                                             // 남은 재고 = v[11] (재고 탭 7개 모두, 2026-11-24 확인)
   var NOT_ROW = /^\s*⚠|안\s*셈|묶음\s*→\s*낱개|^\s*세트\s*·/;   // 재고 줄이 아닌 줄 (카테고리 칸)
   var TICK_MS = 60000, MIN_MS = 30 * 60000, LS = 'stock_blank_ui';

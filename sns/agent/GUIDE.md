@@ -176,7 +176,7 @@
 
 ## 댓글 → 링크 DM 안내 (DM 이 실제로 될 때만)
 
-- `curl -s --max-time 10 https://ckyjkxbqsyjoqpuqwoce.supabase.co/functions/v1/sns-dm/status` 응답에 `"ready":true` 가 있을 때만 넣는다.
+- `curl -s --max-time 10 https://db.beaduniverse.kr/functions/v1/sns-dm/status` 응답에 `"ready":true` 가 있을 때만 넣는다.
   404 · 오류 · false 면 넣지 않는다 (안 되는데 "링크 보내 드려요"라고 쓰면 거짓 안내).
 - **DM 이 되면 꼭 넣는다** (2026-11-16 승훈 님 "댓글달면 링크 주겠다고 꼭!"): `cover.sticker` "댓글 달면\n링크 DM!", `cta` "💬 아무 단어나 ==댓글==로 남기면\n오늘 꿀딜 링크를 DM으로 보내 드려요!"(마무리 장에 노란 상자로),
   인스타 문구 **둘째 줄**(아래 caption.txt)과 끝에 "💬 아무 단어나 댓글로 남겨 주세요! 오늘 꿀딜 링크를 DM으로 바로 보내 드려요 🐷".

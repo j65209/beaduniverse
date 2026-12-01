@@ -70,7 +70,7 @@
    - `ok:true`(판매처 대표 이미지)면 `image` 에 그 `file`. `prices.list`(판매처 정가)가 있으면 `was` 근거.
    - 아니면 `eomisae` 후보 사진을 **Read 로 열어 보고**, 판매처 상품 화면 캡처면 `image` + `imageCrop`(상품 사진 부분만, 0~1 비율). 캡처에 보이는 정가 · 쿠폰가도 `was` · `nowLabel` 근거.
      글쓴이 개인 사진 · 사이즈 표뿐이면 쓰지 않는다. 쓸 사진이 없으면 글자 카드.
-10. DM 안내: `curl -s --max-time 10 https://ckyjkxbqsyjoqpuqwoce.supabase.co/functions/v1/sns-dm/status` 에 `"ready":true` 가 있으면 **꼭** GUIDE '댓글 → 링크 DM 안내'를 넣는다 — `cta` · 캡션 둘째 줄 · 캡션 끝 (404 · 오류 · false 면 안 넣음).
+10. DM 안내: `curl -s --max-time 10 https://db.beaduniverse.kr/functions/v1/sns-dm/status` 에 `"ready":true` 가 있으면 **꼭** GUIDE '댓글 → 링크 DM 안내'를 넣는다 — `cta` · 캡션 둘째 줄 · 캡션 끝 (404 · 오류 · false 면 안 넣음).
     `cta` 가 있으면 릴스 첫 장면 맨 위에 '💬 댓글 달면 링크 DM!' 말풍선이 자동으로 뜬다 (2026-11-16 승훈 님 "댓글달면 링크 주겠다고 꼭!").
 11. 표지(= 릴스 첫 장면 훅)는 **더 세게** (GUIDE '시각별 표지' — 훅 예 표, 2026-11-16 "어그로를 끌 수 있게 첫화면을 바꾸자").
     개수 · 할인율 · 가격은 title 에 쓰지 않는다 (첫 장면에 1등 딜 할인 딱지 · 판매가 · '외 꿀딜 N개 더'가 자동으로 붙음).

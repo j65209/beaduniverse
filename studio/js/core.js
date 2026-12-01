@@ -353,8 +353,8 @@ const idb = {
    · 열 때(db.open) 서버 목록과 비교 — 더 새 프로젝트 · 서버에만 있는 글꼴은 받고, 서버에 없는 이 PC 것은 올린다(옛 브라우저 자료 옮기기).
    · 사진은 처음 쓸 때 받는다(db.get 에 없으면). 더 새 편집이 옛 편집에 덮이지 않게 서버 함수가 updatedAt 을 비교한다.
    · 사진 정리(gcAssets)는 이 PC 사본만 지운다 — 서버 파일은 남김. */
-const SB_URL = 'https://ckyjkxbqsyjoqpuqwoce.supabase.co';
-const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNreWpreGJxc3lqb3FwdXF3b2NlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg0MjI2NzEsImV4cCI6MjA5Mzk5ODY3MX0.C8WIGqf-zIYkCq0dGWTMjIYuPM-IVInMn1p6FaWbVKA';
+const SB_URL = 'https://db.beaduniverse.kr';
+const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzk2MDg0Mjk1LCJleHAiOjE5NTM3NjQyOTV9.3kjk4GYxudPs3rhPbu2nwjO6fTICYRXCfYgOSMu1b7o';
 const sbHead = (extra) => Object.assign({ apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY }, extra || {});
 const studioWho = () => { try { return (localStorage.getItem('brightbeed_diary_me') || '').trim().slice(0, 40) || null; } catch (e) { return null; } };
 async function sbRpc(fn, body) {

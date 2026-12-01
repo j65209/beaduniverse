@@ -23,7 +23,7 @@
  */
 const KEY = '';                                  // ← 오피스 담당자에게 받은 접속 키
 const TO_ADDR = 'brightbeed@bead-uni.com';
-const FN_URL = 'https://ckyjkxbqsyjoqpuqwoce.supabase.co/functions/v1/model-apply';
+const FN_URL = 'https://db.beaduniverse.kr/functions/v1/model-apply';
 const MIN_IMAGE_BYTES = 15 * 1024;               // 서명 · 로고 같은 작은 그림은 건너뜀
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
 

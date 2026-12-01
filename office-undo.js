@@ -13,8 +13,8 @@
 (function () {
   'use strict';
   if (window.OfficeUndo) return;
-  var SB = 'https://ckyjkxbqsyjoqpuqwoce.supabase.co';
-  var KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNreWpreGJxc3lqb3FwdXF3b2NlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg0MjI2NzEsImV4cCI6MjA5Mzk5ODY3MX0.C8WIGqf-zIYkCq0dGWTMjIYuPM-IVInMn1p6FaWbVKA';
+  var SB = 'https://db.beaduniverse.kr';
+  var KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzk2MDg0Mjk1LCJleHAiOjE5NTM3NjQyOTV9.3kjk4GYxudPs3rhPbu2nwjO6fTICYRXCfYgOSMu1b7o';
   var me = document.currentScript;
   var SKIP = null;
   try { var sk = me && me.getAttribute('data-skip'); if (sk) SKIP = new RegExp(sk); } catch (e) { SKIP = null; }

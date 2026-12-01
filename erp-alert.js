@@ -6,8 +6,8 @@
   'use strict';
   try { if (window.parent !== window) return; } catch (e) { return; }
   if (/[?&](app|embed)=/.test(location.search)) return;
-  var SB = 'https://ckyjkxbqsyjoqpuqwoce.supabase.co';
-  var KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNreWpreGJxc3lqb3FwdXF3b2NlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg0MjI2NzEsImV4cCI6MjA5Mzk5ODY3MX0.C8WIGqf-zIYkCq0dGWTMjIYuPM-IVInMn1p6FaWbVKA';
+  var SB = 'https://db.beaduniverse.kr';
+  var KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzk2MDg0Mjk1LCJleHAiOjE5NTM3NjQyOTV9.3kjk4GYxudPs3rhPbu2nwjO6fTICYRXCfYgOSMu1b7o';
   var hideUntil = {}, pushed = {}, timer = null, box = null, fails = 0;
   function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
   try { hideUntil = JSON.parse(ls('erp_alert_hide') || '{}') || {}; pushed = JSON.parse(ls('erp_alert_push') || '{}') || {}; } catch (e) { hideUntil = {}; pushed = {}; }

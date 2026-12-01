@@ -202,7 +202,7 @@ const SRC = [
   }},
   {id: 'dm', nm: '인스타 자동 DM', ev: 60, async run() {
     const key = ls('ggul_device_key'); if (!key) return [];
-    const r = await fetch('https://ckyjkxbqsyjoqpuqwoce.supabase.co/functions/v1/sns-dm/admin', {headers: {'x-ggul-device': key}, cache: 'no-store'}); if (!r.ok) return [];
+    const r = await fetch('https://db.beaduniverse.kr/functions/v1/sns-dm/admin', {headers: {'x-ggul-device': key}, cache: 'no-store'}); if (!r.ok) return [];
     const j = await r.json(), w = {permission: '댓글 · 메시지 권한 확인 필요', error: '토큰 · 권한 문제로 멈춤', failing: '최근 DM 이 연달아 실패'}[j.reason];
     return j.enabled && w ? [{k: 'dm', a: '자동 업무', t: '인스타 자동 DM — 확인 필요', b: w, sig: j.reason, hot: 1, go: 'sns'}] : [];
   }}

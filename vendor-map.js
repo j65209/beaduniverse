@@ -18,9 +18,9 @@
   var WHO = ['박시호'];
   var TK = 'coferry:705952769', NAME_P = 2, CAT_P = 1, VEND_P = 49;
   var VENDORS = ['투엘', '콰디'];
-  var SB = 'https://ckyjkxbqsyjoqpuqwoce.supabase.co';
+  var SB = 'https://db.beaduniverse.kr';
   // 오피스 화면 소스에도 들어 있는 공개 키 (비밀 아님)
-  var KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNreWpreGJxc3lqb3FwdXF3b2NlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg0MjI2NzEsImV4cCI6MjA5Mzk5ODY3MX0.C8WIGqf-zIYkCq0dGWTMjIYuPM-IVInMn1p6FaWbVKA';
+  var KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzk2MDg0Mjk1LCJleHAiOjE5NTM3NjQyOTV9.3kjk4GYxudPs3rhPbu2nwjO6fTICYRXCfYgOSMu1b7o';
   var KEY_PATH = 'https://api.github.com/repos/j65209/brightbeed-reports/contents/office/mdx-key.json?ref=main';
   var TICK_MS = 10 * 60000, MIN_MS = 30 * 60000, LS = 'vendor_map_ui';
   var rows = [], box = null, busy = false, sig = '', mkey = '', lastTick = 0;

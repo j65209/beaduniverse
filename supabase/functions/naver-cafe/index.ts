@@ -13,7 +13,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const CALLBACK_URL = "https://ckyjkxbqsyjoqpuqwoce.supabase.co/functions/v1/naver-cafe";
+const CALLBACK_URL = "https://db.beaduniverse.kr/functions/v1/naver-cafe";
 const KST_MS = 9 * 3600 * 1000;
 const DAY_MS = 86400 * 1000;
 const BUCKET = "naver-cafe";

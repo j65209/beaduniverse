@@ -13,9 +13,9 @@
   'use strict';
   if (window.OfficeLive) return;
   var GAP = 900, HIDE_MS = 10 * 60000, BEAT = 25000, TOPIC = 'realtime:office-live';
-  var WS = 'wss://ckyjkxbqsyjoqpuqwoce.supabase.co/realtime/v1/websocket';
+  var WS = 'wss://db.beaduniverse.kr/realtime/v1/websocket';
   // 오피스 화면 소스에도 들어 있는 공개 키 (비밀 아님)
-  var KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNreWpreGJxc3lqb3FwdXF3b2NlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg0MjI2NzEsImV4cCI6MjA5Mzk5ODY3MX0.C8WIGqf-zIYkCq0dGWTMjIYuPM-IVInMn1p6FaWbVKA';
+  var KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzk2MDg0Mjk1LCJleHAiOjE5NTM3NjQyOTV9.3kjk4GYxudPs3rhPbu2nwjO6fTICYRXCfYgOSMu1b7o';
 
   /* 바깥 오피스 화면이 이미 이어져 있으면 그 연결을 같이 쓴다 */
   try {

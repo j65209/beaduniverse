@@ -6,8 +6,8 @@
   try { if (window.parent !== window) return; } catch (e) { return; }
   if (/[?&](app|embed)=/.test(location.search)) return;
   if (!/^(j65209\.github\.io|(www\.)?beaduniverse\.kr)$/.test(location.hostname)) return;
-  var URL_ = 'https://ckyjkxbqsyjoqpuqwoce.supabase.co/rest/v1/rpc/notif_state_put';
-  var KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNreWpreGJxc3lqb3FwdXF3b2NlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg0MjI2NzEsImV4cCI6MjA5Mzk5ODY3MX0.C8WIGqf-zIYkCq0dGWTMjIYuPM-IVInMn1p6FaWbVKA';
+  var URL_ = 'https://db.beaduniverse.kr/rest/v1/rpc/notif_state_put';
+  var KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzk2MDg0Mjk1LCJleHAiOjE5NTM3NjQyOTV9.3kjk4GYxudPs3rhPbu2nwjO6fTICYRXCfYgOSMu1b7o';
   var DEV = 'bb_notif_dev', SENT = 'bb_notif_sent', CLICK = 'bb_notif_click', busy = false;
   function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function set(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }

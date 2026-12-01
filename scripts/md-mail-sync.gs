@@ -11,7 +11,7 @@
  *   기획전 이름 · 기간 · 브랜드를 뽑는 규칙은 함수 쪽에 있다 (고치면 함수에서 reparse).
  *   한 번 보낸 메일은 다시 안 보낸다 (스크립트 속성 m_<메일ID>). 뉴스레터 · 자동 발신 주소는 건너뛴다.
  */
-const FN_URL = 'https://ckyjkxbqsyjoqpuqwoce.supabase.co/functions/v1/md-mail-events';
+const FN_URL = 'https://db.beaduniverse.kr/functions/v1/md-mail-events';
 const DOMAINS = /wconcept\.co\.kr|29cm\.co\.kr/;
 const QUERY = '{to:wconcept.co.kr cc:wconcept.co.kr from:wconcept.co.kr to:29cm.co.kr cc:29cm.co.kr from:29cm.co.kr}';
 const SKIP_FROM = /unsubscribe|no-?reply|newsletter|mailer|notice@|news@/i;

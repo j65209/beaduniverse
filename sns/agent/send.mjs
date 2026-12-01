@@ -21,14 +21,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-const INTAKE = 'https://ckyjkxbqsyjoqpuqwoce.supabase.co/functions/v1/sns-tg/intake';
-const CHECK = 'https://ckyjkxbqsyjoqpuqwoce.supabase.co/functions/v1/sns-tg/agent-check'; // 열쇠만 확인 (200 ok · 401)
+const INTAKE = 'https://db.beaduniverse.kr/functions/v1/sns-tg/intake';
+const CHECK = 'https://db.beaduniverse.kr/functions/v1/sns-tg/agent-check'; // 열쇠만 확인 (200 ok · 401)
 // 꿀꿀집 링크 모음 페이지(brightbeed.kr/ggulggulzip)에 이번 카드의 딜 링크를 넘기는 곳 — 같은 열쇠, 게시된 뒤에만 페이지에 보임
-const LINKS = 'https://ckyjkxbqsyjoqpuqwoce.supabase.co/functions/v1/ggul-links/agent-set';
+const LINKS = 'https://db.beaduniverse.kr/functions/v1/ggul-links/agent-set';
 // 자동 발행 (2026-11-11 사용자 "컨펌 안 받고 바로바로 업로드") — 받는 쪽 세션이 만드는 경로. 접수 · 링크 다음에 부른다(사이트가 먼저 뜨게)
-const PUBLISH = 'https://ckyjkxbqsyjoqpuqwoce.supabase.co/functions/v1/sns-tg/agent-publish';
+const PUBLISH = 'https://db.beaduniverse.kr/functions/v1/sns-tg/agent-publish';
 // 릴스 영상 (2026-11-11 승훈 님 "카드뉴스 여러 장을 릴스 영상으로 … 릴스도 업로드되게") — 본문 = MP4 그대로
-const VIDEO = 'https://ckyjkxbqsyjoqpuqwoce.supabase.co/functions/v1/sns-tg/agent-video';
+const VIDEO = 'https://db.beaduniverse.kr/functions/v1/sns-tg/agent-video';
 const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
 const MAX_IMAGES = 10;
 const MAX_BYTES = 5 * 1024 * 1024; // X 는 5MB 넘는 사진을 못 올린다 (인스타는 8MB)
