@@ -218,15 +218,40 @@ const BASE_FACES=[
   ["차은우", "yearend2026/base-13ac61a36350c0bbe53bd7ca.jpg", "K-POPIT 케이팝잇 · CC BY 3.0 · Wikimedia Commons"],
   ["장원영", "yearend2026/base-c789e48f85b998bea8a18f96.jpg", "TV10 · CC BY 4.0 · Wikimedia Commons"],
   ["카리나", "yearend2026/base-e3a2e0b002391ddc55399ebd.jpg", "10Asia · CC BY 3.0 · Wikimedia Commons"],
-  ["제니", "yearend2026/base-c0cdf1b85253639e0d4630a4.jpg", "티비텐 · CC BY 4.0 · Wikimedia Commons"]
+  ["제니", "yearend2026/base-c0cdf1b85253639e0d4630a4.jpg", "티비텐 · CC BY 4.0 · Wikimedia Commons"],
+  ["쯔양", "yearend2026/base-0452c33ea60265328ae9992b.jpg", "TV10 · CC BY 4.0 · Wikimedia Commons"],
+  ["빠니보틀", "yearend2026/base-b43ccf42976aac7d33a57437.jpg", "빠니보틀 · CC BY 2.0 kr · Wikimedia Commons"],
+  ["백종원", "yearend2026/base-0d785b36dd619752d9de8e38.jpg", "밥상위의 국가대표 우리돼지 한돈 · CC BY 3.0 · Wikimedia Commons"],
+  ["안세영", "yearend2026/base-1d26aae427203270d2fe8497.jpg", "Nardisoero · CC BY-SA 4.0 · Wikimedia Commons"],
+  ["이강인", "yearend2026/base-9e7796565c3a59c9df629b85.jpg", "Republic of  Korea from Seoul, Republic of Korea · CC BY-SA 2.0 · Wikimedia Commons"],
+  ["하니 (뉴진스)", "yearend2026/base-1d16b51cf496813d6eae062a.jpg", "Marie Claire Korea · CC BY 3.0 · Wikimedia Commons"],
+  ["덱스", "yearend2026/base-7a2b0db6bf41809bda496874.jpg", "티비텐 · CC BY 3.0 · Wikimedia Commons"],
+  ["기안84", "yearend2026/base-05c2298dfa4a9df9d8afabae.jpg", "뉴스인스타 · CC BY 3.0 · Wikimedia Commons"],
+  ["장도연", "yearend2026/base-297afa860705031c83bf2048.jpg", "TV10 · CC BY 4.0 · Wikimedia Commons"],
+  ["서태지", "yearend2026/base-e4bacb834e1ce023881b9148.jpg", "acrofan.com · CC BY-SA 3.0 · Wikimedia Commons"],
+  ["김건모", "yearend2026/base-817b61a58aee075baef775c5.jpg", "EXPO 2012 YEOSU KOREA · CC BY 2.0 kr · Wikimedia Commons"],
+  ["조용필", "yearend2026/base-794fcdcc1802380355cf61dc.jpg", "acrofan.com · CC BY-SA 3.0 · Wikimedia Commons"],
+  ["김완선", "yearend2026/base-18360b2e7699e5ee2c2bb83e.jpg", "김태은TV 송광호노래교실 · CC BY 3.0 · Wikimedia Commons"],
+  ["엄정화", "yearend2026/base-9ea49b9dfe3b88c1799da623.jpg", "와사비콘텐츠 · CC BY 2.0 kr · Wikimedia Commons"],
+  ["이효리", "yearend2026/base-6bac92c0675a5034b87dbe2b.jpg", "머길 · CC BY 3.0 · Wikimedia Commons"],
+  ["성시경", "yearend2026/base-a88d992d8a07e26462655a01.jpg", "월아조운 · CC BY 2.0 kr · Wikimedia Commons"],
+  ["김종국", "yearend2026/base-606e53f2d8810defc4804651.jpg", "SBS Radio · CC BY 3.0 · Wikimedia Commons"],
+  ["은지원", "yearend2026/base-2e671960d67bda566d4ba09c.jpg", "LG전자 · CC BY 2.0 · Wikimedia Commons"],
+  ["장윤정", "yearend2026/base-2d9a5e2d1eae1a156f75eb9d.jpg", "KIYOUNG KIM · CC BY 2.0 · Wikimedia Commons"],
+  ["송가인", "yearend2026/base-63a881b4fc13d3530cfd1d93.jpg", "NewsInStar · CC BY 3.0 · Wikimedia Commons"],
+  ["임영웅", "yearend2026/base-ce1eedc43c91634bfdffbce4.jpg", "구전녹용 · CC BY 3.0 · Wikimedia Commons"],
+  ["데프콘", "yearend2026/base-a540512d4ac696e4b0e01015.jpg", "_Ghyuk · CC BY 4.0 · Wikimedia Commons"],
+  ["노홍철", "yearend2026/base-082f8d29c79e1aa594ce288e.jpg", "Park Dae ung · CC BY 4.0 · Wikimedia Commons"],
+  ["조세호", "yearend2026/base-1bc60ab89d80535cb9d496a2.jpg", "재뻘TV · CC BY 3.0 · Wikimedia Commons"],
+  ["이수근", "yearend2026/base-e8365b19782cfb4e8a9f4058.jpg", "K-POPIT 케이팝잇 · CC BY 3.0 · Wikimedia Commons"]
 ];   // 12-01 기본 인물 사진 — 위키미디어 공용 자유 이용 사진(출처 · 저작권 표시는 정답 공개 때)
 function faceItems(){
   let list=(SETUP.faces||[]).filter(f=>f.p&&String(f.a||'').trim()).map(f=>({a:String(f.a).trim(),p:f.p}));
-  if(!list.length) list=BASE_FACES.map(([a,p,cr])=>({a,p,cr}));   // 사진을 안 넣었으면 기본 10장
-  return shuffle(list).map(f=>Object.assign(f,{fx:30+Math.round(Math.random()*40),fy:20+Math.round(Math.random()*30)}));
+  if(!list.length) list=shuffle(BASE_FACES).slice(0,12).map(([a,p,cr])=>({a,p,cr}));   // 사진을 안 넣었으면 기본 사진 중 12장 무작위
+  return shuffle(list).map(f=>Object.assign(f,{fx:35+Math.round(Math.random()*30),fy:15+Math.round(Math.random()*25)}));   // 얼굴이 있는 위쪽 가운데 근처
 }
 const picUrl=p=>B.sbUrl+'/storage/v1/object/public/design-tpl/'+p;
-const DEFAULT_PLAN=['rps','chosung','act','song','emoji','bomb','face','draw','spot','ox','wheel'];
+const DEFAULT_PLAN=['rps','song','act','face','chosung','balance','ox','wheel'];   // 12-01 확정 구성 — 약 2시간
 const gdef=id=>GAMES.find(g=>g.id===id);
 function chapters(){ return [CH1].concat((SETUP.plan||[]).map(gdef).filter(Boolean),[FINAL]).map((c,i)=>Object.assign({},c,{no:i+1})); }
 const chap=id=>chapters().find(c=>c.id===id);
@@ -242,9 +267,10 @@ function freshState(){
   };
 }
 /* 진행 준비(게임 구성 · 상품 · 어워즈)는 실제 진행과 리허설이 같이 쓴다 — 리허설 중에 고친 내용이 사라지지 않게 문서를 따로 둔다 */
-function freshSetup(){ return {rev:0,date:'',place:'',p1:'',p2:'',p3:'',last:'',closing:'',awards:defaultAwards(),finalQ:{q:'',o1:'',o2:'',o3:'',o4:'',a:0},checks:{},plan:DEFAULT_PLAN.slice(),plan2:true,songs:[],faces:[]}; }
+function freshSetup(){ return {rev:0,date:'',place:'',p1:'',p2:'',p3:'',last:'',closing:'',awards:defaultAwards(),finalQ:{q:'',o1:'',o2:'',o3:'',o4:'',a:0},checks:{},plan:DEFAULT_PLAN.slice(),plan2:true,plan3:true,songs:[],faces:[]}; }
 /* 12-01 새 게임(노래 · 누구일까요)을 이미 저장된 게임 구성에도 한 번 끼워 넣는다 — 모든 기기가 같은 규칙이라 결과가 같다 */
-function setupFix(d){ if(d&&Array.isArray(d.plan)&&!d.plan2){ const p=d.plan.slice(); [['song','act'],['face','bomb']].forEach(([id,after])=>{ if(p.includes(id)) return; const i=p.indexOf(after); if(i<0) p.push(id); else p.splice(i+1,0,id); }); d=Object.assign({},d,{plan:p,plan2:true}); } return d; }
+function setupFix(d){ if(d&&!d.plan3){ d=Object.assign({},d,{plan:DEFAULT_PLAN.slice(),plan2:true,plan3:true}); }   /* 12-01 Claude 가 정한 구성으로 한 번 바꿈 (사장님 "너가 만들어서 진행될 수 있게") */
+  if(d&&Array.isArray(d.plan)&&!d.plan2){ const p=d.plan.slice(); [['song','act'],['face','bomb']].forEach(([id,after])=>{ if(p.includes(id)) return; const i=p.indexOf(after); if(i<0) p.push(id); else p.splice(i+1,0,id); }); d=Object.assign({},d,{plan:p,plan2:true}); } return d; }
 function readSetup(){ try{ const w=JSON.parse(localStorage.getItem(SET_LS)||'null'); return w&&w.d?Object.assign(freshSetup(),setupFix(w.d)):null; }catch(e){ return null; } }
 function normalize(s){
   const out=Object.assign(freshState(),s);
@@ -906,7 +932,7 @@ function viewPrep(){
       <button class="ye-mini" data-a="songAdd">노래 추가</button>
     </section>
     <section class="ye-sec"><h3>🕵️ 누구일까요? · 사진 <span class="ye-sum">${(s.faces||[]).filter(f=>f.p&&f.a).length||BASE_FACES.length}장${(s.faces||[]).length?'':' (기본)'}</span></h3>
-      <p class="ye-hint">비워 두면 기본 사진 ${BASE_FACES.length}장(${BASE_FACES.map(x=>esc(x[0])).join(' · ')})이 나옵니다. 직접 넣으면 넣은 사진만 나옵니다. 연예인 · 직원 어릴 때 사진 등을 넣고 정답(이름)을 적으세요. 사진을 이 칸에 끌어다 놓거나, 복사한 뒤 붙여넣기(⌘V)해도 됩니다. 사진 주소를 아는 사람은 볼 수 있으니 민감한 사진은 넣지 마세요.</p>
+      <p class="ye-hint">비워 두면 기본 사진 ${BASE_FACES.length}장 중 12장이 무작위로 나옵니다. (요즘 유튜버 · 트렌드 인물 · 예전 가수 · 애매하게 아는 얼굴까지) 직접 넣으면 넣은 사진만 나옵니다. 연예인 · 직원 어릴 때 사진 등을 넣고 정답(이름)을 적으세요. 사진을 이 칸에 끌어다 놓거나, 복사한 뒤 붙여넣기(⌘V)해도 됩니다. 사진 주소를 아는 사람은 볼 수 있으니 민감한 사진은 넣지 마세요.</p>
       <div class="ye-faces" data-drop="face">${(s.faces||[]).length?'':BASE_FACES.map(([a,p])=>`<div class="ye-face-edit is-base"><img src="${esc(picUrl(p))}" alt="" loading="lazy"><b>${esc(a)}</b><small>기본 사진</small></div>`).join('')}${(s.faces||[]).map((f,i)=>`<div class="ye-face-edit" data-key="fc${i}"><img src="${esc(picUrl(f.p))}" alt=""><input type="text" value="${esc(f.a||'')}" data-bind="setup.faces.${i}.a" placeholder="정답 (이름)" aria-label="정답"><button class="ye-mini" data-a="faceDel" data-i="${i}">삭제</button></div>`).join('')}
         <button class="ye-face-add" data-a="facePick">＋ 사진 넣기</button></div>
     </section>
