@@ -180,10 +180,21 @@ async function loadImage(ref: string, i: number): Promise<File> {
 
 type WriteResult = { ok: true; url: string } | { ok: false; status: number; code: string; msg: string };
 
-async function writeArticle(cfg: Row, token: string, post: Row): Promise<WriteResult> {
+// 제목 돌려 쓰기: post.options.subjects(제목 여러 개)가 있으면 지난번(last_subject_idx)과 다른 것을 아무거나
+function pickSubject(post: Row): { subject: string; idx: number | null } {
+  const list: string[] = Array.isArray(post.options?.subjects)
+    ? post.options.subjects.map((x: unknown) => String(x).trim()).filter(Boolean) : [];
+  if (!list.length) return { subject: post.subject, idx: null };
+  const last = Number(post.options?.last_subject_idx);
+  const pool = list.map((_, i) => i).filter((i) => list.length < 2 || i !== last);
+  const idx = pool[Math.floor(rand01() * pool.length)];
+  return { subject: list[idx], idx };
+}
+
+async function writeArticle(cfg: Row, token: string, post: Row, subject: string): Promise<WriteResult> {
   const form = new FormData();
   // 문서: 제목·본문은 URL 인코딩해서 보냄(멀티파트 예제 기준)
-  form.append("subject", encodeURIComponent(post.subject));
+  form.append("subject", encodeURIComponent(subject));
   // 본문 HTML 속성값에 큰따옴표가 있으면 403/999 로 거절됨(네이버 답변, 2026-11-20 실제로 겪음) → 작은따옴표로
   let html = String(post.content_html).replace(/=\s*"([^"]*)"/g, "='$1'");
   // 카페 줄의 기본값(post_options, 예: 말머리 headid) 위에 글마다의 options 를 덮음
@@ -269,10 +280,12 @@ async function runOne(id: number, force: boolean): Promise<Row> {
     }
 
     const token = await accessToken(cfg);
-    const res = await writeArticle(cfg, token, post);
+    const pick = pickSubject(post);
+    const res = await writeArticle(cfg, token, post, pick.subject);
 
     if (res.ok) {
       const patch: Row = { posted_at: nowIso, article_url: res.url, attempts: 0, last_error: null };
+      if (pick.idx !== null) patch.options = { ...(post.options || {}), last_subject_idx: pick.idx };
       if (post.repeat) {
         const { data: mx } = await db.from("naver_cafe_posts").select("sort_order").eq("config_id", id)
           .order("sort_order", { ascending: false }).limit(1);
@@ -284,7 +297,7 @@ async function runOne(id: number, force: boolean): Promise<Row> {
       const next = nextRun(cfg, false);
       await log(true, `올림 ${res.url}`, post.id);
       await set({ running_since: null, next_run_at: next.toISOString(), last_result: `${kstLabel(new Date())} 올림 ${res.url}` });
-      await notify(`${tag(cfg)}📝 네이버 카페 글 올림 · ${cfg.menu_name ?? `게시판 ${cfg.menu_id}`}\n${post.subject}\n${res.url}\n다음 예정: ${kstLabel(next)}`);
+      await notify(`${tag(cfg)}📝 네이버 카페 글 올림 · ${cfg.menu_name ?? `게시판 ${cfg.menu_id}`}\n${pick.subject}\n${res.url}\n다음 예정: ${kstLabel(next)}`);
       return { ok: true, url: res.url, next: next.toISOString() };
     }
 
