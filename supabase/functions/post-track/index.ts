@@ -1,7 +1,7 @@
 // 우편 · LP 운송장 조회 (Supabase 엣지 함수 "post-track", 2026-11-23)
 // 오피스 물류팀 맨 위 '운송장 붙여넣기' 칸이 부른다. 사용자 요청: "우체국 국제등기, 우편 · LP로 시작하는 에어 조회", "최상단에 운송장만 붙여넣기 하게"
 //
-// 배포: Supabase MCP deploy_edge_function, 프로젝트 ckyjkxbqsyjoqpuqwoce, verify_jwt=false
+// 배포: 맥미니 자체 슈파베이스 — ~/server/office-db/functions/<이름>/index.ts 에 같은 파일을 두고 docker restart supabase-edge-functions · verify_jwt=false (안내 ~/server/office-db/README.md). 옛 클라우드 ckyjkxbqsyjoqpuqwoce 는 백업 보관소라 배포 금지(12-01).
 //   (공개 조회 화면을 대신 읽어 오기만 함 — 저장 · 쓰기 없음. 브라우저에서 바로는 CORS 로 막혀서 이 함수가 대신 받는다)
 //
 //   POST /post-track {nos:["LP00…", "RR123456789KR", "6070012345678"]}   (GET ?no=…,… 도 됨)

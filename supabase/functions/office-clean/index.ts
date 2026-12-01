@@ -4,7 +4,7 @@
 //   후보는 DB 함수 clean_reels_list 가 정한다(3일보다 짧게 못 함). 카드 사진(jpg) · 제품 사진(links/) · 다른 버킷은 건드리지 않는다.
 // 부르는 곳: 맥미니 sixshop-collector backup/office-clean.mjs (매일 04:40). 열쇠 = 맥미니에만 있는 ERP_DB_SYNC_KEY (erp_key_ok).
 //   POST {key, md5s:[...], dry:true} → 지울 것 목록만 · dry:false → 지우고 목록을 돌려줌 (한 번에 60개까지)
-// 배포: Supabase MCP deploy_edge_function, 프로젝트 ckyjkxbqsyjoqpuqwoce, verify_jwt=false (열쇠로 확인)
+// 배포: 맥미니 자체 슈파베이스 — ~/server/office-db/functions/<이름>/index.ts 에 같은 파일을 두고 docker restart supabase-edge-functions · verify_jwt=false (안내 ~/server/office-db/README.md). 옛 클라우드 ckyjkxbqsyjoqpuqwoce 는 백업 보관소라 배포 금지(12-01). (열쇠로 확인)
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
 

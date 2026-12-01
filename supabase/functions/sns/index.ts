@@ -1,7 +1,7 @@
 // 꿀꿀집 마케팅 회사 / SNS 자동 게시 — 계정 토큰 보관 · 연결 시험 · 토큰 자동 연장 · 게시물·통계 모으기 · 카드뉴스 예약·게시
 // (Supabase 엣지 함수 "sns")
 //
-// 배포: Supabase MCP deploy_edge_function, 프로젝트 ckyjkxbqsyjoqpuqwoce, verify_jwt=false
+// 배포: 맥미니 자체 슈파베이스 — ~/server/office-db/functions/<이름>/index.ts 에 같은 파일을 두고 docker restart supabase-edge-functions · verify_jwt=false (안내 ~/server/office-db/README.md). 옛 클라우드 ckyjkxbqsyjoqpuqwoce 는 백업 보관소라 배포 금지(12-01).
 //   anon 키는 오피스 소스에 공개돼 있어 막아 주는 게 없으므로 쓰지 않고, 경로마다 스스로 막는다.
 //   글을 올리거나 예약을 보는 경로는 '등록된 브라우저'만 된다 (헤더 x-ggul-device = 브라우저가 만든 무작위 키,
 //   서버에는 sha256 만 sns_devices 에 저장 · status=approved 만 통과). 비밀번호 입력 없음.
@@ -55,6 +55,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
+const PUBLIC_URL = Deno.env.get('SUPABASE_PUBLIC_URL') || 'https://db.beaduniverse.kr'; // 맥미니 자체 서버: 브라우저 · 외부 서비스(텔레그램 · 인스타 · X)에 주는 주소. SUPABASE_URL 은 안쪽 주소(http://api-gw:8000)
 const ORIGINS = new Set(['https://j65209.github.io', 'https://beaduniverse.kr', 'https://www.beaduniverse.kr']);
 const IG = 'https://graph.instagram.com';
 const IG_VER = 'v23.0';
@@ -90,7 +91,7 @@ const REEL_LOCK_MS = 3 * 60_000; // 한 요청이 릴스를 마무리하는 동�
 const XAPI = 'https://api.x.com';
 const X_AUTHORIZE = 'https://x.com/i/oauth2/authorize';
 const X_SCOPES = 'tweet.read tweet.write users.read media.write offline.access';
-const X_CALLBACK = `${SUPABASE_URL}/functions/v1/sns/x/callback`; // X 콘솔에 똑같이 등록돼 있어야 함
+const X_CALLBACK = `${PUBLIC_URL}/functions/v1/sns/x/callback`; // X 콘솔에 똑같이 등록돼 있어야 함
 const X_RETURN_DEFAULT = 'https://j65209.github.io/beaduniverse/sns/';
 const X_TEXT_MAX = 280; // 가중치 글자 수 — 한글·이모지는 2, 링크는 길이와 상관없이 23
 const X_MAX_IMAGES = 4;
@@ -148,7 +149,7 @@ const accountOf = (t: Target): Platform => (t === 'reels' ? 'instagram' : t); //
 const isVideoPath = (p: string) => /^posts\/\d{4}-\d{2}\/[0-9a-f-]{36}\.mp4$/.test(p);
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const isPending = (id: string) => !id || id.startsWith('pending:');
-const publicUrl = (path: string) => `${SUPABASE_URL}/storage/v1/object/public/${BUCKET}/${path}`;
+const publicUrl = (path: string) => `${PUBLIC_URL}/storage/v1/object/public/${BUCKET}/${path}`;
 const isQueuePath = (p: string) => /^posts\/\d{4}-\d{2}\/[0-9a-f-]{36}\.jpg$/.test(p);
 
 function cors(req: Request): Record<string, string> {

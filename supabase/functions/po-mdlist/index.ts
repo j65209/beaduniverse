@@ -14,7 +14,7 @@
 //      위안 칸이 비었으면 단가를 채움. 못 찾고 go_live 뒤 발주면 맨 아래 새 줄로 추가(상품명 · 링크 · 사진 · 위안 · 1688옵션 · 메모 · 수량 · 특이사항).
 //      샘플 · 부자재 · 취소는 안 넣음. 사람이 지운 줄은 되살리거나 다시 넣지 않는다. 쓰기 = DB 함수 po_md_write (칸마다 합침 · 구글 수식 칸은 ="값").
 // 수동: POST {key, dry:true} → 쓰지 않고 무엇을 할지 요약만.
-// 배포: Supabase MCP deploy_edge_function, 프로젝트 ckyjkxbqsyjoqpuqwoce, verify_jwt=false (열쇠로 확인)
+// 배포: 맥미니 자체 슈파베이스 — ~/server/office-db/functions/<이름>/index.ts 에 같은 파일을 두고 docker restart supabase-edge-functions · verify_jwt=false (안내 ~/server/office-db/README.md). 옛 클라우드 ckyjkxbqsyjoqpuqwoce 는 백업 보관소라 배포 금지(12-01). (열쇠로 확인)
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
 

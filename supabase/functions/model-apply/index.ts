@@ -5,7 +5,7 @@
 //       → model_applicants 표에 한 줄 + 첨부(사진 · 파일)는 storage 'model-applicants' 버킷에.
 // 오피스 models/ 페이지는 anon 으로 표를 읽고 상태 · 메모만 고친다. 넣기는 이 함수만 (서비스 키).
 //
-// 배포: Supabase MCP deploy_edge_function, 프로젝트 ckyjkxbqsyjoqpuqwoce, verify_jwt=false (키로 자체 확인)
+// 배포: 맥미니 자체 슈파베이스 — ~/server/office-db/functions/<이름>/index.ts 에 같은 파일을 두고 docker restart supabase-edge-functions · verify_jwt=false (안내 ~/server/office-db/README.md). 옛 클라우드 ckyjkxbqsyjoqpuqwoce 는 백업 보관소라 배포 금지(12-01). (키로 자체 확인)
 // 키: private_kv 'model_apply_key' (anon 으로 못 읽음). Apps Script 의 KEY 와 같아야 함.
 //
 //   POST {action:'apply', key, msg:{id, threadId, date, fromName, fromEmail, subject, body, html?}}  → {id, isNew, big}
@@ -275,7 +275,8 @@ async function put(id: number, bytes: Uint8Array, ext: string, mime: string) {
   const path = `${id}/${crypto.randomUUID()}.${ext}`;
   const { error } = await sb.storage.from(BUCKET).upload(path, bytes, { contentType: mime });
   if (error) throw new Error(error.message);
-  return sb.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+  // 맥미니 자체 서버: getPublicUrl 은 안쪽 주소(api-gw)를 주므로 바깥 주소로 직접 만든다
+  return `${Deno.env.get('SUPABASE_PUBLIC_URL') || 'https://db.beaduniverse.kr'}/storage/v1/object/public/${BUCKET}/${path}`;
 }
 
 async function addFile(a: { id: number; photos: any[] }, f: Record<string, unknown>) {

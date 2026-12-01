@@ -17,13 +17,14 @@
 // 단톡방의 보통 글('긴급 …', 슬래시 없음)은 봇이 방의 글을 다 받아야 온다 — reads_all_group_messages(BotFather 개인정보 모드 끔)
 //   또는 bot_status 'administrator'(방 관리자). sns-tg 의 /setup 을 다시 하면 웹훅이 sns-tg 로 돌아가니 그 뒤엔 /install 을 한 번 다시.
 //
-// 배포: Supabase MCP deploy_edge_function, 프로젝트 ckyjkxbqsyjoqpuqwoce, verify_jwt=false (텔레그램이 부르는 주소라서)
+// 배포: 맥미니 자체 슈파베이스 — ~/server/office-db/functions/<이름>/index.ts 에 같은 파일을 두고 docker restart supabase-edge-functions · verify_jwt=false (안내 ~/server/office-db/README.md). 옛 클라우드 ckyjkxbqsyjoqpuqwoce 는 백업 보관소라 배포 금지(12-01). (텔레그램이 부르는 주소라서)
 // 비밀값(봇 토큰 · 웹훅 비밀 · 열쇠 해시)은 public.sns_settings(서버 전용)에서만 읽는다. 응답 · 로그로 내보내지 않는다.
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
+const PUBLIC_URL = Deno.env.get('SUPABASE_PUBLIC_URL') || 'https://db.beaduniverse.kr'; // 맥미니 자체 서버: 브라우저 · 외부 서비스(텔레그램 · 인스타 · X)에 주는 주소. SUPABASE_URL 은 안쪽 주소(http://api-gw:8000)
 const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
-const SNS_TG_WEBHOOK = `${SUPABASE_URL}/functions/v1/sns-tg/webhook`;
-const GATE_WEBHOOK = `${SUPABASE_URL}/functions/v1/ggul-tg-gate/webhook`;
+const SNS_TG_WEBHOOK = `${PUBLIC_URL}/functions/v1/sns-tg/webhook`;
+const GATE_WEBHOOK = `${PUBLIC_URL}/functions/v1/ggul-tg-gate/webhook`;
 const ALLOWED = ['message', 'callback_query', 'my_chat_member']; // sns-tg /setup 과 같게
 const NO_INSTRUCTION = '(지시 없음)';
 

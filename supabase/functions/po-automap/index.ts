@@ -14,7 +14,7 @@
 //   4. 못 고른 것은 그대로 '확인 필요'(물류팀 상자 · 알림)에 남는다 = 사람에게 묻기. 결과는 app_kv 'po_automap_last'.
 // 수동: POST {key, dry:true} → 쓰지 않고 무엇을 할지만 · {key, audit:true} → 사람이 이은 발주로 판단 대조 (11-26 첫 대조 29건: 같음 19 · 물음 10 · 틀림 0)
 // 예약: pg_cron po-automap-10m (5-59/10, 매 10분)
-// 배포: Supabase MCP deploy_edge_function, 프로젝트 ckyjkxbqsyjoqpuqwoce, verify_jwt=false (열쇠로 확인).
+// 배포: 맥미니 자체 슈파베이스 — ~/server/office-db/functions/<이름>/index.ts 에 같은 파일을 두고 docker restart supabase-edge-functions · verify_jwt=false (안내 ~/server/office-db/README.md). 옛 클라우드 ckyjkxbqsyjoqpuqwoce 는 백업 보관소라 배포 금지(12-01). (열쇠로 확인).
 //   po-map.js 판단을 바꾸면 PO_MAP_REF 를 그 커밋으로 바꿔 다시 배포한다.
 
 import { createClient } from 'npm:@supabase/supabase-js@2';

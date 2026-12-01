@@ -1,7 +1,7 @@
 // 꿀꿀집 링크 모음 (Supabase 엣지 함수 "ggul-links") — 공개 페이지 https://brightbeed.kr/ggulggulzip/
 // 묶음(ggul_sets: 카드뉴스 1건 = 1묶음) + 링크(ggul_links: 짧은 주소 · 클릭 수). 표는 RLS 만 켜 두고 이 함수(서비스 롤)로만 읽고 쓴다.
 //
-// 배포: Supabase MCP deploy_edge_function, 프로젝트 ckyjkxbqsyjoqpuqwoce, verify_jwt=false (공개 페이지 · 짧은 링크가 부르는 주소)
+// 배포: 맥미니 자체 슈파베이스 — ~/server/office-db/functions/<이름>/index.ts 에 같은 파일을 두고 docker restart supabase-edge-functions · verify_jwt=false (안내 ~/server/office-db/README.md). 옛 클라우드 ckyjkxbqsyjoqpuqwoce 는 백업 보관소라 배포 금지(12-01). (공개 페이지 · 짧은 링크가 부르는 주소)
 //
 //   GET  /ggul-links                 공개 목록 — 켜진 묶음 중 '게시물을 올리기 시작한 것'(publishing · published · partial, 또는 화면에서 직접 만든 것) + 따로 링크
 //   GET  /ggul-links/go/<slug>       짧은 링크 → 판매처로 302 (클릭 1 — 미리보기 봇은 안 셈)
@@ -17,6 +17,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
+const PUBLIC_URL = Deno.env.get('SUPABASE_PUBLIC_URL') || 'https://db.beaduniverse.kr'; // 맥미니 자체 서버: 브라우저 · 외부 서비스(텔레그램 · 인스타 · X)에 주는 주소. SUPABASE_URL 은 안쪽 주소(http://api-gw:8000)
 const PAGE_URL = 'https://brightbeed.kr/ggulggulzip/';
 const ORIGINS = new Set([
   'https://brightbeed.kr', 'https://www.brightbeed.kr',
@@ -171,7 +172,7 @@ async function publicList(req: Request) {
   const out = visible
     .map((s: any) => ({ id: s.id, queue_id: s.queue_id, title: s.title, subtitle: s.subtitle, as_of: s.as_of, links: bySet.get(s.id) ?? [] }))
     .filter((s: any) => s.links.length);
-  return reply(req, 200, { ok: true, sets: out, loose, go: `${SUPABASE_URL}/functions/v1/ggul-links/go/` }, { open: true, cache: 'public, max-age=60' });
+  return reply(req, 200, { ok: true, sets: out, loose, go: `${PUBLIC_URL}/functions/v1/ggul-links/go/` }, { open: true, cache: 'public, max-age=60' });
 }
 
 async function go(req: Request, slug: string) {
@@ -276,7 +277,7 @@ async function storeImage(data: unknown): Promise<string> {
   const path = `links/${new Date().toISOString().slice(0, 7)}/${crypto.randomUUID()}.${kind.ext}`;
   const { error } = await sb.storage.from(BUCKET).upload(path, bytes, { contentType: kind.type, upsert: false });
   if (error) throw error;
-  return `${SUPABASE_URL}/storage/v1/object/public/${BUCKET}/${path}`;
+  return `${PUBLIC_URL}/storage/v1/object/public/${BUCKET}/${path}`;
 }
 
 async function agentSet(req: Request, body: any) {

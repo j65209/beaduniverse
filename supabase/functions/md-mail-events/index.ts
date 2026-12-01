@@ -11,7 +11,7 @@
 //      (29CM 일괄할인 · 가격 변경 엑셀은 '브랜드 명' 칸이 비고 'Mush bag' 같은 상품명만 있다)
 //   ③ 계정 — 이 지메일(샤인비드)의 29CM · W컨셉 셀러 계정은 코페리뿐 → 29CM 잡화 MD 전체 공지처럼 둘 다 없는 메일
 //
-// 배포: Supabase MCP deploy_edge_function, 프로젝트 ckyjkxbqsyjoqpuqwoce, verify_jwt=false (키로 확인)
+// 배포: 맥미니 자체 슈파베이스 — ~/server/office-db/functions/<이름>/index.ts 에 같은 파일을 두고 docker restart supabase-edge-functions · verify_jwt=false (안내 ~/server/office-db/README.md). 옛 클라우드 ckyjkxbqsyjoqpuqwoce 는 백업 보관소라 배포 금지(12-01). (키로 확인)
 // 키: private_kv 'md_mail_key'
 //   POST {action:'mail', key, msg:{id, dir:'sent'|'received', sentAt, subject, from, to, body, attachments:[{name, text}]}} → {events:[...]}
 //   POST {action:'reparse', key} — 원문 다시 뽑기 (표 새로 채움) · {action:'preview', key} — 뽑은 결과만 돌려줌 (표 그대로)

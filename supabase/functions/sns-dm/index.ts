@@ -10,7 +10,7 @@
 // 비공개 답장 규칙(인스타): 댓글 하나에 한 번만, 댓글이 달리고 7일 안에만. 상대가 꿀꿀집을 팔로우 안 했으면 '메시지 요청'으로 간다.
 // 이 함수는 켠 뒤(dm_since)에 달린 댓글에만, 같은 글(캐러셀 · 릴스를 합쳐 sns_queue 한 줄)에서는 한 사람에게 한 번만 보낸다. 꿀꿀집이 단 댓글은 뺀다.
 //
-// 배포: Supabase MCP deploy_edge_function, 프로젝트 ckyjkxbqsyjoqpuqwoce, verify_jwt=false (경로마다 자체 확인)
+// 배포: 맥미니 자체 슈파베이스 — ~/server/office-db/functions/<이름>/index.ts 에 같은 파일을 두고 docker restart supabase-edge-functions · verify_jwt=false (안내 ~/server/office-db/README.md). 옛 클라우드 ckyjkxbqsyjoqpuqwoce 는 백업 보관소라 배포 금지(12-01). (경로마다 자체 확인)
 // 인스타 토큰은 sns_accounts(instagram) 에서 매번 새로 읽기만 한다 — 저장 · 연장은 sns 함수가 한다.
 // 표(서버 전용): sns_comment_dms(댓글마다 한 줄 · 실패 이유) · sns_dm_media(게시물별 본 댓글 수)
 // 설정(sns_settings): dm_enabled('on'|'off') · dm_text · dm_since · dm_link_base · dm_link_post('?s={id}') · dm_state(JSON)

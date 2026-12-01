@@ -2,7 +2,7 @@
 // 사장님 "cs팀에 기능을 넣어줘. 건별접수. 파일접수 파일 추가하기 (레이아웃 기존꺼 가져오기) 운송장조회 연결"
 // 가이드: CJLAPI-택배 표준 API Developer Guide V3.9.5 (개발 dxapi-dev.cjlogistics.com:5054 · 운영 dxapi.cjlogistics.com:5052)
 //
-// 배포: Supabase MCP deploy_edge_function, 프로젝트 ckyjkxbqsyjoqpuqwoce, verify_jwt=true (오피스 공개 키로 부름)
+// 배포: 맥미니 자체 슈파베이스 — ~/server/office-db/functions/<이름>/index.ts 에 같은 파일을 두고 docker restart supabase-edge-functions · verify_jwt=true (안내 ~/server/office-db/README.md). 옛 클라우드 ckyjkxbqsyjoqpuqwoce 는 백업 보관소라 배포 금지(12-01). (오피스 공개 키로 부름)
 // 설정 · 열쇠: 표 cj_config (고객ID · 청구 사업자번호 · env dev/prod · 보내는 분 기본값 · 1Day 토큰) — RLS 정책 없음 = 공개 키로 못 읽음.
 //   운영 승인이 나면: update cj_config set env='prod', token=null;  (화면 · 이 함수는 손댈 것 없음)
 // 기록: 표 cj_bookings (접수 한 건 = 한 줄, 취소용으로 보낸 내용 req 그대로, 고객 정보가 있어 역시 공개 키로 못 읽음)

@@ -2,7 +2,7 @@
 // 사장님 "직원 할인 스토어 · 전 브랜드 구매 가능(판매중인 제품들) · 재고는 자동으로 erp 차감 · 할인 가격 자동 적용 · 배송비 2,000원 ·
 //         받는사람/연락처/주소 입력되면 자동으로 대한통운 건별접수 · 대한통운 메모에 제품명+직원구매 · 주문하면 송금 안내"
 //
-// 배포: Supabase MCP deploy_edge_function, 프로젝트 ckyjkxbqsyjoqpuqwoce, verify_jwt=true (오피스 공개 키로 부름)
+// 배포: 맥미니 자체 슈파베이스 — ~/server/office-db/functions/<이름>/index.ts 에 같은 파일을 두고 docker restart supabase-edge-functions · verify_jwt=true (안내 ~/server/office-db/README.md). 옛 클라우드 ckyjkxbqsyjoqpuqwoce 는 백업 보관소라 배포 금지(12-01). (오피스 공개 키로 부름)
 // 표: staff_orders (받는 분 이름 · 전화 · 주소가 있어 RLS 정책 없음 = 공개 키로 못 읽음) · 설정 app_kv 'staff_store' (할인율 · 배송비 · 입금 계좌)
 // 대한통운: 같은 프로젝트 엣지 함수 cj 의 book · cancel 을 부른다 (cj 함수는 고치지 않음).
 //   cj_config.env 가 'prod'(운영 승인 뒤)일 때만 접수한다. 'dev'(시험 서버)인 동안은 주문을 '접수 대기'로 두고,

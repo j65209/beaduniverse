@@ -5,7 +5,7 @@
 //       제작 에이전트가 intake{auto:true}(미리보기 없음) → 링크 모음(ggul-links /agent-set) → /agent-publish →
 //       sns 가 올림 → 단톡방에 한 줄(✅ 업로드 완료 / ❌ 업로드 실패). sns_settings.tg_auto_publish 가 'on' 이 아니면 올리지 않고 미리보기(승인)로.
 //
-// 배포: Supabase MCP deploy_edge_function, 프로젝트 ckyjkxbqsyjoqpuqwoce, verify_jwt=false (텔레그램이 부르는 주소라서)
+// 배포: 맥미니 자체 슈파베이스 — ~/server/office-db/functions/<이름>/index.ts 에 같은 파일을 두고 docker restart supabase-edge-functions · verify_jwt=false (안내 ~/server/office-db/README.md). 옛 클라우드 ckyjkxbqsyjoqpuqwoce 는 백업 보관소라 배포 금지(12-01). (텔레그램이 부르는 주소라서)
 // 비밀값(봇 토큰·웹훅 비밀·에이전트 열쇠 해시)은 public.sns_settings(서버 전용)에만. 응답·로그로 내보내지 않는다.
 //
 //   GET  /sns-tg/status            봇·단톡방 연결 상태 · 바로 올리기 켜짐(auto) (비밀값 없음)
@@ -37,8 +37,9 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined;
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
+const PUBLIC_URL = Deno.env.get('SUPABASE_PUBLIC_URL') || 'https://db.beaduniverse.kr'; // 맥미니 자체 서버: 브라우저 · 외부 서비스(텔레그램 · 인스타 · X)에 주는 주소. SUPABASE_URL 은 안쪽 주소(http://api-gw:8000)
 const SNS = `${SUPABASE_URL}/functions/v1/sns`;
-const WEBHOOK_URL = `${SUPABASE_URL}/functions/v1/sns-tg/webhook`;
+const WEBHOOK_URL = `${PUBLIC_URL}/functions/v1/sns-tg/webhook`;
 const ORIGINS = new Set(['https://j65209.github.io', 'https://beaduniverse.kr', 'https://www.beaduniverse.kr']);
 const BUCKET = 'sns-media';
 const DAY_MS = 86_400_000;
@@ -65,7 +66,7 @@ type Row = {
 };
 
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
-const publicUrl = (path: string) => `${SUPABASE_URL}/storage/v1/object/public/${BUCKET}/${path}`;
+const publicUrl = (path: string) => `${PUBLIC_URL}/storage/v1/object/public/${BUCKET}/${path}`;
 
 function cors(req: Request): Record<string, string> {
   const origin = req.headers.get('origin') ?? '';
@@ -306,7 +307,7 @@ async function agentKey(req: Request) {
   if (!(await approvedDevice(req))) return reply(req, 403, { ok: false, error: '등록된 브라우저에서만 할 수 있어요.' });
   const key = 'ggul_' + randomToken(40);
   await setSettings({ agent_key_hash: await sha256hex(key) });
-  return reply(req, 200, { ok: true, key, intake_url: `${SUPABASE_URL}/functions/v1/sns-tg/intake` });
+  return reply(req, 200, { ok: true, key, intake_url: `${PUBLIC_URL}/functions/v1/sns-tg/intake` });
 }
 
 // ── 제작 에이전트가 보내는 곳 ───────────────────────────────────────────────
