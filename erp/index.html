@@ -1998,8 +1998,12 @@
     if (w === undefined) { mctx.font = font; w = mctx.measureText(text).width; if (MW.size > 60000) MW.clear(); MW.set(k, w); }
     return w;
   }
+  /* 상품명 맨 앞 소재 표시([SILVER925] 등)는 화면에서만 뺀다 — 저장된 이름은 식스샵프로와 같아야 차감이 이어지므로 그대로,
+     마우스 · 상세 창 · 고치기 칸에는 전체 이름 (2026-12-01 사장님 "제품명 + 링 · 네클리스로만, 혼용률은 부분 숨김") */
+  const MAT_RE = /^\s*\[[^\]]*925[^\]]*\]\s*/i;   // 대괄호 안에 925 가 있는 것만 ([1+1] · [SET] 은 그대로)
+  const shortName = t => { const s = String(t || '').replace(MAT_RE, ''); return s || String(t || ''); };
   function display(col, c) {
-    const t = c.t;
+    const t = col.key ? shortName(c.t) : c.t;
     if (!t) return '';
     const hx = col.hist && hxOf(c);
     if (hx) return col.hist === '입고 예정' ? histText(hx.latest) : histCell(hx.latest);   // 입고 예정일은 옆에 수량 칸이 없어 그대로
@@ -5357,7 +5361,7 @@
       if (ws.length) list.sort((a, b) => (hasWords(b.nk, ws) ? 1 : 0) - (hasWords(a.nk, ws) ? 1 : 0));   // 이름에 있는 것 먼저 (옵션 · 카테고리로 맞은 것은 뒤)
       SG.items = list.map(x => ({name: x.name, rest: ws.filter(w => !hasWords(x.nk, [w])).join(' ')}));
       if (!list.length) { sug.hidden = true; SG.h = ''; return; }   // 제품에 없는 말(날짜 · 숫자 등) — 표의 낱말 찾기만
-      h = list.map((x, i) => `<button type="button" class="sgi${x.past ? ' past' : ''}${S.pick && S.pick.name === x.name ? ' on' : ''}" data-i="${i}" role="option" tabindex="-1"><span class="sg-n">${hlWords(x.name, ws)}</span>`
+      h = list.map((x, i) => `<button type="button" class="sgi${x.past ? ' past' : ''}${S.pick && S.pick.name === x.name ? ' on' : ''}" data-i="${i}" role="option" tabindex="-1"><span class="sg-n"${shortName(x.name) !== x.name ? ` title="${esc(x.name)}"` : ''}>${hlWords(shortName(x.name), ws)}</span>`
         + (x.opts.size > 1 ? `<span class="sg-s">옵션 ${x.opts.size}</span>` : '') + (x.past ? '<span class="sg-s">지난 상품</span>' : stk(x.stk)) + '</button>').join('');
     } else {
       const ws = qWords(oIn.value), all = optItems(d, S.pick ? S.pick.name : ''), list = all.filter(x => hasWords(`${x.txt} ${x.t.toLowerCase()}`, ws));
