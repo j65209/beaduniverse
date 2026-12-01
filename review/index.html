@@ -135,7 +135,8 @@
   const safe = u => /^https?:\/\//.test(String(u || '')) ? String(u) : '';
   const ME = () => (lsGet('brightbeed_diary_me') || lsGet('seed_me_v1') || '').trim().slice(0, 40);
   const BR = { kop: ['코페리', '#1d4ed8'], apt: ['아페티', '#b45309'], koz: ['코즈미', '#0f766e'] };
-  const MALL = { ably: '에이블리', zigzag: '지그재그', '29cm': '29CM', home: '홈페이지' };
+  // 2026-12-01 사장님 "기존 1점 리뷰 관리는 플랫폼만" — 식스샵 프로(홈페이지) 리뷰는 악성 리뷰 감지기(badreview/)로. 자료(/cs/reviews)엔 그대로 있고 화면에서만 뺌
+  const MALL = { ably: '에이블리', zigzag: '지그재그', '29cm': '29CM' };
   const STS = [['', '연락 전'], ['try', '연락함'], ['done', '삭제됨'], ['no', '거절'], ['skip', '제외']];
   const DAY = 864e5, S = { d: null, base: '', marks: {}, view: 'todo', brand: '', mall: '', days: Number(lsGet('review_days') || 90), q: '', n: PAGE };
   const DIRTY = 'review_dirty_v1';
@@ -157,6 +158,7 @@
   }
   async function load() {
     const j = await api('/cs/reviews?cb=' + Date.now());
+    j.rows = (j.rows || []).filter(r => MALL[r.m]);   // 플랫폼만 (홈페이지 = 식스샵 프로는 악성 리뷰 감지기에서)
     S.d = j; S.marks = j.marks || {};
     Object.keys(dirty).forEach(id => { S.marks[id] = Object.assign({}, S.marks[id], dirty[id]); });
     S.tels = {}; j.rows.forEach(r => { if (r.tel) S.tels[r.tel] = (S.tels[r.tel] || 0) + 1; });
@@ -265,7 +267,7 @@
   });
   $('helpBtn').addEventListener('click', () => overlay(`<div class="box"><h3>1점 리뷰 관리</h3><ul>
     <li><b>에이블리</b>는 별점이 없어 '별로예요'를 1점으로 봐요. 주문번호로 정확히 이어져요.</li><li><b>지그재그</b> 1점 · 직진배송 포함, 주문번호로 정확히 이어져요.</li>
-    <li><b>29CM</b>(코페리)는 하루 한 번 읽어요. 리뷰에 주문번호가 없어 상품 · 기간 · 아이디 앞 글자로 <b>추정</b>해요.</li><li><b>홈페이지</b> 네이버페이 리뷰는 작성자가 안 나와 같은 상품을 산 주문을 <b>후보</b>로 보여요.</li>
+    <li><b>29CM</b>(코페리)는 하루 한 번 읽어요. 리뷰에 주문번호가 없어 상품 · 기간 · 아이디 앞 글자로 <b>추정</b>해요.</li><li><b>홈페이지(식스샵 프로)</b> 리뷰는 여기서 빠지고 <b>악성 리뷰 감지기</b>에서 봐요.</li>
     <li>W컨셉 · 스마트스토어 리뷰는 자동으로 읽을 수 없어 빠져 있어요.</li><li>리뷰가 지워지면 저절로 '삭제됨'으로 넘어가요 (두 번 연달아 안 보일 때).</li><li>이름 · 연락처 · 메모는 사무실 인터넷에서만 보여요.</li><li>여기서 고객에게 자동으로 나가는 것은 없어요.</li></ul>
     <p><b>연락할 때</b> — 먼저 사과하고 해결해 드리는 게 순서예요. 리뷰를 지우는 대가로 적립금 · 현금을 주거나, 거듭 연락해 재촉하면 쇼핑몰 규정 위반 · 신고가 될 수 있어요. 거절하시면 '거절'로 두고 다시 연락하지 마세요.</p></div>`));
   window.addEventListener('online', flush); window.addEventListener('pagehide', () => { if (Object.keys(dirty).length) flush(); });
