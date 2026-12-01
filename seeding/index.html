@@ -195,7 +195,21 @@
   .tbl tfoot .ft{font-size:12px;color:var(--text-3);font-weight:700}
   .tag{display:inline-block;max-width:100%;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:500;line-height:1.4;vertical-align:middle;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .tag+.tag{margin-left:4px}
-  .ddl .bk{display:inline-block;width:14px;margin-right:6px;font-weight:700;color:var(--text);text-align:center}
+  .ddl .bk{display:inline-block;width:14px;font-weight:700;color:var(--text);text-align:center}
+  /* 배지 칸 — 칸 가운데 (▾ 는 오른쪽 끝에 따로, 배지 가운데 맞춤을 밀지 않게) */
+  .tbl.xl td.bdg{text-align:center;padding-left:18px;padding-right:18px;text-overflow:clip}
+  .tbl.xl td.bdg:not(.sk){position:relative}
+  .tbl.xl td.bdg .dd{position:absolute;right:6px;top:0;float:none;margin:0}
+  .tbl.xl td.bdg .bgs{display:inline-flex;align-items:center;justify-content:center;gap:4px;max-width:100%;vertical-align:middle;overflow:hidden}
+  .tbl.xl td.bdg .bgs .tag{margin:0;flex:0 1 auto;min-width:0}
+  .tbl.xl th.bdg{text-align:center}
+  .dl dd .tag+.tag{margin-left:4px}
+  .ddl.bdl{padding-bottom:0;max-height:360px}
+  .ddl.bdl .it{min-height:34px}
+  .ddl.bdl .it.done{position:sticky;bottom:0;justify-content:center;margin:4px -5px 0;border-radius:0 0 11px 11px;background:#fff;border-top:1px solid var(--line);min-height:40px}
+  .ddl.bdl .it.done.on,.ddl.bdl .it.done:hover{background:#eff6ff}
+  @media (pointer:coarse){ .ddl.bdl{max-height:min(56vh,400px);min-width:220px} .ddl.bdl .it{min-height:42px;font-size:14px} .ddl.bdl .it.done{min-height:48px} .ddl.bdl .tag{font-size:13px;padding:3px 11px} }
+  @media (max-width:720px){ .tbl.xl td.bdg{padding-left:14px;padding-right:14px} .tbl.xl td.bdg .tag{padding:2px 8px;font-size:11.5px} .tbl.xl td.bdg .bgs{gap:3px} }
   .pill{display:inline-block;padding:2px 8px;border-radius:6px;font-size:12px;font-weight:700;line-height:1.4;vertical-align:middle}
   .pill.red{background:#fef2f2;color:#b91c1c}
   .pill.gray{background:#f1f5f9;color:#475569}
@@ -2100,7 +2114,7 @@
           if (raw == null || raw === '') return;
           if (ref.col.type === 'check') w = 20;
           else if (ref.col.type === 'select' && raw[0] !== '=') w = tw(String(raw), F_TAG) + 19 + 14;
-          else if (ref.col.type === 'badge' && raw[0] !== '=') w = splitBadges(raw).reduce((a, t) => a + tw(t, F_TAG) + 22, 0) + 14;
+          else if (ref.col.type === 'badge' && raw[0] !== '=') w = splitBadges(raw).reduce((a, t) => a + tw(t, F_TAG) + 18 + 4, 0) + 22;
           else {
             let t = textOf(row, vc);
             if (ref.col.type === 'link') t = shortUrl(t);
@@ -2172,7 +2186,7 @@
         const v = isF ? formulaValue(tab, row, col, raw) : literal(raw, col);
         if (isErr(v)) { inner = `<span class="ferr">${esc(v.e)}</span>`; title = v.why || '수식 오류'; }
         else if (col.type === 'select' && !isF) inner = tagHtml(String(raw), optOf(col, raw));
-        else if (col.type === 'badge' && !isF) { inner = badgeHtml(col, raw); title = String(raw); }
+        else if (col.type === 'badge' && !isF) { inner = `<span class="bgs">${badgeHtml(col, raw)}</span>`; title = String(raw); }
         else {
           let t = showVal(v);
           const masked = col.pii && S.mask && !isF;
@@ -2188,7 +2202,7 @@
       if (col.type === 'select' && !isF && (raw == null || raw === '')) inner = '';
       if (sent) inner += '<span class="pill sent" title="보냄 완료 (아이디 칸 노란색)">보냄</span>';
       if (col.type === 'select') inner = `<span class="dd" title="목록에서 고르기">▾</span>` + inner;
-      else if (col.type === 'badge') inner = `<span class="dd" title="배지 달기 · 빼기">▾</span>` + inner;
+      else if (col.type === 'badge') { inner = `<span class="dd" title="배지 달기 · 빼기">▾</span>` + inner; cls += ' bdg'; }
     }
     return `<td data-c="${ci}"${cls.trim() ? ` class="${cls.trim()}"` : ''}${style ? ` style="${style}"` : ''}${title ? ` title="${esc(title)}"` : ''}>${inner}</td>`;
   }
@@ -2235,7 +2249,7 @@
     vcols.forEach((c, k) => {
       const ps = posOf[k], ar = sort && sort.vk === c.vk ? `<span class="ar">${sort.dir > 0 ? '▲' : '▼'}</span>` : '';
       const flt = v.filters && v.filters[c.vk];
-      const cls = ((ps ? ps.cls : '') + (/\s/.test(c.name) ? ' ka' : '')).trim();
+      const cls = ((ps ? ps.cls : '') + (/\s/.test(c.name) ? ' ka' : '') + (c.type === 'badge' ? ' bdg' : '')).trim();
       h += `<th data-c="${k}" class="h${cls ? ' ' + cls : ''}" style="${ps ? ps.style : ''}" title="${isAll ? '' : colName(c.idx) + '열 · '}${esc(c.name)}${c.pii ? ' (개인정보 — 가려 보임)' : ''} · 두 번 누르면 칸 이름 · 종류 바꾸기">${esc(c.name)}${c.pii ? '<span class="ph">🔒</span>' : ''}${ar}`
         + `<button type="button" class="hm${flt || ar ? ' on' : ''}" data-c="${k}" title="정렬 · 걸러보기 · 열 설정">${flt ? '⏷' : '▾'}</button>${!isAll && !c.brand ? `<span class="rz" data-c="${k}" title="끌어서 너비 · 두 번 누르면 자동"></span>` : ''}</th>`;
     });
@@ -2677,6 +2691,8 @@
     if (ref.col.type === 'check') { if (!opt.typing) toggleCheck(); return false; }
     const raw = row.cells[ref.col.k] == null ? '' : String(row.cells[ref.col.k]);
     S.ed = {on: true, row, vc, tab: ref.tab, col: ref.col, mode, from: opt.from || 'grid', anchor: opt.anchor || null, old: raw};
+    // 휴대폰: 배지 칸은 목록에서 누르기만 하면 되니 자판을 띄우지 않는다 (가려서 목록이 안 보임). 글자로 새 배지를 쓰려면 수식 입력줄에서
+    if (ref.col.type === 'badge' && coarse.matches) ed.setAttribute('inputmode', 'none'); else ed.removeAttribute('inputmode');
     if (mode === 'edit') ed.value = init !== undefined ? init : raw;
     else if (init !== undefined) ed.value = init;
     ed.classList.remove('idle');
@@ -2692,6 +2708,7 @@
     if (!S.ed) return;
     S.ed.on = false;
     S.pt = null;
+    ed.removeAttribute('inputmode');
     if (S.emoOpen && S.emoFor === 'cell') closeEmoji();   // 칸 이모지 창은 고치기가 끝나면 닫는다
     ed.classList.add('idle');
     hideDdl();
@@ -2786,7 +2803,8 @@
       items.push({html: '<b style="color:var(--text)">✓ 다 골랐어요 (저장)</b>', val: null, done: true, pick: () => {}});
       const last = cur[cur.length - 1], typing = /[^,\s]$/.test(v) && last && !badgeOpt(x.col, last) && x.mode === 'type';
       const prev = S.ddl && S.ddl.badge ? S.ddl.i : 0;
-      showDdl(rect, items, '눌러서 달기 · 빼기 (여러 개) — 없는 배지는 글자로 쓰기 · Tab 저장', typing ? items.length - 1 : Math.min(prev, items.length - 1));
+      const hint = coarse.matches ? '눌러서 달기 · 빼기 (여러 개)' : '눌러서 달기 · 빼기 (여러 개) — 없는 배지는 글자로 · Tab 저장';
+      showDdl(rect, items, hint, typing ? items.length - 1 : Math.min(prev, items.length - 1), 'bdl');
       S.ddl.badge = true;
       return;
     }
@@ -2808,9 +2826,10 @@
     return null;
   }
   const DDL = $('ddl');
-  function showDdl(rect, items, hint, active) {
+  function showDdl(rect, items, hint, active, cls) {
+    DDL.classList.toggle('bdl', cls === 'bdl');   // 크기를 재기 전에 붙여야 화면 밖으로 안 나간다
     S.ddl = {items, i: active == null ? (items[0] && items[0].pick ? 0 : -1) : active};
-    DDL.innerHTML = (hint ? `<div class="hint">${esc(hint)}</div>` : '') + items.map((it, i) => `<div class="it${i === S.ddl.i ? ' on' : ''}" data-i="${i}">${it.html}</div>`).join('');
+    DDL.innerHTML = (hint ? `<div class="hint">${esc(hint)}</div>` : '') + items.map((it, i) => `<div class="it${i === S.ddl.i ? ' on' : ''}${it.done ? ' done' : ''}" data-i="${i}">${it.html}</div>`).join('');
     DDL.hidden = false;
     const w = DDL.offsetWidth, h = DDL.offsetHeight;
     let top = rect.bottom + 4;
@@ -2818,7 +2837,7 @@
     DDL.style.left = clamp(rect.left, 8, Math.max(8, innerWidth - w - 8)) + 'px';
     DDL.style.top = top + 'px';
   }
-  function hideDdl() { DDL.hidden = true; S.ddl = null; }
+  function hideDdl() { DDL.hidden = true; S.ddl = null; DDL.classList.remove('bdl'); }
   const ddlOpen = () => !DDL.hidden && S.ddl && S.ddl.items.some(it => it.pick);
   function ddlMove(d) {
     const dd = S.ddl, n = dd.items.length;
@@ -3227,8 +3246,80 @@
 
   /* ══════════════════════ 고치기 · 되돌리기 (모든 수정은 action 하나) ══════════════════════
      action = {label, cells:[{id,k,before:{v?,s?},after:{v?,s?}}], ins:[줄], del:[줄 id], tabs:[{before, after}]} */
+  /* ── 아이디 · 플랫폼 · URL 서로 채우기 (2026-12-01 사장님) ──
+     · 플랫폼(인스타그램 · X · 트위터 …)을 고르고 아이디를 쓰면 → URL 칸에 프로필 주소
+     · URL 을 먼저 넣으면 → 플랫폼 배지 · 아이디 칸을 채움
+     URL 칸은 비었거나 전에 저절로 넣은 주소일 때만 바꾼다 (사람이 쓴 다른 주소는 그대로) */
+  const PROF = [
+    {p: '인스타그램', re: /^https?:\/\/(?:www\.|m\.)?instagram\.com\/([\w.]+)/i, url: id => `https://www.instagram.com/${id}/`, skip: /^(p|reel|reels|stories|explore|tv)$/i},
+    {p: 'X', re: /^https?:\/\/(?:www\.|mobile\.)?x\.com\/(\w+)/i, url: id => `https://x.com/${id}`, skip: /^(i|home|search|intent|share|hashtag)$/i},
+    {p: '트위터', re: /^https?:\/\/(?:www\.|mobile\.)?twitter\.com\/(\w+)/i, url: id => `https://x.com/${id}`, skip: /^(i|home|search|intent|share|hashtag)$/i},
+    {p: '유튜브', re: /^https?:\/\/(?:www\.|m\.)?youtube\.com\/@([\w.\-]+)/i, url: id => `https://www.youtube.com/@${id}`},
+    {p: '틱톡', re: /^https?:\/\/(?:www\.|m\.)?tiktok\.com\/@([\w.]+)/i, url: id => `https://www.tiktok.com/@${id}`},
+    {p: '블로그', re: /^https?:\/\/(?:m\.)?blog\.naver\.com\/(\w+)/i, url: id => `https://blog.naver.com/${id}`},
+  ];
+  function parseProfile(u) {
+    u = String(u || '').split('\n')[0].trim();
+    for (const P of PROF) { const m = P.re.exec(u); if (m && !(P.skip && P.skip.test(m[1]))) return {p: P.p, id: m[1]}; }
+    return null;
+  }
+  const isAutoUrl = u => { const pr = parseProfile(u); return !!pr && PROF.some(P => P.url(pr.id) === String(u).trim()); };
+  function linkFill(t, cells, changed) {   // cells = 고친 뒤 값, changed = 이번에 고친 칸 열쇠들. 바꿀 칸 {k: v} 를 돌려준다
+    const kc = keyCol(t), uc = t.cols.find(c => /url|주소\s*링크|프로필\s*링크/i.test(c.name) && c.type === 'link') || t.cols.find(c => /url/i.test(c.name));
+    const bc = t.cols.find(c => c.type === 'badge');
+    if (!kc || !uc || kc === uc) return {};
+    const g = k => (cells[k] == null ? '' : String(cells[k]));
+    const out = {}, u = g(uc.k).trim(), id = g(kc.k).split('\n')[0].trim().replace(/^@/, '');
+    if (changed.has(uc.k)) {   // URL 을 넣었다 → 플랫폼 · 아이디
+      if (!u || u[0] === '=') return out;
+      const pr = parseProfile(u);
+      if (!pr) return out;
+      if (!id) out[kc.k] = pr.id;
+      if (bc && !changed.has(bc.k)) {
+        const cur = splitBadges(g(bc.k));
+        if (!cur.some(x => low(x) === low(pr.p))) {
+          // 탭 기본값만 들어 있던 칸(예: X 탭의 'X')은 바꿔 끼우고, 사람이 고른 배지가 있으면 옆에 더한다
+          const onlyDef = !cur.length || (cur.length === 1 && bc.def && low(cur[0]) === low(bc.def));
+          out[bc.k] = onlyDef ? pr.p : cur.concat(pr.p).join(', ');
+        }
+      }
+      return out;
+    }
+    if (!changed.has(kc.k) && !(bc && changed.has(bc.k))) return out;
+    if (u && !isAutoUrl(u)) return out;   // 사람이 쓴 주소는 건드리지 않음
+    const plats = bc ? splitBadges(g(bc.k)) : (t.kind === 'insta' ? ['인스타그램'] : []);
+    const has = p => plats.some(b => low(b) === low(p)), curP = u ? parseProfile(u) : null;
+    // 지금 주소의 플랫폼이 아직 달려 있으면 그 플랫폼 그대로 (X 줄에 인스타그램을 더해도 X 주소는 안 바뀜)
+    const P = (curP && has(curP.p) && PROF.find(x => x.p === curP.p)) || PROF.find(x => has(x.p));
+    let want = '';
+    if (P && id && /^[\w.\-]+$/.test(id) && !/^https?:/i.test(id)) want = P.url(id);
+    if (want !== u) out[uc.k] = want;
+    return out;
+  }
+  function autoLink(a) {
+    if (a.auto) return;   // 되돌리기 · 다시 하기는 이미 들어 있음
+    a.auto = true;
+    const by = new Map();
+    (a.cells || []).forEach(e => { if (e.after && 'v' in e.after) { if (!by.has(e.id)) by.set(e.id, []); by.get(e.id).push(e); } });
+    by.forEach((es, id) => {
+      const row = D.rows.get(id), t = row && tabById(row.tab_id);
+      if (!t) return;
+      const cells = Object.assign({}, row.cells), changed = new Set();
+      es.forEach(e => { cells[e.k] = e.after.v; changed.add(e.k); });
+      const add = linkFill(t, cells, changed);
+      Object.keys(add).forEach(k => { const col = t.cols.find(c => c.k === k); if (col) a.cells.push(cellEdit(row, col, add[k])); });
+    });
+    (a.ins || []).forEach(r => {   // 붙여 넣으며 새로 생긴 줄
+      const t = tabById(r.tab_id);
+      if (!t) return;
+      const changed = new Set(Object.keys(r.cells || {}));
+      if (!changed.size) return;
+      Object.assign(r.cells, linkFill(t, Object.assign({}, r.cells), changed));
+    });
+  }
   function doAction(a, opt) {
     if (!a) return;
+    autoLink(a);
     a.cells = (a.cells || []).filter(e => JSON.stringify(e.before) !== JSON.stringify(e.after));
     if (!a.cells.length && !(a.ins || []).length && !(a.del || []).length && !(a.tabs || []).length) return;
     applyAction(a, 'redo');
@@ -3818,13 +3909,13 @@
   }
 
   /* ══════════════════════ 탭 만들기 · 설정 ══════════════════════ */
-  const X_TEMPLATE = () => { const t = xTabs()[0]; return t ? clone(t.cols) : [{k: 'c1', name: 'x 아이디', type: 'text', key: true}, {k: 'c2', name: '원하는 제품', type: 'text'}, {k: 'c3', name: 'x url', type: 'link'}, {k: 'c4', name: '유상 / 무상', type: 'select', opts: [{v: '무상', bg: '#d4edbc', fg: '#11734b'}, {v: '유상', bg: '#ffcfc9', fg: '#b10202'}], def: '무상'}, {k: 'c5', name: '비고', type: 'text'}, {k: 'c6', name: '업로드', type: 'select', opts: [{v: 'O', bg: '#d4edbc', fg: '#11734b'}, {v: 'X', bg: '#ffcfc9', fg: '#b10202'}]}, {k: 'c7', name: '책임자', type: 'select', opts: []}]; };
+  const X_TEMPLATE = () => { const t = xTabs()[0]; return t ? clone(t.cols) : [{k: 'c1', name: '아이디', type: 'text', key: true}, {k: 'c2', name: '원하는 제품', type: 'text'}, {k: 'c3', name: 'URL', type: 'link'}, {k: 'c4', name: '유상 / 무상', type: 'select', opts: [{v: '무상', bg: '#d4edbc', fg: '#11734b'}, {v: '유상', bg: '#ffcfc9', fg: '#b10202'}], def: '무상'}, {k: 'c5', name: '비고', type: 'text'}, {k: 'c6', name: '업로드', type: 'select', opts: [{v: 'O', bg: '#d4edbc', fg: '#11734b'}, {v: 'X', bg: '#ffcfc9', fg: '#b10202'}]}, {k: 'c7', name: '책임자', type: 'select', opts: []}]; };
   const INSTA_TEMPLATE = () => { const t = tabList().find(x => x.kind === 'insta'); return t ? clone(t.cols) : [{k: 'c1', name: 'INSTAGRAM ID', type: 'text', key: true}, {k: 'c2', name: '닉네임', type: 'text'}, {k: 'c3', name: '브랜드', type: 'select', opts: []}, {k: 'c4', name: 'PRODUCT', type: 'text'}, {k: 'c5', name: '받는분 성함', type: 'text', pii: 'name'}, {k: 'c6', name: '연락처', type: 'text', pii: 'phone'}, {k: 'c7', name: '주소', type: 'text', pii: 'addr'}, {k: 'c8', name: '업로드', type: 'select', opts: [{v: 'O', bg: '#d4edbc', fg: '#11734b'}, {v: 'X', bg: '#ffcfc9', fg: '#b10202'}]}]; };
   function openNewTab() {
     openModal(`<h3>새 탭 만들기</h3><p class="sub">브랜드 X 시딩 탭은 지금 쓰는 X 시딩 칸(양식)을 그대로 가져와요. 칸은 만든 뒤에도 바꿀 수 있어요.</p>
       <div class="frow"><label class="fld"><span>탭 이름</span><input id="nName" placeholder="예: COSMI" autocomplete="off"></label>
       <label class="fld"><span>종류</span><select id="nKind"><option value="x">X 시딩 (브랜드)</option><option value="insta">담당자 · 인스타 시딩</option><option value="list">그 밖의 목록</option></select></label></div>
-      <div class="frow"><label class="fld"><span>칸 양식</span><select id="nTpl"><option value="x">X 시딩 양식 (x 아이디 · 원하는 제품 …)</option><option value="insta">인스타 시딩 양식 (INSTAGRAM ID · 배송 정보 …)</option><option value="blank">빈 양식 (칸 3개)</option></select></label>
+      <div class="frow"><label class="fld"><span>칸 양식</span><select id="nTpl"><option value="x">X 시딩 양식 (아이디 · 원하는 제품 …)</option><option value="insta">인스타 시딩 양식 (INSTAGRAM ID · 배송 정보 …)</option><option value="blank">빈 양식 (칸 3개)</option></select></label>
       <label class="fld"><span>브랜드 (점 색)</span><select id="nBrand"><option value="">없음</option>${BRANDS.map(b => `<option value="${esc(b.k)}">${esc(b.k)} · ${esc(b.en)}</option>`).join('')}</select></label></div>
       <div class="mact"><button type="button" class="btn" data-x>취소</button><button type="button" class="btn pri" id="nOk">만들기</button></div>`, () => {
       $('nName').focus();
@@ -4076,10 +4167,12 @@
   function profileOf(t, row) {
     const urlCol = t.cols.find(c => c.type === 'link' || /url/i.test(c.name)), kc = keyCol(t);
     const u = urlCol && row.cells[urlCol.k];
-    if (u && /^https?:\/\//i.test(u)) return {url: String(u).split('\n')[0], label: /x\.com|twitter\.com/i.test(u) ? 'X 프로필' : '링크'};
+    if (u && /^https?:\/\//i.test(u)) return {url: String(u).split('\n')[0], label: /x\.com|twitter\.com/i.test(u) ? 'X 프로필' : /instagram\.com/i.test(u) ? '인스타 프로필' : '링크'};
     const id = kc ? String(row.cells[kc.k] || '').split('\n')[0].trim().replace(/^@/, '') : '';
     if (!id) return null;
-    if (/instagram|인스타/i.test(kc.name) && /^[\w.]+$/.test(id)) return {url: `https://www.instagram.com/${id}/`, label: '인스타 프로필'};
+    const bc = t.cols.find(c => c.type === 'badge'), plats = bc ? splitBadges(row.cells[bc.k]) : [];
+    if ((/instagram|인스타/i.test(kc.name) || plats.includes('인스타그램')) && /^[\w.]+$/.test(id)) return {url: `https://www.instagram.com/${id}/`, label: '인스타 프로필'};
+    if ((plats.includes('X') || plats.includes('트위터')) && /^\w+$/.test(id)) return {url: `https://x.com/${id}`, label: 'X 프로필'};
     if (/^x/i.test(low(kc.name)) && /^\w+$/.test(id)) return {url: `https://x.com/${id}`, label: 'X 프로필'};
     return null;
   }
