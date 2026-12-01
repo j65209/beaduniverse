@@ -96,7 +96,7 @@ document.addEventListener('keydown', e => { if (e.key !== 'Escape' || !el || sen
 document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(pull, 300); });
 addEventListener('storage', e => { if (e.key === 'bb_call_ack') pull(); });
 if (window.OfficeLive) window.OfficeLive.on(['notif_calls', 'mkt_meeting_links', 'staff_orders'], pull);
-setInterval(pull, 60e3);
+setInterval(pull, 30 * 60e3);   // 12-01 통신량: 1분 → 30분 (새 호출은 알림선 신호로 바로)
 setTimeout(pull, 2500);
 window.BBNotifCall = {pull, state: () => ({call, via})};
 })();
