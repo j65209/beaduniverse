@@ -53,7 +53,6 @@ const FINAL_QS=[
 ];
 const ACT_WORDS=['복권 긁기','라면 끓이기','셀카 찍기','줄넘기','낚시','볼링 치기','골프 스윙','스쿼트','수영','권투','태권도','테니스','배드민턴','농구 슛','양궁','스키 타기','스케이트','서핑','요가','마라톤','고양이 세수','펭귄 걸음','원숭이','캥거루','닭','코끼리','오리','뱀','거북이','토끼','의사','소방관','요리사','미용사','경찰','선생님','택시 기사','가수','지휘자','마술사','우산 뒤집힘','지하철 손잡이','자판기 동전 넣기','치킨 뜯기','귤 까기','붕어빵 먹기','군고구마 호호 불기','눈사람 만들기','눈싸움','트리 장식','새해 소원 빌기','떡국 먹기','제야의 종 치기','세뱃돈 받기','새해 일출 보기','산타 선물 배달','핫팩 흔들기','캐럴 부르기','로봇청소기','병뚜껑 따기','지각 직전 달리기','월요일 아침 기상','커피 쏟기','양치질','머리 감기','넥타이 매기','모기 잡기','방귀 참기','재채기 참기','졸다가 깨기','롤러코스터 타기','귀신의 집','프러포즈','결혼식 입장','돌잡이','주차하다 긁기'];
 const BACK_WORDS=['냉장고','세탁기','돋보기','젓가락','지우개','수박','고구마','김밥','떡볶이','치킨','삼겹살','비행기','지하철','자전거','헬리콥터','바다','사막','화산','무지개','북극곰','기린','코뿔소','문어','피아노','기타','바이올린','드럼','축구','야구','올림픽','월드컵','대통령','아이돌','유튜브','넷플릭스','크리스마스','설날','추석','어린이날','제주도','부산','경복궁','남산타워','에펠탑','피라미드','자유의 여신상','달력','시계','거울','우산','선풍기','에어컨','헤어드라이어','치약','칫솔','수건','비누','고속도로','휴게소','호두과자','찜질방','노래방','편의점','동물원','놀이공원','수족관','도서관','미술관','박물관','병원','약국','학교','유치원'];
-const RPS_BEAT=650;
 
 const TEAM_IDS=['a','b','c','d'];
 const TEAM_COLORS=['#ff6b3d','#d8ff3c','#7fa6ff','#ff9ee0'];   // 12-01 스튜디오 디자인 팔레트
@@ -85,10 +84,6 @@ const FINAL={id:'c7',icon:'🏆',title:'최종 결전',sub:'베팅 · 최종 순
   rules:['지금까지 모은 점수의 일부를 겁니다.','마지막 문제를 맞히면 건 점수만큼 얻고, 틀리면 잃습니다.','마지막에 최종 순위를 공개합니다.'],
   props:'상금 · 선물',score:'베팅 점수 ±'};
 const GAMES=[
-  {id:'rps',type:'rps',icon:'✌️',title:'TV와 가위바위보',sub:'전원 기립 서바이벌',min:5,
-   story:'모두 일어나세요. 오늘의 상대는 TV입니다.',
-   rules:['참가자 전원이 일어나 TV와 동시에 가위바위보를 합니다.','TV를 이긴 사람만 서 있고, 비기거나 지면 앉습니다.','마지막까지 남은 사람의 팀이 그 판을 가져갑니다. 모두 3판입니다.'],
-   props:'없음',score:'판마다 우승 팀 100점'},
   {id:'chosung',type:'prompt',kind:'chosung',icon:'🔤',title:'초성 퀴즈',sub:'먼저 외치는 팀이 득점',min:10,secs:20,
    story:'글자 첫소리만 보고 맞히세요.',
    rules:['TV에 분류와 초성이 나옵니다.','정답을 가장 먼저 외친 팀이 100점을 가져갑니다.','모두 12문제입니다.'],
@@ -239,12 +234,11 @@ function faceItems(){
   return shuffle(list).map(f=>Object.assign(f,{fx:22+Math.round(Math.random()*56),fy:12+Math.round(Math.random()*40)}));   // 처음 보이는 곳이 얼굴 한가운데가 아니게 넓게
 }
 const picUrl=p=>B.sbUrl+'/storage/v1/object/public/design-tpl/'+p;
-const DEFAULT_PLAN=['rps','song','act','face','chosung','ox'];   // 12-01 확정 구성 — 약 2시간
+const DEFAULT_PLAN=['song','act','face','chosung','ox'];   // 12-01 확정 구성 — 약 2시간
 const gdef=id=>GAMES.find(g=>g.id===id);
 /* 게임마다 본 게임 전에 보여 주는 예시 (12-01) — 소개 → [예시 보기] → 예시(정답 공개) → [본 게임 시작]. 점수는 없다.
    q = TV에 크게 나오는 것, a = 정답, how = 정답과 함께 나오는 한 줄 설명 */
 const EXAMPLES={
-  rps:[{cat:'TV가 낸 손',q:'✌️',a:'✊ 바위를 낸 사람만 생존',how:'TV를 이기는 손을 낸 사람만 서 있고, 비기거나 진 사람은 앉습니다.'}],
   chosung:[{cat:'음식',q:'ㄸㅂㅇ',a:'떡볶이',how:'분류와 초성을 보고 가장 먼저 외친 팀이 100점!'}],
   act:[{cat:'제시어',q:'수영',a:'팔을 휘저으며 헤엄치는 시늉 → "수영!"',how:'출제자는 말 없이 몸으로만. 소리를 내면 패스입니다.'}],
   emoji:[
@@ -285,7 +279,7 @@ function freshSetup(){ return {rev:0,date:'',place:'',p1:'',p2:'',p3:'',last:'',
 /* 12-01 새 게임(노래 · 누구일까요)을 이미 저장된 게임 구성에도 한 번 끼워 넣는다 — 모든 기기가 같은 규칙이라 결과가 같다 */
 function setupFix(d){ if(d&&!d.plan3){ d=Object.assign({},d,{plan:DEFAULT_PLAN.slice(),plan2:true,plan3:true}); }   /* 12-01 Claude 가 정한 구성으로 한 번 바꿈 (사장님 "너가 만들어서 진행될 수 있게") */
   if(d&&Array.isArray(d.plan)&&!d.plan2){ const p=d.plan.slice(); [['song','act'],['face','bomb']].forEach(([id,after])=>{ if(p.includes(id)) return; const i=p.indexOf(after); if(i<0) p.push(id); else p.splice(i+1,0,id); }); d=Object.assign({},d,{plan:p,plan2:true}); }
-  if(d&&Array.isArray(d.plan)&&d.plan.some(id=>!gdef(id))) d=Object.assign({},d,{plan:d.plan.filter(id=>gdef(id))});   // 지운 게임(12-01 이심전심 밸런스 · 룰렛 · 폭탄 돌리기 · 그림으로 말해요 · 다른 그림 찾기 · 사라진 것 찾기)은 저장된 구성에서도 뺀다
+  if(d&&Array.isArray(d.plan)&&d.plan.some(id=>!gdef(id))) d=Object.assign({},d,{plan:d.plan.filter(id=>gdef(id))});   // 지운 게임(12-01 이심전심 밸런스 · 룰렛 · 폭탄 돌리기 · 그림으로 말해요 · 다른 그림 찾기 · 사라진 것 찾기 · TV와 가위바위보)은 저장된 구성에서도 뺀다
   return d; }
 function readSetup(){ try{ const w=JSON.parse(localStorage.getItem(SET_LS)||'null'); return w&&w.d?Object.assign(freshSetup(),setupFix(w.d)):null; }catch(e){ return null; } }
 function normalize(s){
@@ -479,7 +473,6 @@ function turnTeam(){ const n=S.teams.length; for(let k=0;k<n;k++){ const t=S.tea
 const START={
   prompt(g,s){ timerSet(s,(g.secs||20)*1000); return {step:'play',items:g.make(),i:0,show:false,win:{}}; },
   turn(g,s){ const order=[]; if(!g.pick) s.teams.forEach(t=>t.members.forEach(m=>order.push({t:t.id,m}))); s.timer=null; return {step:g.pick?'pick':'ready',words:shuffle(g.words),w:0,order,o:0,got:{},picks:{}}; },
-  rps(g,s){ s.timer=null; return {step:'play',pan:0,n:0,at:0,hand:'',wins:[]}; },
   ox(g,s){ const alive={}; s.teams.forEach(t=>alive[t.id]=t.members.length); s.timer=null; return {step:'play',qs:shuffle(OX).slice(0,10),i:0,show:false,alive,set:false}; },   // set:false = 처음 인원 맞추는 중
   ten(g,s){ s.timer=null; const R=Math.min(4,Math.max(...s.teams.map(t=>t.members.length))), order=[]; for(let r=0;r<R;r++) s.teams.forEach(t=>order.push({t:t.id,m:t.members[r%t.members.length],r})); return {step:'play',order,cur:0,phase:'ready',at:0,ms:{}}; },
   song(g,s){ s.timer=null; return {step:'play',items:songItems(),i:0,lv:0,play:null,show:false,win:{}}; },
@@ -490,7 +483,6 @@ const SCORE={
   face(st){ const o={}; Object.values(st.win||{}).forEach(w=>{ if(w&&w.t) o[w.t]=(o[w.t]||0)+w.p; }); return o; },
   prompt(st){ const o={}; Object.keys(st.win).forEach(i=>{ const t=st.win[i]; if(t) o[t]=(o[t]||0)+100; }); return o; },
   turn(st,g){ const o={}; Object.keys(st.got).forEach(t=>o[t]=st.got[t]*g.pts); return o; },
-  rps(st){ const o={}; st.wins.forEach(t=>{ if(t) o[t]=(o[t]||0)+100; }); return o; },
   ox(st){ const o={}; if(st.step==='result') Object.keys(st.alive).forEach(t=>o[t]=st.alive[t]*100); return o; },
   ten(st){ const o={}, rounds={}; st.order.forEach((p,i)=>{ if(st.ms[i]!=null) (rounds[p.r]=rounds[p.r]||[]).push({t:p.t,d:Math.abs(st.ms[i]-10000)}); }); Object.values(rounds).forEach(a=>{ const best=Math.min(...a.map(x=>x.d)); a.forEach(x=>{ if(x.d===best) o[x.t]=(o[x.t]||0)+100; }); }); return o; },
 };
@@ -602,7 +594,7 @@ function gameView(g,st){
   if(!st) return introCard(g,'gStart');
   if(st.step==='ex') return exView(g,st);
   if(st.step==='result') return resultView(g.id);
-  return {prompt:gPrompt,turn:gTurn,rps:gRps,ox:gOx,ten:gTen,song:gSong,face:gFace}[g.type](g,st);
+  return {prompt:gPrompt,turn:gTurn,ox:gOx,ten:gTen,song:gSong,face:gFace}[g.type](g,st);
 }
 function promptBody(g,st,it){
   return `<div class="ye-bigtext is-${g.kind}">${esc(it.big)}</div>`;
@@ -680,19 +672,6 @@ function gTurn(g,st){
     ${H()||onTv?`<div class="ye-word ${onTv&&!H()?'is-tv':''}" data-key="${esc(word)}">${up?'시간 종료':esc(word)}</div>`:`<div class="ye-word is-hidden">${up?'시간 종료':'? ? ?'}</div>`}
     ${H()?btns:''}
     ${counts}
-  </div>`;
-}
-function rpsPhase(st){ if(!st.at) return -1; const t=Date.now()-st.at; return t<0?-1:Math.min(2,Math.floor(t/RPS_BEAT)); }
-function gRps(g,st){
-  const ph=rpsPhase(st), done=ph>=2, won=st.wins[st.pan]?teamById(st.wins[st.pan]):null, last=st.pan===2;
-  const big=ph<0?'✊ ✌️ 🖐️':done?st.hand:['가위!','바위!'][ph];
-  const msg=done?'TV를 이긴 사람만 서 있으세요':ph<0?(st.n?'다음 가위바위보를 준비하세요':'전원 일어나 주세요'):'';
-  return `<div class="ye-rps">
-    <span class="ye-badge">${st.pan+1}판 / 3판</span>
-    <div class="ye-rps-big ${done?'is-hand':ph<0?'is-idle':''}" data-key="${st.n}-${ph}">${big}</div>
-    <p class="ye-rps-msg">${msg}</p>
-    <div class="ye-pr-ans">${won?`<span class="ye-wonby" style="--tc:${color(won)}">${st.pan+1}판 우승 · ${esc(won.name)} +100점</span>`:''}</div>
-    ${H()?`<div class="ye-hostbar"><button class="ye-btn ye-btn-primary ye-btn-lg" data-a="rGo" ${ph>=0&&!done?'disabled':''}>가위바위보!</button><span class="ye-hostlabel">이번 판 우승 팀</span>${teamButtons('rWin',t=>st.wins[st.pan]===t.id)}<button class="ye-btn" data-a="rNext" ${won?'':'disabled'}>${last?'결과 보기':'다음 판'}</button></div>`:''}
   </div>`;
 }
 /* 12-01 사장님 "화면에서 화살표를 지정해서 분류될 수 있게" — 진행자가 O 쪽 방향을 고르면 X 는 반대쪽. 'off' 는 예전처럼 머리 위로 O · X */
@@ -1226,10 +1205,6 @@ const A={
   tPass(){ commit(s=>{ s.g[s.cur.id].w++; setFx(s,'pass'); }); },
   tUndo(){ commit(s=>{ const st=s.g[s.cur.id], t=st.order[st.o].t; if(st.got[t]>0) st.got[t]--; }); },
   tNext(){ commit(s=>{ const st=s.g[s.cur.id]; s.timer=null; if(st.o+1<st.order.length){ st.o++; st.step='ready'; st.w++; } else st.step='result'; }); },
-  /* 가위바위보 */
-  rGo(){ commit(s=>{ const st=s.g[s.cur.id]; st.n++; st.at=Date.now()+120; st.hand=pick(['✊','✌️','🖐️']); }); },
-  rWin(el){ const t=el.dataset.t; commit(s=>{ const st=s.g[s.cur.id]; st.wins[st.pan]=st.wins[st.pan]===t?null:t; setFx(s,st.wins[st.pan]?'ding':'pass'); }); },
-  rNext(){ commit(s=>{ const st=s.g[s.cur.id]; if(st.pan<2){ st.pan++; st.n=0; st.at=0; st.hand=''; } else st.step='result'; }); },
   /* O/X */
   oSet(){ commit(s=>{ const st=s.g[s.cur.id]; st.set=true; st.show=false; timerSet(s,15000); }); },
   oDir(el){ const d=el.dataset.d; if(!OX_AR[d]&&d!=='off') return; commit(s=>{ s.g[s.cur.id].dir=d; }); },
@@ -1286,16 +1261,10 @@ function phaseKey(){
   if(S.cur.view!=='ch') return '';
   const g=curG(), st=g&&S.g[g.id];
   if(!st||st.step==='result'||st.step==='ex') return '';
-  if(g.type==='rps'&&st.at) return 'r'+st.n+'-'+rpsPhase(st);
   if(g.type==='song'&&st.play){ const w=songWait(st); return 's'+st.i+'-'+st.play.n+'-'+(songOn(st)?'on':'off')+(w!=null?'-'+Math.ceil(w/1000):''); }
   return '';
 }
-function onPhase(pk){
-  if(/^r\d+-[01]$/.test(pk)) Snd.play('tick');
-  else if(/^r\d+-2$/.test(pk)) Snd.play('ding');
-  else if(/-boom$/.test(pk)) Snd.play('boom');
-  else if(/^w\d+-done$/.test(pk)) Snd.play('fanfare');
-}
+function onPhase(pk){}   // 단계별 효과음은 가위바위보 · 폭탄 · 룰렛용이었다 (모두 삭제됨)
 function tick(){
   const hidden=viewHidden();
   document.body.classList.toggle('ye-stage-on',!hidden&&L.mode==='stage');
