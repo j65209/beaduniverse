@@ -16,6 +16,11 @@
                           per D 일간 · W 주간 · M 월간. 29CM 는 날짜를 직접 고를 수 없어서 '기간 직접' = 고른 날들의 일간 순위를 더함 (12-01 부터 쌓임).
        무신사 (plat mus, per S) — 브랜드 메뉴 '인기' (가방 004 · 소품 101, 전체/남/여 100곳). 무신사는 기간별 순위가 없고 자동 접속도 막아(robots.txt)
                           맥미니가 읽지 않는다 → 사장님이 시킬 때 Claude 가 브라우저 창으로 읽어 그날 줄로 넣는다. 기간을 고르면 그 안에 받아 둔 날들을 더함. 우회 수집 만들지 말 것.
+       W컨셉 (plat wc) — 베스트 인기 가방 10102 · 액세서리 10104, 전체/여성/남성(gender=women|men) × 일간 · 주간 · 월간(date=daily|weekly|monthly), 상품 100위.
+       지그재그 (plat zz, per P) — 카테고리 가방 623 · 패션잡화 689 '인기순' 정렬 상품(성별 · 기간 없음, 화면에 처음 뜨는 60여 개).
+         W컨셉 · 지그재그도 robots.txt 가 사람이 시킨 Claude(Claude-User)만 허용 → 맥미니 자동 아님, 시킬 때 Claude 가 브라우저 창으로 넣는다 (12-01 사장님 "w컨셉 에이블리 지그재그도").
+         지그재그 내부 주소(graphql) 직접 부르기는 하지 않는다 — 화면에 보이는 것만.
+       에이블리 — robots.txt 가 Claude-User 까지 모두 막아 넣지 않는다 (다시 시도하지 말 것).
      브랜드 점수 = 상품(또는 브랜드) 순위마다 (101 − 순위) 를 날마다 더함, 같으면 최고 순위 순. -->
 <style>
   :root { --bg:#f5f6f8; --panel:#fff; --line:#e5e7eb; --text:#0f172a; --t2:#475569; --t3:#7c8798; --bad:#c81e1e;
@@ -28,7 +33,7 @@
   .top-in { display:flex; align-items:center; gap:10px; padding:10px 16px 6px; max-width:1180px; margin:0 auto }
   .back { font-weight:600; font-size:13px; color:var(--t2); padding:6px 0; white-space:nowrap }
   .top b { font-size:15px }
-  .tabs { display:flex; gap:0; max-width:1180px; margin:0 auto; padding:0 16px }
+  .tabs { display:flex; gap:0; overflow-x:auto; scrollbar-width:none; max-width:1180px; margin:0 auto; padding:0 16px }
   .tabs button { font:inherit; font-size:15px; font-weight:700; color:var(--t3); background:none; border:0; border-bottom:2px solid transparent; padding:8px 14px 9px; cursor:pointer }
   .tabs button.on { color:var(--text); border-bottom-color:var(--text) }
   main { max-width:1180px; margin:0 auto; padding:14px 16px 60px }
@@ -76,7 +81,7 @@
 <body>
 <header class="top">
   <div class="top-in"><a class="back" id="back" href="../">← 오피스</a><b>가방 · 잡화 브랜드 순위</b></div>
-  <div class="tabs" id="tabs"><button data-p="c29" class="on">29CM</button><button data-p="mus">무신사</button></div>
+  <div class="tabs" id="tabs"><button data-p="c29" class="on">29CM</button><button data-p="mus">무신사</button><button data-p="wc">W컨셉</button><button data-p="zz">지그재그</button></div>
 </header>
 <main id="main">
   <div class="bar">
@@ -106,18 +111,29 @@
 
   var kstDay = function (t) { return new Date((t || Date.now()) + 9 * 3600e3).toISOString().slice(0, 10); };
   var addDay = function (d, n) { return new Date(Date.parse(d + 'T00:00:00Z') + n * 86400e3).toISOString().slice(0, 10); };
-  var PERS = { c29: [['M', '월간'], ['W', '주간'], ['D', '일간'], ['R', '기간 직접']], mus: [['S', '최신'], ['R', '기간 직접']] };
-  var ui = { p: 'c29', cat: 'bag', g: 'A', per: { c29: 'M', mus: 'S' }, from: addDay(kstDay(), -6), to: kstDay() };
-  try { var sv = JSON.parse(get(ST) || '{}'); Object.assign(ui, sv); ui.per = Object.assign({ c29: 'M', mus: 'S' }, sv.per || {}); } catch (e) { /* noop */ }
-  var days = { c29: null, mus: null }, cache = {}, shown = 60, q = '', want = 0, cur = null;
+  var PERS = { c29: [['M', '월간'], ['W', '주간'], ['D', '일간'], ['R', '기간 직접']], wc: [['M', '월간'], ['W', '주간'], ['D', '일간'], ['R', '기간 직접']],
+    mus: [['S', '최신'], ['R', '기간 직접']], zz: [['P', '최신'], ['R', '기간 직접']] };
+  var DAYPER = { c29: 'D', wc: 'D', mus: 'S', zz: 'P' };   // '기간 직접' 때 날마다 더할 자료
+  var PL = {
+    c29: { name: '29CM', acc: '액세서리', brand: function (x) { return 'https://www.29cm.co.kr/store/brand/' + x.bid; }, prod: function (x) { return 'https://www.29cm.co.kr/products/' + x.cid; }, th: '?width=150' },
+    wc: { name: 'W컨셉', acc: '액세서리', brand: function (x) { return 'https://display.wconcept.co.kr/rn/brand/' + x.bid; }, prod: function (x) { return 'https://www.wconcept.co.kr/Product/' + x.cid; }, th: '?RS=150' },
+    zz: { name: '지그재그', acc: '패션잡화', brand: function (x) { return 'https://zigzag.kr/search?keyword=' + encodeURIComponent(x.b); }, prod: function (x) { return 'https://zigzag.kr/catalog/products/' + x.cid; }, th: '?width=150&height=150&quality=80&format=webp' },
+    mus: { name: '무신사', acc: '소품' }
+  };
+  var ASK = ' · 이곳은 자동 수집을 막아 두어, 새로 받으려면 Claude 에게 "PLAT 순위 새로" 라고 해 주세요';
+  var ui = { p: 'c29', cat: 'bag', g: 'A', per: { c29: 'M', mus: 'S', wc: 'M', zz: 'P' }, from: addDay(kstDay(), -6), to: kstDay() };
+  try { var sv = JSON.parse(get(ST) || '{}'); Object.assign(ui, sv); ui.per = Object.assign({ c29: 'M', mus: 'S', wc: 'M', zz: 'P' }, sv.per || {}); if (!PERS[ui.p]) ui.p = 'c29'; } catch (e) { /* noop */ }
+  var days = { c29: null, mus: null, wc: null, zz: null }, cache = {}, shown = 60, q = '', want = 0, cur = null;
 
   function api(path) {
     return fetch(SB + '/rest/v1/' + path, { headers: { apikey: K, Authorization: 'Bearer ' + K }, cache: 'no-store' })
       .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
   }
   function cats() {   // 지금 고른 칸에 필요한 분야 키
-    if (ui.p === 'c29') return ui.g === 'A' ? [ui.cat + 'F', ui.cat + 'M'] : [ui.cat + ui.g];
-    return [(ui.cat === 'bag' ? '004' : '101') + ui.g];
+    if (ui.p === 'c29') return ui.g === 'A' ? [ui.cat + 'F', ui.cat + 'M'] : [ui.cat + ui.g];   // 29CM 는 성별 전체 쪽이 없어 여성 + 남성을 더함
+    if (ui.p === 'mus') return [(ui.cat === 'bag' ? '004' : '101') + ui.g];
+    if (ui.p === 'zz') return [ui.cat + 'A'];   // 지그재그는 성별 구분 없음
+    return [ui.cat + ui.g];
   }
   // 날짜 목록 (가벼움) — 어떤 날 · 어떤 기간 자료가 있는지
   function loadDays(p) {
@@ -130,7 +146,7 @@
     var pick;
     if (per === 'R') {
       var f = ui.from <= ui.to ? ui.from : ui.to, t = ui.from <= ui.to ? ui.to : ui.from;
-      pick = list.filter(function (x) { return x.per === (p === 'c29' ? 'D' : 'S') && x.d >= f && x.d <= t && cs.indexOf(x.cat) >= 0; });
+      pick = list.filter(function (x) { return x.per === DAYPER[p] && x.d >= f && x.d <= t && cs.indexOf(x.cat) >= 0; });
     } else {   // 분야마다 가장 최근 날짜 하나
       pick = []; cs.forEach(function (c) { var x = list.find(function (y) { return y.per === per && y.cat === c; }); if (x) pick.push(x); });
     }
@@ -150,11 +166,11 @@
       dset[row.d] = 1; var seen = {};
       (row.items || []).forEach(function (x, i) {
         var id, b;
-        if (ui.p === 'c29') {
+        if (ui.p !== 'mus') {
           if (!x.bid) return; var pk = row.d + (x.cid || x.bid + x.n); if (seen[pk]) return; seen[pk] = 1; id = x.bid;
-          b = m[id] || (m[id] = { name: x.b, en: '', url: 'https://www.29cm.co.kr/store/brand/' + id, score: 0, best: 999, prod: {}, days: {} });
+          b = m[id] || (m[id] = { name: x.b, en: '', url: PL[ui.p].brand(x), score: 0, best: 999, prod: {}, days: {} });
           b.score += 101 - x.r; b.best = Math.min(b.best, x.r); b.days[row.d] = 1;
-          var pr = b.prod[x.cid] || (b.prod[x.cid] = { n: x.n, cid: x.cid, img: x.img, r: x.r, s: 0 }); pr.s += 101 - x.r; pr.r = Math.min(pr.r, x.r);
+          var pr = b.prod[x.cid] || (b.prod[x.cid] = { n: x.n, cid: x.cid, img: x.img, r: x.r, s: 0, url: PL[ui.p].prod(x) }); pr.s += 101 - x.r; pr.r = Math.min(pr.r, x.r);
         } else {
           var r = i + 1; id = x[0];
           var lg = String(x[4] || ''), k = lg.indexOf('|');
@@ -179,23 +195,24 @@
     document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.p === ui.p); });
     document.querySelectorAll('#segCat button').forEach(function (b) { b.classList.toggle('on', b.dataset.v === ui.cat); });
     document.querySelectorAll('#segG button').forEach(function (b) { b.classList.toggle('on', b.dataset.v === ui.g); });
-    $('segCat').children[1].textContent = ui.p === 'c29' ? '잡화 (액세서리)' : '잡화 (소품)';
+    $('segCat').children[1].textContent = '잡화 (' + PL[ui.p].acc + ')';
+    $('segG').hidden = ui.p === 'zz';
     var sp = $('segPer'); sp.replaceChildren();
     PERS[ui.p].forEach(function (x) { var b = el('button', ui.per[ui.p] === x[0] ? 'on' : '', x[1]); b.type = 'button'; b.dataset.v = x[0]; sp.appendChild(b); });
     $('range').hidden = ui.per[ui.p] !== 'R';
     $('dFrom').value = ui.from; $('dTo').value = ui.to; $('dFrom').max = $('dTo').max = kstDay();
   }
   function whenLine(rows, list) {
-    var w = $('when'), per = ui.per[ui.p], cat = ui.cat === 'bag' ? '가방' : (ui.p === 'c29' ? '액세서리' : '소품');
-    var all = (days[ui.p] || []).filter(function (x) { return x.per === (ui.p === 'c29' ? 'D' : 'S'); }).map(function (x) { return x.d; }).sort();
-    var first = all[0];
-    if (ui.p === 'c29') {
-      if (per === 'R') w.textContent = '29CM 일간 베스트 ' + cat + ' 100위를 ' + fmtD(ui.from) + ' ~ ' + fmtD(ui.to) + ' 동안 날마다 더한 순위 · 자료 있는 날 ' + (list.nd || 0) + '일' + (first ? ' · ' + Number(first.slice(5, 7)) + '월 ' + Number(first.slice(8)) + '일부터 매일 아침 쌓여요' : '');
-      else w.textContent = '29CM 베스트 · ' + { M: '월간', W: '주간', D: '일간' }[per] + ' · 인기순 ' + cat + ' 상품 100위를 브랜드로 묶은 순위' + (rows[0] ? ' · ' + fmtAt(rows[0].at) + ' 기준' : '') + ' · 매일 아침 자동';
-    } else {
-      w.textContent = (per === 'R' ? '무신사 인기 브랜드 ' + cat + ' — ' + fmtD(ui.from) + ' ~ ' + fmtD(ui.to) + ' 안에 받아 둔 ' + (list.nd || 0) + '일치를 더한 순위' : '무신사 브랜드 메뉴 · ' + cat + ' · 인기 브랜드 100' + (rows[0] ? ' · ' + fmtAt(rows[0].at) + ' 기준' : ''))
-        + ' · 무신사는 기간별 순위를 주지 않고 자동 수집도 막아 두어, 새로 받으려면 Claude 에게 "무신사 순위 새로" 라고 해 주세요';
-    }
+    var w = $('when'), p = ui.p, per = ui.per[p], cat = ui.cat === 'bag' ? '가방' : PL[p].acc, nm = PL[p].name;
+    var all = (days[p] || []).filter(function (x) { return x.per === DAYPER[p]; }).map(function (x) { return x.d; }).sort(), first = all[0];
+    var from = fmtD(ui.from) + ' ~ ' + fmtD(ui.to), at = rows[0] ? ' · ' + fmtAt(rows[0].at) + ' 기준' : '', ask = ASK.replace('PLAT', nm);
+    var t;
+    if (p === 'c29') t = per === 'R' ? '29CM 일간 베스트 ' + cat + ' 100위를 ' + from + ' 동안 날마다 더한 순위 · 자료 있는 날 ' + (list.nd || 0) + '일' + (first ? ' · ' + Number(first.slice(5, 7)) + '월 ' + Number(first.slice(8)) + '일부터 매일 아침 쌓여요' : '')
+      : '29CM 베스트 · ' + { M: '월간', W: '주간', D: '일간' }[per] + ' · 인기순 ' + cat + ' 상품 100위를 브랜드로 묶은 순위' + at + ' · 매일 아침 자동';
+    else if (p === 'wc') t = (per === 'R' ? 'W컨셉 일간 베스트 ' + cat + ' 100위를 ' + from + ' 안에 받아 둔 ' + (list.nd || 0) + '일치 더한 순위' : 'W컨셉 베스트 · ' + { M: '월간', W: '주간', D: '일간' }[per] + ' · ' + cat + ' 상품 100위를 브랜드로 묶은 순위' + at) + ask;
+    else if (p === 'zz') t = (per === 'R' ? '지그재그 ' + cat + ' 인기순을 ' + from + ' 안에 받아 둔 ' + (list.nd || 0) + '일치 더한 순위' : '지그재그 ' + cat + ' · 인기순 상품(처음 뜨는 60여 개)을 쇼핑몰 · 브랜드로 묶은 순위' + at) + ' · 지그재그는 기간 · 성별 순위가 없어요' + ask;
+    else t = (per === 'R' ? '무신사 인기 브랜드 ' + cat + ' — ' + from + ' 안에 받아 둔 ' + (list.nd || 0) + '일치를 더한 순위' : '무신사 브랜드 메뉴 · ' + cat + ' · 인기 브랜드 100' + at) + ' · 무신사는 기간별 순위를 주지 않아요' + ask;
+    w.textContent = t;
   }
   function drawList(rows) {
     var out = $('out'), list = build(rows);
@@ -215,7 +232,7 @@
       if (x.excl) nm.appendChild(el('span', 'tag', '단독'));
       var meta = el('div', 'meta');
       function put(t, bold) { meta.appendChild(bold ? el('b', '', t) : document.createTextNode(t)); }
-      if (x.items) { put('100위 안 '); put(x.items.length + '개', 1); put(' · 최고 '); put(x.best + '위', 1); }
+      if (x.items) { put(ui.p === 'zz' ? '인기순 상위 안 ' : '100위 안 '); put(x.items.length + '개', 1); put(' · 최고 '); put(x.best + '위', 1); }
       else if (multi) { put('최고 '); put(x.best + '위', 1); }
       if (multi) { put(' · '); put(x.nd + '/' + list.nd + '일', 1); put(' 순위권'); }
       if (x.items && x.items[0]) put(' · ' + x.items[0].n);
@@ -224,8 +241,8 @@
       if (x.items) {
         var th = el('div', 'thumbs');
         x.items.slice(0, 4).forEach(function (it) {
-          var a = el('a'); a.href = 'https://www.29cm.co.kr/products/' + it.cid; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.title = it.n;
-          var im = el('img'); im.loading = 'lazy'; im.referrerPolicy = 'no-referrer'; im.alt = ''; im.src = it.img ? it.img + '?width=150' : ''; a.appendChild(im);
+          var a = el('a'); a.href = it.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.title = it.n;
+          var im = el('img'); im.loading = 'lazy'; im.referrerPolicy = 'no-referrer'; im.alt = ''; im.src = it.img ? it.img + PL[ui.p].th : ''; a.appendChild(im);
           a.appendChild(el('span', '', (multi ? '최고 ' : '') + it.r + '위')); th.appendChild(a);
         });
         row.appendChild(th);
