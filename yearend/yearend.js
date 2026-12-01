@@ -123,7 +123,7 @@ const GAMES=[
    make(){ return SPOT_SIZES.map(([rows,cols],i)=>{ const p=SPOT_PAIRS[i%SPOT_PAIRS.length], r=Math.floor(Math.random()*rows), c=Math.floor(Math.random()*cols); return {grid:{rows,cols,base:p[0],odd:p[1],r,c},a:String.fromCharCode(65+c)+(r+1)}; }); }},
   {id:'ox',type:'ox',icon:'⭕',title:'O/X 서바이벌',sub:'전원 기립 상식 대결',min:10,
    story:'틀리면 앉습니다. 끝까지 서 있으세요.',
-   rules:['전원 일어나서 머리 위로 O 또는 X를 만듭니다.','틀린 사람은 앉습니다.','끝까지 서 있는 사람 1명당 100점입니다.'],
+   rules:['전원 일어나서 화면 화살표가 가리키는 O 쪽 · X 쪽으로 이동합니다.','정답 공개 후 틀린 쪽에 선 사람은 앉습니다.','끝까지 서 있는 사람 1명당 100점입니다.'],
    props:'없음',score:'생존자 1명당 100점'},
   {id:'back',type:'turn',mode:'back',icon:'🙈',title:'등 돌려 스피드 퀴즈',sub:'한 명만 TV를 등지고',min:15,teamSec:160,pts:50,words:BACK_WORDS,
    story:'모두가 아는 답을 한 사람만 모릅니다.',
@@ -477,7 +477,7 @@ const START={
   prompt(g,s){ timerSet(s,(g.secs||20)*1000); return {step:'play',items:g.make(),i:0,show:false,win:{}}; },
   turn(g,s){ const order=[]; if(!g.pick) s.teams.forEach(t=>t.members.forEach(m=>order.push({t:t.id,m}))); s.timer=null; return {step:g.pick?'pick':'ready',words:shuffle(g.words),w:0,order,o:0,got:{},picks:{}}; },
   rps(g,s){ s.timer=null; return {step:'play',pan:0,n:0,at:0,hand:'',wins:[]}; },
-  ox(g,s){ const alive={}; s.teams.forEach(t=>alive[t.id]=t.members.length); timerSet(s,15000); return {step:'play',qs:shuffle(OX).slice(0,10),i:0,show:false,alive}; },
+  ox(g,s){ const alive={}; s.teams.forEach(t=>alive[t.id]=t.members.length); s.timer=null; return {step:'play',qs:shuffle(OX).slice(0,10),i:0,show:false,alive,set:false}; },   // set:false = 처음 인원 맞추는 중
   bomb(g,s){ s.timer=null; return {step:'play',topics:shuffle(BOMB_TOPICS).slice(0,5),r:0,turn:0,lit:false,litAt:0,fuseAt:0,boom:[]}; },
   ten(g,s){ s.timer=null; const R=Math.min(4,Math.max(...s.teams.map(t=>t.members.length))), order=[]; for(let r=0;r<R;r++) s.teams.forEach(t=>order.push({t:t.id,m:t.members[r%t.members.length],r})); return {step:'play',order,cur:0,phase:'ready',at:0,ms:{}}; },
   song(g,s){ s.timer=null; return {step:'play',items:songItems(),i:0,lv:0,play:null,show:false,win:{}}; },
@@ -707,14 +707,23 @@ function gRps(g,st){
     ${H()?`<div class="ye-hostbar"><button class="ye-btn ye-btn-primary ye-btn-lg" data-a="rGo" ${ph>=0&&!done?'disabled':''}>가위바위보!</button><span class="ye-hostlabel">이번 판 우승 팀</span>${teamButtons('rWin',t=>st.wins[st.pan]===t.id)}<button class="ye-btn" data-a="rNext" ${won?'':'disabled'}>${last?'결과 보기':'다음 판'}</button></div>`:''}
   </div>`;
 }
+/* 12-01 사장님 "화면에서 화살표를 지정해서 분류될 수 있게" — 진행자가 O 쪽 방향을 고르면 X 는 반대쪽. 'off' 는 예전처럼 머리 위로 O · X */
+const OX_AR={L:'←',R:'→',U:'↑',D:'↓'}, OX_OPP={L:'R',R:'L',U:'D',D:'U'}, OX_WORD={L:'왼쪽',R:'오른쪽',U:'앞쪽',D:'뒤쪽'};
+function oxMark(m,d,cls){ return `<span class="ye-ox-${m.toLowerCase()} ${cls} is-${d||'off'}">${d?`<i class="ye-ox-ar">${OX_AR[d]}</i>`:''}<b>${m}</b></span>`; }
 function gOx(g,st){
-  const q=st.qs[st.i], last=st.i===st.qs.length-1;
+  const q=st.qs[st.i], last=st.i===st.qs.length-1, setup=st.set===false, od=st.dir==='off'?'':(st.dir||'L'), xd=od?OX_OPP[od]:'';
+  const oc=st.show?(q[1]?'is-ans':'is-dim'):'', xc=st.show?(q[1]?'is-dim':'is-ans'):'';
+  const marks=od==='R'?oxMark('X',xd,xc)+oxMark('O',od,oc):oxMark('O',od,oc)+oxMark('X',xd,xc);
+  const dirTool=H()?`<div class="ye-ox-dir"><span class="ye-hostlabel">O 쪽 화살표</span>${['L','R','U','D','off'].map(d=>`<button class="ye-mini ${(st.dir||'L')===d?'is-on':''}" data-a="oDir" data-d="${d}" aria-pressed="${(st.dir||'L')===d}">${d==='off'?'끄기':OX_AR[d]+' '+OX_WORD[d]}</button>`).join('')}</div>`:'';
   return `<div class="ye-ox" data-key="o${st.i}">
     <div class="ye-quiz-top"><span class="ye-badge">문제 ${st.i+1} / ${st.qs.length}</span></div>
-    <h3 class="ye-q ye-center">${esc(q[0])}</h3>
-    <div class="ye-oxmarks"><span class="${st.show?(q[1]?'is-ans':'is-dim'):''}">O</span><span class="${st.show?(q[1]?'is-dim':'is-ans'):''}">X</span></div>
-    <div class="ye-alive">${S.teams.map(t=>`<div style="--tc:${color(t)}"><b>${esc(t.name)}</b><strong>${st.alive[t.id]}명</strong>${H()?`<em><button data-a="oAlive" data-t="${t.id}" data-d="-1" aria-label="${esc(t.name)} 1명 탈락">−</button><button data-a="oAlive" data-t="${t.id}" data-d="1" aria-label="${esc(t.name)} 1명 복귀">+</button></em>`:''}</div>`).join('')}</div>
-    ${H()?`<div class="ye-hostbar">${st.show?`<span class="ye-hostlabel">틀린 사람 수만큼 빼 주세요</span><button class="ye-btn ye-btn-primary" data-a="oNext">${last?'결과 보기':'다음 문제'}</button>`:`<span class="ye-hostlabel">진행자만 보임 · 정답 ${q[1]?'O':'X'}</span>${timerTools()}<button class="ye-btn ye-btn-primary" data-a="oShow">정답 공개</button>`}${last?'':'<button class="ye-link" data-a="oEnd">여기서 끝내기</button>'}</div>`:''}
+    <h3 class="ye-q ye-center">${setup?'참가 인원을 확인하고 있습니다':esc(q[0])}</h3>
+    <div class="ye-oxmarks ${od?'has-dir':''}">${marks}</div>
+    ${od?`<p class="ye-ox-guide">O 는 <b>${OX_AR[od]} ${OX_WORD[od]}</b> · X 는 <b>${OX_AR[xd]} ${OX_WORD[xd]}</b>으로 이동</p>`:''}
+    <div class="ye-alive">${S.teams.map(t=>`<div style="--tc:${color(t)}"><b>${esc(t.name)}</b><strong>${st.alive[t.id]}명</strong>${H()&&(setup||st.show)?`<em><button data-a="oAlive" data-t="${t.id}" data-d="-1" aria-label="${esc(t.name)} 1명 탈락">−</button><button data-a="oAlive" data-t="${t.id}" data-d="1" aria-label="${esc(t.name)} 1명 복귀">+</button></em>`:''}</div>`).join('')}</div>
+    ${dirTool}
+    ${H()&&setup?`<div class="ye-hostbar"><span class="ye-hostlabel">팀별 서 있는 인원을 맞춘 뒤 확정하세요 — 확정하면 문제 중에는 인원 칸이 숨겨집니다</span><button class="ye-btn ye-btn-primary" data-a="oSet">인원 확정 · 첫 문제</button></div>`:''}
+    ${H()&&!setup?`<div class="ye-hostbar">${st.show?`<span class="ye-hostlabel">틀린 사람 수만큼 빼 주세요</span><button class="ye-btn ye-btn-primary" data-a="oNext">${last?'결과 보기':'다음 문제'}</button>`:`<span class="ye-hostlabel">진행자만 보임 · 정답 ${q[1]?'O':'X'}</span>${timerTools()}<button class="ye-btn ye-btn-primary" data-a="oShow">정답 공개</button>`}${last?'':'<button class="ye-link" data-a="oEnd">여기서 끝내기</button>'}</div>`:''}
   </div>`;
 }
 function bombBoomed(st){ return st.lit&&Date.now()>=st.fuseAt; }
@@ -1298,6 +1307,8 @@ const A={
   rWin(el){ const t=el.dataset.t; commit(s=>{ const st=s.g[s.cur.id]; st.wins[st.pan]=st.wins[st.pan]===t?null:t; setFx(s,st.wins[st.pan]?'ding':'pass'); }); },
   rNext(){ commit(s=>{ const st=s.g[s.cur.id]; if(st.pan<2){ st.pan++; st.n=0; st.at=0; st.hand=''; } else st.step='result'; }); },
   /* O/X */
+  oSet(){ commit(s=>{ const st=s.g[s.cur.id]; st.set=true; st.show=false; timerSet(s,15000); }); },
+  oDir(el){ const d=el.dataset.d; if(!OX_AR[d]&&d!=='off') return; commit(s=>{ s.g[s.cur.id].dir=d; }); },
   oShow(){ commit(s=>{ s.g[s.cur.id].show=true; s.timer=null; setFx(s,'reveal'); }); },
   oAlive(el){ const t=el.dataset.t, d=+el.dataset.d; commit(s=>{ const st=s.g[s.cur.id], max=teamById(t).members.length; st.alive[t]=Math.min(max,Math.max(0,st.alive[t]+d)); }); },
   oNext(){ commit(s=>{ const st=s.g[s.cur.id]; if(st.i+1<st.qs.length){ st.i++; st.show=false; timerSet(s,15000); } else { st.step='result'; s.timer=null; } }); },
