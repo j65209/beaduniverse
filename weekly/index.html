@@ -110,6 +110,17 @@
   .note-h .btn svg { width: 14px; height: 14px }
   .note .memo { min-height: 420px; padding: 8px 10px; font-size: 14.5px }
 
+  /* ── 직원별 회의 메모 (2026-12-01 사장님 "주간 회의록에 직원들 이름 회의 메모 칸 만들어줘") ── */
+  .ppl { margin-top: 16px }
+  .ppl-h { display: flex; align-items: baseline; gap: 8px; margin: 0 2px 10px }
+  .ppl-h b { font-size: 15.5px; font-weight: 800 }
+  .ppl-h span { font-size: 12px; color: var(--t3) }
+  .ppl-g { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; align-items: start }
+  .ppl-g .note .memo { min-height: 160px }
+  .pn label em { font-style: normal; font-weight: 600; font-size: 11.5px; color: var(--t2); background: var(--soft); border-radius: 6px; padding: 1px 6px }
+  .pn.me { border-color: var(--text) }
+  .pn label i { font-style: normal; font-weight: 700; font-size: 11px; color: #fff; background: var(--text); border-radius: 6px; padding: 1px 6px }
+
   .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 500; background: #0f172a; color: #fff; padding: 10px 16px; border-radius: 10px;
     font-size: 13px; font-weight: 600; box-shadow: 0 8px 24px rgba(15, 23, 42, .25); max-width: calc(100vw - 32px) }
   .toast.err { background: var(--red) }
@@ -137,6 +148,8 @@
     .main { padding: 12px 10px 40px }
     .notes { grid-template-columns: 1fr }
     .note .memo { min-height: 240px; font-size: 16px }   /* 아이폰이 칸을 누를 때 화면을 키우지 않게 16px */
+    .ppl-g { grid-template-columns: 1fr }
+    .ppl-g .note .memo { min-height: 120px }
     .save-st { display: none }
     .save-st.err { display: inline }
     #copyBtn span { display: none }
@@ -180,6 +193,10 @@
       <div class="note"><div class="note-h"><label for="mDec">결정 · 할 일</label><button type="button" class="btn sm" data-pic="decisions"></button></div>
         <textarea id="mDec" placeholder="- 이름: 할 일" maxlength="50000"></textarea></div>
     </div>
+    <section class="ppl" aria-label="직원별 회의 메모">
+      <div class="ppl-h"><b>직원별 회의 메모</b><span>내 이름 칸에 적어요 · 바로 저장</span></div>
+      <div class="ppl-g" id="pplGrid"></div>
+    </section>
   </main>
 </div>
 <div class="toast" id="toast" hidden></div>
@@ -330,12 +347,18 @@
      0.7초 뒤 저절로 저장. 주마다 따로 들고 있어서(EST) 저장하는 사이 다른 주로 옮겨도 글이 섞이거나 빠지지 않는다.
      아직 못 보낸 글은 이 브라우저에도 적어 둔다(DRAFT_KEY) — 저장 전에 창이 닫혀도 다음에 열 때 이어서 저장 */
   const FEL = {notes: 'mNotes', decisions: 'mDec'};
+  // 직원별 메모 = 칸 이름 'p:이름' → 저장소 people jsonb {이름: 글}. 나머지는 두 칸과 똑같이 저장 · 합치기
+  const isP = f => f.slice(0, 2) === 'p:';
+  const isF = f => Object.prototype.hasOwnProperty.call(FEL, f) || (isP(f) && f.length > 2 && f.length <= 42);
+  const peopleOf = r => (r && r.people && typeof r.people === 'object' && !Array.isArray(r.people) ? r.people : {});
+  const getF = (r, f) => { if (isP(f)) { const v = peopleOf(r)[f.slice(2)]; return typeof v === 'string' ? v : ''; } return (r && r[f]) || ''; };
+  function fv(e, f) { if (!(f in e.val)) { const v = getF(rowOf(e.wk), f); e.base[f] = e.val[f] = v; } return e.val[f]; }
   const EST = new Map();   // 주 → {wk, base, val, dirty, saving, again, timer, retryT, fail}
   const isDirty = e => Object.keys(e.dirty).length > 0;
   function est(wk) {
     let e = EST.get(wk);
     if (!e) {
-      const m = rowOf(wk) || {}, t = {notes: m.notes || '', decisions: m.decisions || ''};
+      const m = rowOf(wk), t = {notes: getF(m, 'notes'), decisions: getF(m, 'decisions')};
       e = {wk, base: Object.assign({}, t), val: Object.assign({}, t), dirty: {}, saving: false, again: false, timer: 0, retryT: 0, fail: 0};
       EST.set(wk, e);
     }
@@ -353,18 +376,18 @@
     const d = drafts();
     Object.keys(d).filter(isDay).forEach(wk => {
       const e = est(wk), x = d[wk] || {};
-      Object.keys(FEL).forEach(f => { if (x.val && typeof x.val[f] === 'string') { e.base[f] = (x.base && x.base[f]) || ''; e.val[f] = x.val[f]; e.dirty[f] = true; } });
+      Object.keys(x.val || {}).filter(isF).forEach(f => { if (typeof x.val[f] === 'string') { e.base[f] = (x.base && x.base[f]) || ''; e.val[f] = x.val[f]; e.dirty[f] = true; } });
       if (isDirty(e)) saveText(e);
     });
   }
   // 칸 = 글 + 사진 (../meeting/shots.js memo, 2026-11-24 사장님 "회의메모에도 이미지 추가해서 자유롭게 크게 조절"). 사진은 글 속에 한 줄 표시로 저장돼 합치기 · 되돌리기 · 복사가 그대로 된다
-  const ED = {}, EDS = () => Object.keys(FEL).map(f => ED[f]).filter(Boolean);
+  const ED = {}, EDS = () => Object.values(ED).filter(Boolean);
   MtgShots.init({url: SB_URL, key: SB_KEY, toast});
   const COLS = MtgShots.columns(document.querySelector('.notes'), () => [ED.notes, ED.decisions]);
   const PIC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.7"/><path d="M4 17l5-4.5 3.5 3 3-2.5 4.5 4"/></svg>';
-  Object.keys(FEL).forEach((f, i) => {
-    ED[f] = MtgShots.memo($(FEL[f]), Object.assign(COLS.opts(i), {
-      label: f === 'notes' ? '회의 메모' : '결정 · 할 일',
+  function makeEd(f, ta, label, extra, btn) {
+    ED[f] = MtgShots.memo(ta, Object.assign(extra || {}, {
+      label,
       onInput: () => {
         const e = est(S.wk);
         e.val[f] = ED[f].value; e.dirty[f] = true;
@@ -375,11 +398,57 @@
       onHeld: () => { const e = est(S.wk); if (!e.dirty[f]) e.base[f] = e.val[f] = ED[f].value; },
       onBlur: () => { const e = est(S.wk); if (isDirty(e)) saveText(e); },
     }));
-    const b = document.querySelector(`[data-pic="${f}"]`);
-    b.innerHTML = PIC + ' 이미지 넣기';
-    b.addEventListener('mousedown', ev => ev.preventDefault());   // 적던 커서 자리를 잃지 않게
-    b.addEventListener('click', () => ED[f].pick());
-  });
+    btn.innerHTML = PIC + ' 이미지 넣기';
+    btn.addEventListener('mousedown', ev => ev.preventDefault());   // 적던 커서 자리를 잃지 않게
+    btn.addEventListener('click', () => ED[f].pick());
+  }
+  Object.keys(FEL).forEach((f, i) => makeEd(f, $(FEL[f]), f === 'notes' ? '회의 메모' : '결정 · 할 일', COLS.opts(i), document.querySelector(`[data-pic="${f}"]`)));
+
+  /* ── 직원별 칸 ── 오피스 직원 명단(업무일지 · 조직도와 같은 기준)에서 대표 · 벤더를 뺀 사람. 퇴사(숨김)한 사람도 그 주에 적은 글이 있으면 그 주에는 보인다 */
+  const BASE_STAFF = [   // 오피스 index.html STAFF (color) — 새 직원 staff_added · 부서 이동 staff_dept_overrides · 숨김 staff_hidden 은 저장소에서
+    {name: '김수민', color: 'mkt'}, {name: '이승원', color: 'mkt'}, {name: '박규현', color: 'mkt'}, {name: '지희선', color: 'mkt'},
+    {name: '정신혜', color: 'share'}, {name: '김채원', color: 'md2'},
+    {name: '김성군', color: 'logi'}, {name: '전준호', color: 'logi'}, {name: '이소영', color: 'logi'},
+  ];
+  const TEAM = [['mkt', '마케팅'], ['design', '디자인'], ['md2', 'MD'], ['share', 'CS'], ['logi', '물류']];
+  const EXCLUDE = new Set(['조혜인', '김완성']);   // 벤더 (마케팅 회의록과 같음)
+  let STAFF = BASE_STAFF.map(x => ({name: x.name, team: x.color}));
+  async function loadStaff() {
+    const col = new Map(BASE_STAFF.map(s => [s.name, s.color])), order = BASE_STAFF.map(s => s.name);
+    try {
+      const [added, ovr, hid] = await Promise.all([
+        rest('staff_added?select=name,color&order=created_at.asc'),
+        rest('staff_dept_overrides?select=staff_name,color'),
+        rest('staff_hidden?select=staff_name'),
+      ]);
+      (added || []).forEach(r => { if (r.name && !col.has(r.name)) { col.set(r.name, r.color); order.push(r.name); } });
+      (ovr || []).forEach(r => { if (r.staff_name && r.color && col.has(r.staff_name)) col.set(r.staff_name, r.color); });
+      (hid || []).forEach(r => col.delete(r.staff_name));
+    } catch (e) { console.warn('staff', e); }
+    const rank = t => { const i = TEAM.findIndex(x => x[0] === t); return i < 0 ? 99 : i; };
+    STAFF = order.filter(n => col.has(n) && col.get(n) !== 'ceo' && !EXCLUDE.has(n)).map((n, i) => ({name: n, team: col.get(n), i}))
+      .sort((a, b) => rank(a.team) - rank(b.team) || a.i - b.i);
+  }
+  const E = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+  function weekPeople(wk) {   // 명단 + 그 주에 글이 있는데 명단에 없는 사람(퇴사 등)
+    const e = est(wk), list = STAFF.slice(), has = new Set(list.map(x => x.name));
+    const extra = new Set(Object.keys(peopleOf(rowOf(wk))));
+    Object.keys(e.val).filter(isP).forEach(f => extra.add(f.slice(2)));
+    extra.forEach(n => { if (!has.has(n) && fv(e, 'p:' + n).trim()) { list.push({name: n, team: ''}); has.add(n); } });
+    return list;
+  }
+  let pplKey = '';
+  function renderPeople() {
+    const list = weekPeople(S.wk), key = list.map(x => x.name + '/' + x.team).join('|') + '#' + (ME() || '');
+    if (key === pplKey) return;
+    pplKey = key;
+    Object.keys(ED).filter(isP).forEach(f => delete ED[f]);
+    const me = ME(), tn = t => (TEAM.find(x => x[0] === t) || [])[1] || '';
+    const g = $('pplGrid');
+    g.innerHTML = list.map((x, i) => `<div class="note pn${x.name === me ? ' me' : ''}"><div class="note-h"><label for="pm${i}">${E(x.name)}${tn(x.team) ? ` <em>${tn(x.team)}</em>` : ''}${x.name === me ? ' <i>나</i>' : ''}</label><button type="button" class="btn sm"></button></div>
+        <textarea id="pm${i}" placeholder="이번 주 회의 메모" maxlength="20000"></textarea></div>`).join('');
+    list.forEach((x, i) => { const card = g.children[i]; makeEd('p:' + x.name, card.querySelector('textarea'), x.name + ' 회의 메모', {}, card.querySelector('.btn')); });
+  }
   // 칸 밖에 놓아도 사진이 화면을 덮어 열리지 않게
   const dtFiles = ev => !!ev.dataTransfer && [...(ev.dataTransfer.types || [])].includes('Files');
   document.addEventListener('dragover', ev => { if (dtFiles(ev)) { ev.preventDefault(); ev.dataTransfer.dropEffect = 'none'; } });
@@ -391,16 +460,19 @@
     ev.preventDefault(); ED.notes.addFiles(fs);
   });
   function setField(f, v) { ED[f].value = v || ''; }
-  function paintText() { const e = est(S.wk); Object.keys(FEL).forEach(f => setField(f, e.val[f])); COLS.layout(); setSt(isDirty(e) ? 'saving' : ''); }
+  function paintText() { const e = est(S.wk); renderPeople(); Object.keys(ED).forEach(f => setField(f, fv(e, f))); COLS.layout(); setSt(isDirty(e) ? 'saving' : ''); }
   // 기준본 = 화면에 실제로 들어간 글. 한글 조합 중이면 남의 글이 나중에 들어가는데, 먼저 '본 것'으로 치면 다음 저장에서 그 줄이 지워진다 (2026-11-25)
   function adopt(e, f, v) {
-    if (S.wk !== e.wk) { e.base[f] = e.val[f] = v || ''; return; }
+    if (S.wk !== e.wk || !ED[f]) { e.base[f] = e.val[f] = v || ''; if (S.wk === e.wk && isP(f) && (v || '').trim()) paintText(); return; }
     setField(f, v); e.base[f] = e.val[f] = ED[f].value;
   }
   function syncFields(r) {   // 다른 PC 에서 고친 것 — 내가 고치는 중인 칸은 그대로 두고 저장할 때 합친다
     const wk = isDay(r.day) ? weekOf(r.day) : '', e = EST.get(wk);
     if (!e || r.deleted_at) return;
-    Object.keys(FEL).forEach(f => { if (e.dirty[f]) return; adopt(e, f, r[f]); });
+    const fs = new Set(Object.keys(FEL));
+    Object.keys(peopleOf(r)).forEach(n => fs.add('p:' + n));
+    Object.keys(e.val).filter(isP).forEach(f => fs.add(f));
+    fs.forEach(f => { if (e.dirty[f]) return; adopt(e, f, getF(r, f)); });
   }
   function merge3(base, mine, theirs) {
     base = base || ''; mine = mine || ''; theirs = theirs || '';
@@ -438,13 +510,18 @@
       let srv = await ensureRow(e.wk);
       for (let tries = 0; tries < 4 && !ok; tries++) {
         const body = {updated_by: ME()}, sent = {};
-        fs.forEach(f => { sent[f] = e.val[f]; body[f] = MtgShots.mergeFix(merge3(e.base[f], sent[f], srv[f]), sent[f]).slice(0, 50000); });
+        fs.forEach(f => {
+          sent[f] = e.val[f];
+          const v = MtgShots.mergeFix(merge3(e.base[f], sent[f], getF(srv, f)), sent[f]).slice(0, isP(f) ? 20000 : 50000);
+          if (isP(f)) { if (!body.people) body.people = Object.assign({}, peopleOf(srv)); if (v) body.people[f.slice(2)] = v; else delete body.people[f.slice(2)]; }
+          else body[f] = v;
+        });
         const r = await rest(`${T}?id=eq.${srv.id}&updated_at=eq.${encodeURIComponent(srv.updated_at)}`, {method: 'PATCH', headers: RET, body: JSON.stringify(body)});
         if (r && r.length) {
           const row = r[0];
           takeRow(row);
           fs.forEach(f => {
-            if (e.val[f] === sent[f]) { delete e.dirty[f]; adopt(e, f, row[f]); }
+            if (e.val[f] === sent[f]) { delete e.dirty[f]; adopt(e, f, getF(row, f)); }
             else e.base[f] = sent[f];   // 보내는 사이 더 적음 — 다음 저장은 '보낸 글' 기준으로 합친다
           });
           ok = true;
@@ -486,6 +563,8 @@
     const out = [`[${weekName(S.wk)} · ${range(S.wk)}] 주간 회의`];
     if (notes) out.push('', '■ 회의 메모', MtgShots.plain(notes));
     if (dec) out.push('', '■ 결정 · 할 일', MtgShots.plain(dec));
+    const pp = weekPeople(S.wk).map(x => [x.name, fv(e, 'p:' + x.name).trim()]).filter(x => x[1]);
+    if (pp.length) { out.push('', '■ 직원별 메모'); pp.forEach(([n, t]) => out.push('', '▸ ' + n, MtgShots.plain(t))); }
     const txt = out.join('\n');
     try { await navigator.clipboard.writeText(txt); toast('복사했어요 — 카톡에 붙여 넣으면 돼요'); }
     catch (err) {
@@ -529,7 +608,7 @@
     // 못 불러온 채로 적으면 빈 글로 덮을 수 있으니, 다 읽을 때까지 칸을 잠가 둔다
     EDS().forEach(x => { x.disabled = true; });
     for (let n = 0; ; n++) {
-      try { await loadAll(); break; }
+      try { await Promise.all([loadAll(), n === 0 ? loadStaff() : null]); break; }
       catch (e) { console.warn('load', e); if (n === 0) toast('회의록을 못 불러왔어요 — 다시 해 볼게요', true); await new Promise(r => setTimeout(r, Math.min(2000 * (n + 1), 15000))); }
     }
     EDS().forEach(x => { x.disabled = false; });
