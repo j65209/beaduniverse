@@ -58,6 +58,13 @@
   .card h2 { margin: 0 0 12px; font-size: 14px; font-weight: 800; display: flex; align-items: center; gap: 10px; flex-wrap: wrap }
   .card h2 .sub { font-size: 12px; font-weight: 500; color: var(--t3) }
   .card h2 .seg { margin-left: auto }
+  .pbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap }
+  .pbar .seg button { height: 32px }
+  .dates { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--t2) }
+  .dates input { height: 32px; border: 1px solid var(--line); border-radius: 8px; padding: 0 8px; background: #fff; font-variant-numeric: tabular-nums }
+  .pinfo { font-size: 12px; color: var(--t3); margin-left: auto }
+  .kpi .d { font-size: 11.5px; font-weight: 700; margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: var(--bg); color: var(--t2); vertical-align: 4px }
+  .kpi .d.down { color: var(--red) }
   .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px }
   .kpi { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px }
   .kpi .l { font-size: 12px; color: var(--t3); font-weight: 600 }
@@ -88,6 +95,7 @@
   @media (max-width: 860px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
   /* 휴대폰: 표를 옆으로 밀지 않고 줄마다 2층으로 접는다 */
   @media (max-width: 640px) {
+    .pbar .seg { flex-wrap: wrap } .pinfo { margin-left: 0; width: 100% }
     main { padding: 10px 10px 30px; gap: 10px } .card { padding: 12px } .kpi { padding: 12px } .kpi .roas { font-size: 24px }
     .top { padding: 8px 10px; gap: 8px }
     table.fold thead { display: none }
@@ -118,18 +126,23 @@
   <div class="stamp" id="stamp">불러오는 중…</div>
 </header>
 <main id="app" hidden>
+  <div class="pbar">
+    <span class="seg" id="quick"><button data-v="0">오늘</button><button data-v="1">어제</button><button data-v="7">7일</button><button data-v="30" class="on">30일</button><button data-v="90">90일</button><button data-v="365">1년</button><button data-v="all">전체</button></span>
+    <span class="dates"><input type="date" id="from" aria-label="시작일"> ~ <input type="date" id="to" aria-label="끝일"></span>
+    <span class="pinfo" id="pinfo"></span>
+  </div>
   <div class="kpis" id="kpis"></div>
   <section class="card">
-    <h2>하루씩 흐름 <span class="sub" id="dayNote"></span><span class="seg" id="rangeSeg"><button data-v="30" class="on">30일</button><button data-v="90">90일</button></span></h2>
+    <h2>흐름 <span class="sub" id="dayNote"></span></h2>
     <svg class="chart" id="chart" role="img" aria-label="하루 광고비와 전환매출"></svg>
     <div class="legend"><span><i style="background:var(--soft)"></i>광고비</span><span><i style="background:var(--ink)"></i>전환매출</span></div>
   </section>
   <section class="card">
-    <h2>캠페인 <span class="sub">지금 있는 캠페인</span><span class="seg" id="campSeg"><button data-v="last7" class="on">7일</button><button data-v="last30">30일</button><button data-v="yesterday">어제</button><button data-v="today">오늘</button></span></h2>
+    <h2>캠페인 <span class="sub" id="campNote">고른 기간</span></h2>
     <table class="fold" id="campTbl"></table>
   </section>
   <section class="card">
-    <h2>월별 <span class="sub">최근 24개월 · 지운 캠페인 포함</span></h2>
+    <h2>월별 <span class="sub" id="monNote">지운 캠페인 포함</span></h2>
     <table class="fold" id="monTbl"></table>
   </section>
   <p class="note" id="basis"></p>
@@ -145,7 +158,7 @@
   const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* noop */ } };
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const S = { d: null, range: 30, camp: 'last7' };
+  const S = { d: null, from: '', to: '', q: '30' };
 
   /* ── 숫자 ── */
   const won = n => Math.round(Number(n) || 0).toLocaleString('ko-KR') + '원';
@@ -168,66 +181,101 @@
     return r.json();
   }
 
+  /* ── 기간 ── (네이버가 주는 최대 = 최근 730일, 오늘은 지금까지) */
+  const F = ['imp', 'clk', 'spend', 'conv', 'convAmt'];
+  const todayK = () => new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10);
+  const addD = (k, n) => new Date(Date.parse(k + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+  const spanDays = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5) + 1;
+  const zero = () => ({ imp: 0, clk: 0, spend: 0, conv: 0, convAmt: 0 });
+  const minK = () => S.d.since || (S.d.days[0] || {}).date || todayK();
+  function setQuick(v) {
+    const t = todayK(); S.q = v;
+    if (v === 'all') { S.from = minK(); S.to = t; }
+    else if (v === '0') { S.from = S.to = t; }
+    else if (v === '1') { S.from = S.to = addD(t, -1); }
+    else { S.to = addD(t, -1); S.from = addD(S.to, -(+v - 1)); }
+    if (S.from < minK()) S.from = minK();
+  }
+  function sumDays(a, b) { const o = zero(); for (const x of S.d.days || []) if (x.date >= a && x.date <= b) F.forEach(k => o[k] += x[k] || 0); return o; }
+  function sumCamp(c, a, b) { const o = zero(); for (const [k, v] of Object.entries(c.days || {})) if (k >= a && k <= b) F.forEach((f, i) => o[f] += v[i] || 0); return o; }
+  const label = () => { const n = spanDays(S.from, S.to); return S.from === S.to ? (S.from === todayK() ? '오늘' : S.from) : `${S.from} ~ ${S.to} (${n}일)`; };
+
   /* ── 그리기 ── */
   function kpis() {
-    const d = S.d;
-    const box = (l, x) => `<div class="kpi"><div class="l">${l}</div><div class="roas${isLow(x) ? ' low' : ''}">${roasTxt(x)}<small>ROAS</small></div>
+    const d = S.d, cur = sumDays(S.from, S.to), n = spanDays(S.from, S.to);
+    const pTo = addD(S.from, -1), pFrom = addD(pTo, -(n - 1)), prev = sumDays(pFrom, pTo);
+    let dh = '';
+    const rc = roasOf(cur), rp = roasOf(prev);
+    if (rc != null && rp != null && rp > 0) { const pct = Math.round((rc - rp) / rp * 100); dh = `<span class="d${pct < 0 ? ' down' : ''}">${pct === 0 ? '같음' : (pct > 0 ? '▲ ' : '▼ ') + Math.abs(pct) + '%'}</span>`; }
+    const box = (l, x, extra) => `<div class="kpi"><div class="l">${l}</div><div class="roas${isLow(x) ? ' low' : ''}">${roasTxt(x)}<small>ROAS</small>${extra || ''}</div>
       <dl><dt>광고비</dt><dd>${won(x.spend)}</dd><dt>전환매출</dt><dd>${won(x.convAmt)}</dd><dt>클릭</dt><dd>${cnt(x.clk)}</dd><dt>전환</dt><dd>${cnt(x.conv)}</dd></dl></div>`;
-    $('kpis').innerHTML = box('오늘 (지금까지)', d.today || {}) + box('어제', d.yesterday || {}) + box('지난 7일', d.last7 || {}) + box('지난 30일', d.last30 || {});
+    $('kpis').innerHTML = box('고른 기간', cur, dh) + box(`바로 앞 ${n}일 (${pFrom.slice(5).replace('-', '/')}~${pTo.slice(5).replace('-', '/')})`, prev) + box('오늘 (지금까지)', d.today || {}) + box('어제', d.yesterday || {});
   }
   function chart() {
     const svg = $('chart'), W = svg.clientWidth || 800, H = 220, P = { l: 44, r: 8, t: 10, b: 22 };
-    const end = new Date(Date.now() + 9 * 36e5), days = [];
-    const map = new Map((S.d.days || []).map(x => [x.date, x]));
-    for (let i = S.range - 1; i >= 0; i--) { const k = new Date(end - i * 864e5).toISOString().slice(0, 10); days.push(map.get(k) || { date: k, spend: 0, convAmt: 0, clk: 0, conv: 0 }); }
+    const map = new Map((S.d.days || []).map(x => [x.date, x])), n = spanDays(S.from, S.to);
+    const unit = n > 400 ? 'm' : n > 120 ? 'w' : 'd';   // 길면 주 · 월로 묶음
+    const buckets = new Map();
+    for (let k = S.from; k <= S.to; k = addD(k, 1)) {
+      const key = unit === 'm' ? k.slice(0, 7) : unit === 'w' ? addD(k, -((new Date(k + 'T00:00:00Z').getUTCDay() + 6) % 7)) : k;
+      const b = buckets.get(key) || Object.assign(zero(), { date: key }); const x = map.get(k); if (x) F.forEach(f => b[f] += x[f] || 0); buckets.set(key, b);
+    }
+    const days = [...buckets.values()];
     const max = Math.max(1, ...days.map(x => Math.max(x.spend, x.convAmt)));
     const iw = W - P.l - P.r, ih = H - P.t - P.b, bw = iw / days.length;
     const y = v => P.t + ih - (v / max) * ih;
+    const lab = k => unit === 'm' ? `${k.slice(2, 4)}.${+k.slice(5, 7)}` : `${+k.slice(5, 7)}/${+k.slice(8)}`;
     let g = '';
     for (let k = 0; k <= 4; k++) { const v = max * k / 4, yy = y(v); g += `<line x1="${P.l}" x2="${W - P.r}" y1="${yy}" y2="${yy}" stroke="#eef1f5"/><text x="${P.l - 6}" y="${yy + 4}" text-anchor="end" font-size="10.5" fill="#8793a5">${short(v)}</text>`; }
-    days.forEach((x, i) => { const h = ih - (y(x.spend) - P.t); if (x.spend > 0) g += `<rect x="${P.l + i * bw + bw * .15}" y="${y(x.spend)}" width="${Math.max(1, bw * .7)}" height="${Math.max(0, h)}" rx="1.5" fill="#cbd5e1"/>`; });
-    const pts = days.map((x, i) => `${(P.l + i * bw + bw / 2).toFixed(1)},${y(x.convAmt).toFixed(1)}`).join(' ');
-    g += `<polyline points="${pts}" fill="none" stroke="#0f172a" stroke-width="1.8" stroke-linejoin="round"/>`;
-    const step = Math.ceil(days.length / 6);
-    days.forEach((x, i) => { if (i % step === 0 || i === days.length - 1) g += `<text x="${P.l + i * bw + bw / 2}" y="${H - 6}" text-anchor="middle" font-size="10.5" fill="#8793a5">${+x.date.slice(5, 7)}/${+x.date.slice(8)}</text>`; });
-    g += `<rect x="${P.l}" y="${P.t}" width="${iw}" height="${ih}" fill="transparent" id="hit"/>`;
+    days.forEach((x, i) => { if (x.spend > 0) g += `<rect x="${P.l + i * bw + bw * .15}" y="${y(x.spend)}" width="${Math.max(1, bw * .7)}" height="${Math.max(0, P.t + ih - y(x.spend))}" rx="1.5" fill="#cbd5e1"/>`; });
+    if (days.length > 1) g += `<polyline points="${days.map((x, i) => `${(P.l + i * bw + bw / 2).toFixed(1)},${y(x.convAmt).toFixed(1)}`).join(' ')}" fill="none" stroke="#0f172a" stroke-width="1.8" stroke-linejoin="round"/>`;
+    else g += days.map((x, i) => `<circle cx="${P.l + i * bw + bw / 2}" cy="${y(x.convAmt)}" r="3.5" fill="#0f172a"/>`).join('');
+    const step = Math.ceil(days.length / 7);
+    days.forEach((x, i) => { if (i % step === 0 || i === days.length - 1) g += `<text x="${P.l + i * bw + bw / 2}" y="${H - 6}" text-anchor="middle" font-size="10.5" fill="#8793a5">${lab(x.date)}</text>`; });
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = g;
-    const tip = $('tip');
+    const tip = $('tip'), uName = { d: '', w: ' 주', m: '' }[unit];
     svg.onmousemove = e => {
       const b = svg.getBoundingClientRect(), i = Math.floor(((e.clientX - b.left) * (W / b.width) - P.l) / bw);
       const x = days[i]; if (!x) { tip.hidden = true; return; }
-      tip.innerHTML = `<b>${x.date}</b><br>광고비 ${won(x.spend)}<br>전환매출 ${won(x.convAmt)}<br>ROAS ${roasTxt(x)} · 클릭 ${cnt(x.clk)}`;
+      tip.innerHTML = `<b>${unit === 'm' ? x.date.replace('-', '년 ') + '월' : x.date + uName}</b><br>광고비 ${won(x.spend)}<br>전환매출 ${won(x.convAmt)}<br>ROAS ${roasTxt(x)} · 클릭 ${cnt(x.clk)}`;
       tip.hidden = false; tip.style.left = Math.min(e.clientX + 12, innerWidth - 190) + 'px'; tip.style.top = (e.clientY + 12) + 'px';
     };
     svg.onmouseleave = () => { tip.hidden = true; };
-    const sum = days.reduce((o, x) => ({ spend: o.spend + x.spend, convAmt: o.convAmt + x.convAmt }), { spend: 0, convAmt: 0 });
-    $('dayNote').textContent = `${S.range}일 합계 광고비 ${won(sum.spend)} · ROAS ${roasTxt(sum)}`;
+    $('dayNote').textContent = { d: '하루씩', w: '주씩 묶음', m: '달씩 묶음' }[unit];
   }
   function camps() {
-    const list = (S.d.campaigns || []).slice().sort((a, b) => ((b[S.camp] || {}).spend || 0) - ((a[S.camp] || {}).spend || 0));
+    const list = (S.d.campaigns || []).map(c => ({ c, x: sumCamp(c, S.from, S.to) })).filter(r => !r.c.deleted || r.x.spend > 0 || r.x.clk > 0).sort((a, b) => b.x.spend - a.x.spend);
     const head = '<thead><tr><th>캠페인</th><th>광고비</th><th>전환매출</th><th>ROAS</th><th>클릭</th><th>클릭당</th><th>전환</th></tr></thead>';
-    const rows = list.map(c => { const x = c[S.camp] || {}; return `<tr class="${x.spend > 0 ? '' : 'zero'}"><td><span class="nm">${esc(c.name)}</span><span class="ty">${esc(c.type)}</span>${c.on ? '' : '<span class="off">꺼짐</span>'}</td>
-      <td data-l="광고비">${won(x.spend)}</td><td data-l="전환매출">${won(x.convAmt)}</td><td data-l="ROAS" class="${isLow(x) ? 'low' : ''}">${roasTxt(x)}</td><td data-l="클릭">${cnt(x.clk)}</td><td data-l="클릭당">${cpc(x)}</td><td data-l="전환">${cnt(x.conv)}</td></tr>`; }).join('');
+    const rows = list.map(({ c, x }) => `<tr class="${x.spend > 0 ? '' : 'zero'}"><td><span class="nm">${esc(c.name)}</span><span class="ty">${esc(c.type)}</span>${c.deleted ? '<span class="off">지움</span>' : c.on ? '' : '<span class="off">꺼짐</span>'}</td>
+      <td data-l="광고비">${won(x.spend)}</td><td data-l="전환매출">${won(x.convAmt)}</td><td data-l="ROAS" class="${isLow(x) ? 'low' : ''}">${roasTxt(x)}</td><td data-l="클릭">${cnt(x.clk)}</td><td data-l="클릭당">${cpc(x)}</td><td data-l="전환">${cnt(x.conv)}</td></tr>`).join('');
     $('campTbl').innerHTML = head + '<tbody>' + (rows || '<tr><td colspan="7">캠페인이 없어요</td></tr>') + '</tbody>';
+    $('campNote').textContent = label();
   }
   function months() {
-    const list = (S.d.months || []).slice().reverse();
+    const list = (S.d.months || []).filter(m => m.month >= S.from.slice(0, 7) && m.month <= S.to.slice(0, 7)).reverse();
     const head = '<thead><tr><th>월</th><th>광고비</th><th>전환매출</th><th>ROAS</th><th>클릭</th><th>클릭당</th><th>전환</th></tr></thead>';
-    const rows = list.map(m => `<tr><td><span class="nm">${m.month.slice(0, 4)}년 ${+m.month.slice(5)}월</span></td><td data-l="광고비">${won(m.spend)}</td><td data-l="전환매출">${won(m.convAmt)}</td><td data-l="ROAS" class="${isLow(m) ? 'low' : ''}">${roasTxt(m)}</td><td data-l="클릭">${cnt(m.clk)}</td><td data-l="클릭당">${cpc(m)}</td><td data-l="전환">${cnt(m.conv)}</td></tr>`).join('');
-    $('monTbl').innerHTML = head + '<tbody>' + (rows || '<tr><td colspan="7">아직 월별 자료가 없어요</td></tr>') + '</tbody>';
+    const rows = list.map(m => `<tr class="${m.spend > 0 ? '' : 'zero'}"><td><span class="nm">${m.month.slice(0, 4)}년 ${+m.month.slice(5)}월</span></td><td data-l="광고비">${won(m.spend)}</td><td data-l="전환매출">${won(m.convAmt)}</td><td data-l="ROAS" class="${isLow(m) ? 'low' : ''}">${roasTxt(m)}</td><td data-l="클릭">${cnt(m.clk)}</td><td data-l="클릭당">${cpc(m)}</td><td data-l="전환">${cnt(m.conv)}</td></tr>`).join('');
+    $('monTbl').innerHTML = head + '<tbody>' + (rows || '<tr><td colspan="7">고른 기간에 월별 자료가 없어요</td></tr>') + '</tbody>';
+    $('monNote').textContent = '고른 기간에 걸친 달 · 지운 캠페인 포함 (달 전체 합계)';
   }
   function paint() {
     const d = S.d, at = d.generated_at ? new Date(d.generated_at) : null;
     const stale = at && Date.now() - at.getTime() > 90 * 6e4;
     $('stamp').className = 'stamp' + (stale ? ' bad' : '');
     $('stamp').textContent = `${d.account || ''} · 네이버 검색광고` + (at ? ` · 최신화 ${fmtAt(at)}${stale ? ' (늦음)' : ''}` : '');
-    $('basis').textContent = `ROAS = ${d.roas_basis || '네이버 집계 전환매출 ÷ 광고비'} — 스마트스토어 실제 주문 금액과는 다를 수 있어요. 오늘 숫자는 네이버가 늦게 모아서 몇 시간 늦게 맞춰져요. 30분마다 새로 받아요.`;
+    $('basis').textContent = `ROAS = ${d.roas_basis || '네이버 집계 전환매출 ÷ 광고비'} — 스마트스토어 실제 주문 금액과는 다를 수 있어요. 네이버는 최근 730일까지만 줘서 '전체'는 ${minK()} 부터예요. 오늘 숫자는 네이버가 늦게 모아서 몇 시간 늦게 맞춰져요. 30분마다 새로 받아요.`;
+    const fi = $('from'), ti = $('to'); fi.min = ti.min = minK(); fi.max = ti.max = todayK(); fi.value = S.from; ti.value = S.to;
+    [...$('quick').children].forEach(b => b.classList.toggle('on', b.dataset.v === S.q));
+    $('pinfo').textContent = label();
     kpis(); chart(); camps(); months();
   }
-  function seg(id, key, cast) {
-    $(id).addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; [...$(id).children].forEach(x => x.classList.toggle('on', x === b)); S[key] = cast ? cast(b.dataset.v) : b.dataset.v; paint(); });
-  }
-  seg('rangeSeg', 'range', Number); seg('campSeg', 'camp');
+  $('quick').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || !S.d) return; setQuick(b.dataset.v); paint(); });
+  const onDate = () => {
+    let f = $('from').value, t = $('to').value; if (!f || !t) return;
+    if (f < minK()) f = minK(); if (t > todayK()) t = todayK(); if (f > t) [f, t] = [t, f];
+    S.from = f; S.to = t; S.q = ''; paint();
+  };
+  $('from').addEventListener('change', onDate); $('to').addEventListener('change', onDate);
   let rt = 0; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (S.d) chart(); }, 150); });
 
   async function start() {
@@ -238,7 +286,7 @@
         $('empty').innerHTML = '<b>아직 네이버 검색광고와 연결 전이에요</b>맥미니 화면에 뜨는 \'네이버 검색광고 연결\' 입력 창에 열쇠 3개를 넣으면<br>30분 안에 여기에 성과가 나와요.';
         $('empty').hidden = false; return;
       }
-      S.d = d; $('empty').hidden = true; $('app').hidden = false; paint();
+      const first = !S.d; S.d = d; if (first || S.q) setQuick(S.q || '30'); $('empty').hidden = true; $('app').hidden = false; paint();
     } catch (e) {
       $('stamp').className = 'stamp bad'; $('stamp').innerHTML = '자료를 못 불러왔어요 — ' + esc(e.message) + ' <button class="btn" id="retry" type="button">다시</button>';
       $('retry').onclick = () => { $('stamp').textContent = '불러오는 중…'; start(); };
