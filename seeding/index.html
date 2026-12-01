@@ -195,6 +195,7 @@
   .tbl tfoot .ft{font-size:12px;color:var(--text-3);font-weight:700}
   .tag{display:inline-block;max-width:100%;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:500;line-height:1.4;vertical-align:middle;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .tag+.tag{margin-left:4px}
+  .ddl .bk{display:inline-block;width:14px;margin-right:6px;font-weight:700;color:var(--text);text-align:center}
   .pill{display:inline-block;padding:2px 8px;border-radius:6px;font-size:12px;font-weight:700;line-height:1.4;vertical-align:middle}
   .pill.red{background:#fef2f2;color:#b91c1c}
   .pill.gray{background:#f1f5f9;color:#475569}
@@ -695,7 +696,7 @@
     ['#e6cff2', '#5a3286'], ['#c6dbe1', '#215a6c'], ['#ffc8aa', '#753800'], ['#11734b', '#d4edbc'], ['#0a53a8', '#bfe1f6'],
     ['#b10202', '#ffcfc9'], ['#3d3d3d', '#e5e5e5'], ['#5a3286', '#e6cff2'], ['#753800', '#ffc8aa'],
   ];
-  const TYPES = [['text', '글자'], ['select', '선택 목록 (드롭다운)'], ['link', '링크 (주소)'], ['number', '숫자'], ['date', '날짜'], ['check', '체크 상자'], ['long', '긴 글']];
+  const TYPES = [['text', '글자'], ['select', '선택 목록 (드롭다운)'], ['link', '링크 (주소)'], ['number', '숫자'], ['date', '날짜'], ['check', '체크 상자'], ['long', '긴 글'], ['badge', '배지 (인스타그램 · X · 트위터 …, 여러 개)']];
   const PII_KINDS = [['', '아니요'], ['name', '이름 (김○○)'], ['phone', '연락처 (010-****-1234)'], ['addr', '주소 (앞 두 낱말만)']];
 
   /* ══════════════════════ 도우미 ══════════════════════ */
@@ -1946,6 +1947,32 @@
   }
   const optOf = (col, v) => (col.opts || []).find(o => o.v === v) || null;
   const matchOpt = (col, v) => { const k = low(v); return (col.opts || []).find(o => low(o.v) === k) || null; };
+  // 배지 칸 (2026-12-01 사장님 "인스타그램, x, 트위터 이런식으로 배지 달 수 있게") — 한 칸에 여러 개, 값은 '인스타그램, X' 처럼 쉼표로.
+  // 선택지는 열 설정에서 더하고 색을 바꾼다 (선택지가 없으면 아래 기본 배지). 목록에 없는 말도 그대로 배지가 된다
+  const BADGE_PRESET = [
+    {v: '인스타그램', bg: '#fce7f3', fg: '#9d174d', al: ['인스타', 'instagram', 'insta', 'ig', '인스타 그램']},
+    {v: 'X', bg: '#1f2937', fg: '#ffffff', al: ['엑스']},
+    {v: '트위터', bg: '#dbeafe', fg: '#1d4ed8', al: ['twitter', '트윗']},
+    {v: '유튜브', bg: '#ffcfc9', fg: '#b10202', al: ['youtube', 'yt', '유투브']},
+    {v: '틱톡', bg: '#e5e7eb', fg: '#111827', al: ['tiktok', 'tik tok']},
+    {v: '블로그', bg: '#d4edbc', fg: '#11734b', al: ['blog', '네이버블로그', '네이버 블로그']},
+  ];
+  const presetOpts = () => BADGE_PRESET.map(o => ({v: o.v, bg: o.bg, fg: o.fg}));
+  const badgeOpts = col => ((col.opts || []).length ? col.opts : BADGE_PRESET);
+  const splitBadges = s => String(s == null ? '' : s).split(/\s*[,，、/·\n]\s*/).map(x => x.trim()).filter(Boolean);
+  function badgeOpt(col, t) {
+    const k = low(t), list = badgeOpts(col);
+    const o = list.find(x => low(x.v) === k);
+    if (o) return o;
+    const p = BADGE_PRESET.find(x => low(x.v) === k || x.al.includes(k));
+    return p ? (list.find(x => x.v === p.v) || p) : null;
+  }
+  function normBadge(col, s) {   // 'insta / x' → '인스타그램, X' (같은 배지 두 번은 하나로)
+    const out = [];
+    splitBadges(s).forEach(t => { const o = badgeOpt(col, t), v = o ? o.v : t; if (!out.some(x => low(x) === low(v))) out.push(v); });
+    return out.join(', ');
+  }
+  const badgeHtml = (col, raw) => splitBadges(raw).map(t => tagHtml(t, badgeOpt(col, t))).join('');
   const RT = new Map();
   let RT_VER = -1;
   function rowText(row) {
@@ -2073,6 +2100,7 @@
           if (raw == null || raw === '') return;
           if (ref.col.type === 'check') w = 20;
           else if (ref.col.type === 'select' && raw[0] !== '=') w = tw(String(raw), F_TAG) + 19 + 14;
+          else if (ref.col.type === 'badge' && raw[0] !== '=') w = splitBadges(raw).reduce((a, t) => a + tw(t, F_TAG) + 22, 0) + 14;
           else {
             let t = textOf(row, vc);
             if (ref.col.type === 'link') t = shortUrl(t);
@@ -2144,6 +2172,7 @@
         const v = isF ? formulaValue(tab, row, col, raw) : literal(raw, col);
         if (isErr(v)) { inner = `<span class="ferr">${esc(v.e)}</span>`; title = v.why || '수식 오류'; }
         else if (col.type === 'select' && !isF) inner = tagHtml(String(raw), optOf(col, raw));
+        else if (col.type === 'badge' && !isF) { inner = badgeHtml(col, raw); title = String(raw); }
         else {
           let t = showVal(v);
           const masked = col.pii && S.mask && !isF;
@@ -2159,6 +2188,7 @@
       if (col.type === 'select' && !isF && (raw == null || raw === '')) inner = '';
       if (sent) inner += '<span class="pill sent" title="보냄 완료 (아이디 칸 노란색)">보냄</span>';
       if (col.type === 'select') inner = `<span class="dd" title="목록에서 고르기">▾</span>` + inner;
+      else if (col.type === 'badge') inner = `<span class="dd" title="배지 달기 · 빼기">▾</span>` + inner;
     }
     return `<td data-c="${ci}"${cls.trim() ? ` class="${cls.trim()}"` : ''}${style ? ` style="${style}"` : ''}${title ? ` title="${esc(title)}"` : ''}>${inner}</td>`;
   }
@@ -2678,6 +2708,7 @@
       if (o) v = o.v;
       else if ((x.col.opts || []).length) { toast(`'${v.trim().slice(0, 20)}' 은 목록에 없어요 — 목록에서 고르거나, 열 설정에서 선택지를 더해 주세요`, true); ed.focus(); return false; }
     }
+    if (x.col.type === 'badge' && v[0] !== '=') v = normBadge(x.col, v);
     if (x.col.type === 'select' || x.col.key || x.col.type === 'link' || x.col.type === 'number' || x.col.type === 'date') v = v.trim();
     else if (x.col.type !== 'long') v = v.replace(/\s+$/, '');   // 끝에 남은 줄바꿈 · 띄어쓰기는 지움 (아이디 · 값 맞추기가 어긋나지 않게)
     if (v === IDLE_TEXT && x.old === '') v = '';
@@ -2744,6 +2775,21 @@
       showDdl(rect, items, opts.length ? '목록에서 고르기 — ↑↓ · Enter' : '선택지가 없어요 — 열 설정에서 더해 주세요', Math.max(0, items.findIndex(it => it.val === v)));
       return;
     }
+    if (x.col.type === 'badge') {
+      const cur = splitBadges(v), has = t => cur.some(c => low(c) === low(t));
+      const toggle = t => { const now = splitBadges(el.value), i = now.findIndex(c => low(c) === low(t)); if (i >= 0) now.splice(i, 1); else now.push(t); el.value = now.join(', '); };
+      const opts = badgeOpts(x.col);
+      const extra = cur.filter(c => !badgeOpt(x.col, c)).map(c => ({v: c}));
+      const mk = o => ({html: `<span class="bk">${has(o.v) ? '✓' : ''}</span>${tagHtml(o.v, o.bg ? o : null)}`, val: o.v, pick: () => toggle(o.v)});
+      const items = opts.map(mk).concat(extra.map(mk));
+      items.push({html: '<span style="color:var(--text-4)">(모두 빼기)</span>', val: '', pick: () => { el.value = ''; }});
+      items.push({html: '<b style="color:var(--text)">✓ 다 골랐어요 (저장)</b>', val: null, done: true, pick: () => {}});
+      const last = cur[cur.length - 1], typing = /[^,\s]$/.test(v) && last && !badgeOpt(x.col, last) && x.mode === 'type';
+      const prev = S.ddl && S.ddl.badge ? S.ddl.i : 0;
+      showDdl(rect, items, '눌러서 달기 · 빼기 (여러 개) — 없는 배지는 글자로 쓰기 · Tab 저장', typing ? items.length - 1 : Math.min(prev, items.length - 1));
+      S.ddl.badge = true;
+      return;
+    }
     if ((x.col.type === 'text' || x.col.type === 'link') && !x.col.key && !x.col.pii && v.trim().length >= 1 && x.from !== 'bar') {
       const q = v.toLowerCase(), seen = new Set();
       rowsOf(x.tab.id).forEach(r => { const t = r.cells[x.col.k]; if (typeof t === 'string' && t && t[0] !== '=' && t !== v && t.toLowerCase().startsWith(q)) seen.add(t); });
@@ -2792,6 +2838,7 @@
     if (!item || !item.pick) return;
     item.pick();
     const x = S.ed;
+    if (x && x.on && x.col.type === 'badge' && !String(ed.value).startsWith('=')) { if (item.done) commitEdit(null); else { if (x.from !== 'bar') { placeEd(); fin.value = ed.value; } edAssist(); } return; }
     if (x && x.on && x.col.type === 'select' && !String(ed.value).startsWith('=')) commitEdit(null);
     else edAssist();
   });
@@ -2808,6 +2855,10 @@
     if (ddlOpen()) {
       if (k === 'ArrowDown' || k === 'ArrowUp') { e.preventDefault(); ddlMove(k === 'ArrowDown' ? 1 : -1); return; }
       const it = ddlActive();
+      if (x.col.type === 'badge' && !String(el.value).startsWith('=')) {   // 배지: Enter = 달기 · 빼기, Tab = 저장
+        if (k === 'Enter' && it && !e.shiftKey && !e.altKey && !mod) { e.preventDefault(); it.pick(); if (it.done) commitEdit('down'); else { if (el === ed) { placeEd(); fin.value = el.value; } edAssist(); } return; }
+        if (k === 'Tab') { e.preventDefault(); commitEdit(e.shiftKey ? 'left' : 'right'); return; }
+      }
       if (it && (k === 'Tab' || (k === 'Enter' && !e.shiftKey && !e.altKey && x.col.type === 'select' && !String(el.value).startsWith('=')))) {
         e.preventDefault();
         it.pick();
@@ -2822,7 +2873,7 @@
     if (k === 'Enter') { e.preventDefault(); commitEdit(mod ? null : 'down'); return; }
     if (k === 'Tab') { e.preventDefault(); commitEdit(e.shiftKey ? 'left' : 'right'); return; }
     if (k === 'Escape') { e.preventDefault(); cancelEdit(); return; }
-    if (x.mode === 'type' && !e.shiftKey && !mod && /^Arrow/.test(k) && !String(el.value).startsWith('=') && x.col.type !== 'select') {
+    if (x.mode === 'type' && !e.shiftKey && !mod && /^Arrow/.test(k) && !String(el.value).startsWith('=') && x.col.type !== 'select' && x.col.type !== 'badge') {
       e.preventDefault();
       commitEdit(k === 'ArrowDown' ? 'down' : k === 'ArrowUp' ? 'up' : k === 'ArrowLeft' ? 'left' : 'right');
     }
@@ -3473,6 +3524,7 @@
           st = S.clip.styles[i % h][j % w] || null;
         }
         if (ref.col.type === 'check') v = /^(true|1|o|y|✓|✔|v|예)$/i.test(v.trim()) ? 'TRUE' : '';
+        if (ref.col.type === 'badge' && v && v[0] !== '=') v = normBadge(ref.col, v);
         if (ref.col.type === 'select' && v && v[0] !== '=') { const o = matchOpt(ref.col, v.trim()); if (o) v = o.v; else if ((ref.col.opts || []).length) free++; }
         if (ins.includes(row)) { if (v !== '') row.cells[ref.col.k] = v; else delete row.cells[ref.col.k]; if (st) row.style[ref.col.k] = st; continue; }
         edits.push(cellEdit(row, ref.col, v, internal ? st : undefined));
@@ -3701,7 +3753,9 @@
       <label class="fld" style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" id="cKey"${col.key ? ' checked' : ''} style="width:auto"><span style="margin:0">아이디 칸 — 왼쪽 고정 · 굵게 · 노란색이면 '보냄 완료'</span></label>
       <div class="mact"><button type="button" class="btn dng" id="cDel">열 지우기</button><span class="sp"></span><button type="button" class="btn" data-x>취소</button><button type="button" class="btn pri" id="cOk">저장</button></div>`, () => {
       const paintOpts = () => {
-        $('cOptsBox').hidden = $('cType').value !== 'select';
+        const ty = $('cType').value;
+        $('cOptsBox').hidden = ty !== 'select' && ty !== 'badge';
+        if (ty === 'badge' && !opts.length) presetOpts().forEach(o => { opts.push(o); oldVals.push(null); });   // 배지는 인스타그램 · X · 트위터 … 로 시작
         $('cOpts').innerHTML = opts.map((o, i) => `<div class="opt" data-i="${i}"><span class="chipv" style="background:${o.bg || '#e8eaed'};color:${o.fg || '#1f2937'}" data-cc="${i}" title="눌러서 색 바꾸기">${esc(o.v || '…')}</span><input type="text" value="${esc(o.v)}" data-ov="${i}" style="padding:7px 10px;border:1px solid var(--line);border-radius:8px;font:inherit"><button type="button" class="x" data-del="${i}" title="이 선택지 빼기">✕</button></div>`).join('') || '<div style="font-size:12.5px;color:var(--text-4)">아직 선택지가 없어요</div>';
       };
       paintOpts();
@@ -3734,7 +3788,7 @@
         nc.name = name;
         nc.type = $('cType').value;
         const clean = opts.map(o => ({v: String(o.v || '').trim(), bg: o.bg, fg: o.fg})).filter(o => o.v);
-        if (nc.type === 'select') nc.opts = clean; else delete nc.opts;
+        if (nc.type === 'select' || nc.type === 'badge') nc.opts = clean; else delete nc.opts;
         const def = $('cDef').value.trim();
         if (def) nc.def = def; else delete nc.def;
         const pii = $('cPii').value;
@@ -3745,6 +3799,16 @@
         if (nc.type === 'select') opts.forEach((o, i) => {
           const was = oldVals[i], now = String(o.v || '').trim();
           if (was && now && was !== now) rowsOf(T.id).forEach(r => { if (r.cells[col.k] === was) cells.push(cellEdit(r, col, now)); });
+        });
+        if (nc.type === 'badge' && col.type === 'badge') opts.forEach((o, i) => {   // 배지 이름을 바꾸면 이미 단 배지도 같이
+          const was = oldVals[i], now = String(o.v || '').trim();
+          if (was && now && was !== now) rowsOf(T.id).forEach(r => {
+            const raw = r.cells[col.k];
+            if (typeof raw !== 'string' || raw[0] === '=') return;
+            const list = splitBadges(raw);
+            if (!list.includes(was)) return;
+            cells.push(cellEdit(r, col, list.map(t => (t === was ? now : t)).filter((t, j, a) => a.indexOf(t) === j).join(', ')));
+          });
         });
         closeModal();
         doAction({label: `'${name}' 열 설정`, tabs: [{before: clone(T), after}], cells});
@@ -4027,6 +4091,7 @@
     const v = rawValue(t, row, col);
     if (isErr(v)) return `<span style="color:var(--danger);font-weight:700">${esc(v.e)}</span> <small style="color:var(--text-4)">${esc(v.why || '')}</small>`;
     if (col.type === 'select' && !isF) return tagHtml(String(raw), optOf(col, raw));
+    if (col.type === 'badge' && !isF) return badgeHtml(col, raw);
     let s = showVal(v);
     if (col.pii && !S.reveal && !isF) s = maskText(s, col.pii);
     const st = row.style[col.k] || {};
@@ -4464,7 +4529,7 @@
           s.aoa.slice(1).forEach(line => {
             pos += 1024;
             const r = newRowObj(T, pos);
-            line.forEach((v, j) => { const c = map[j]; if (c && v !== '') r.cells[c.k] = c.type === 'select' ? ((matchOpt(c, v) || {}).v || v) : v; });
+            line.forEach((v, j) => { const c = map[j]; if (c && v !== '') r.cells[c.k] = c.type === 'select' ? ((matchOpt(c, v) || {}).v || v) : c.type === 'badge' ? normBadge(c, v) : v; });
             act.ins.push(r);
             nRows++;
           });
