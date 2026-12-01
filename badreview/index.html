@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>악성 리뷰 감지기 · 비드유니버스</title>
+<script src="../boss-guard.js?v=1201b"></script><script>window.BossGuard||document.write('<script src="../boss-guard.js?r='+Date.now()+'"><\/script>')</script><!-- 대표 이름은 대표 PIN 으로만 (boss-guard.js) -->
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" type="image/png" sizes="32x32" href="../assets/favicon-32.png?v=2">
+<script>
+  /* 오피스 안 화면(iframe, index.html 의 TOOL_PAGES 'badreview')이면 '← 오피스' 는 그 화면을 닫는다 (bbToolClose). 혼자 열면 이 페이지의 잠금 화면. */
+  (function () {
+    var inOffice = false, home = '';
+    try { inOffice = window.parent !== window && typeof window.parent.bbToolClose === 'function'; } catch (e) { /* 다른 출처 */ }
+    if (inOffice) { try { home = window.parent.location.href.split('#')[0]; } catch (e) { /* noop */ } }
+    if (!home) { try { home = new URL('../', location.href).href; } catch (e) { home = '../'; } }
+    window.__inOffice = inOffice;
+    document.addEventListener('DOMContentLoaded', function () {
+      Array.prototype.forEach.call(document.querySelectorAll('a[href="../"]'), function (a) {
+        a.href = home;
+        if (inOffice) a.addEventListener('click', function (e) {
+          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button) return;
+          e.preventDefault();
+          try { window.parent.bbToolClose(); } catch (err) { location.href = home; }
+        });
+      });
+    });
+  })();
+</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard-dynamic-subset.css">
+<style>
+  /* 악성 리뷰 감지기 — 오피스 업무용 툴 (2026-12-01)
+     사장님 "식스샵프로 전 브랜드 리뷰 3개이하는 노출 절대 시켜주면 안돼, 4,5점은 그대로둬도 / 업무용 툴에 악성 리뷰 감지기 만들어줘"
+     · 자료 = 맥미니 sixshop-collector review-guard(30분, src/review-watch.ts) → 비공개 레포 brightbeed-reports cs/review-watch.json → 프록시 /gh 로 읽기
+     · 별점 1~3 은 리뷰 지킴이가 자동 비공개. 4 · 5 점은 그대로 두고 여기서 '공개 중'으로만 알린다 (보기 전용 — 여기서 바뀌는 것은 없음)
+     · 작성자 이름 · 연락처는 자료에 없다 */
+  :root { --bg: #f3f5f8; --panel: #fff; --line: #e5e7eb; --line2: #d5dae2; --text: #0f172a; --t2: #475569; --t3: #7a8698; --ink: #0f172a; --red: #e11d48; --amber: #b45309; --blue: #4f7fcf; --top: 58px;
+    --font: Pretendard, -apple-system, BlinkMacSystemFont, 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif }
+  * { box-sizing: border-box }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 var(--font); -webkit-font-smoothing: antialiased }
+  button, input, select { font-family: inherit; font-size: inherit; color: inherit }
+  button { cursor: pointer } [hidden] { display: none !important }
+  :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px }
+  .top { position: sticky; top: 0; z-index: 30; min-height: var(--top); display: flex; align-items: center; gap: 12px; padding: 8px 16px; background: #fff; border-bottom: 1px solid var(--line) }
+  .back { color: var(--t2); text-decoration: none; font-weight: 600; font-size: 13px; white-space: nowrap; padding: 6px 8px; border-radius: 8px } .back:hover { background: var(--bg) }
+  .ttl { font-weight: 800; font-size: 15px; letter-spacing: -.2px; white-space: nowrap }
+  .stamp { font-size: 12px; color: var(--t3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0 } .stamp.bad { color: var(--red); font-weight: 600 }
+  .top-r { margin-left: auto; display: flex; gap: 8px; flex: none }
+  .btn { height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line); background: #fff; font-weight: 600; font-size: 13px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; color: var(--text); text-decoration: none }
+  .btn:hover { border-color: var(--line2); background: #fafbfc } .btn.pri { background: var(--ink); border-color: var(--ink); color: #fff }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #fff; flex: none; max-width: 100%; overflow-x: auto; scrollbar-width: none }
+  .seg button { height: 32px; padding: 0 12px; border: 0; background: transparent; font-weight: 600; font-size: 13px; color: var(--t2); white-space: nowrap } .seg button + button { border-left: 1px solid var(--line) }
+  .seg button.on { background: var(--ink); color: #fff } .seg em { font-style: normal; font-weight: 500; opacity: .7; margin-left: 5px; font-variant-numeric: tabular-nums }
+  .inp { height: 32px; border: 1px solid var(--line); border-radius: 8px; padding: 0 10px; background: #fff; min-width: 0; outline: none; font-size: 13px } .inp:focus { border-color: var(--blue) }
+  select.inp { padding-right: 6px }
+  #app { padding: 14px 16px 40px; display: flex; flex-direction: column; gap: 12px; max-width: 1280px; margin: 0 auto }
+  .sum { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px }
+  .kpi { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; text-align: left; display: flex; flex-direction: column; gap: 2px }
+  .kpi .k { font-size: 12.5px; color: var(--t3); font-weight: 600 } .kpi .v { font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.5px } .kpi .s { font-size: 12px; color: var(--t3) }
+  .kpi.hot .v { color: var(--red) } button.kpi { cursor: pointer; font: inherit } button.kpi:hover { border-color: var(--line2) } button.kpi.on { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink) }
+  .tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center } .tools .inp.q { flex: 0 1 220px } .cnt { margin-left: auto; font-size: 12.5px; color: var(--t3); white-space: nowrap }
+  .notice { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; font-size: 13px; color: var(--t2) } .notice b { color: var(--text) } .notice.bad { border-color: #f5b5c2; color: var(--red) }
+  .list { display: flex; flex-direction: column; gap: 10px }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; border-left: 4px solid var(--line2) }
+  .card.pub { border-left-color: var(--red) } .card.prv { border-left-color: #cbd5e1 }
+  .meta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 12.5px; color: var(--t3) } .meta b { color: var(--text); font-size: 13px }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none }
+  .stars { color: #f59e0b; letter-spacing: 1px; font-size: 13px } .stars i { color: #e2e8f0; font-style: normal }
+  .pill { font-size: 12px; font-weight: 700; border-radius: 999px; padding: 1px 9px; white-space: nowrap } .pill.pub { background: #ffe4e8; color: var(--red) } .pill.prv { background: #eef1f5; color: var(--t2) }
+  .score { margin-left: auto; font-size: 12px; font-weight: 700; color: var(--t2); white-space: nowrap } .score b { font-size: 14px; color: var(--text) }
+  .prod { display: flex; gap: 10px; align-items: center; min-width: 0 } .prod img { width: 36px; height: 36px; border-radius: 6px; object-fit: cover; background: #eef1f5; flex: none } .prod div { min-width: 0 }
+  .prod .n { font-weight: 600; font-size: 13px; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap } .prod .o { font-size: 12px; color: var(--t3); display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  .txt { font-size: 14.5px; white-space: pre-wrap; word-break: break-word } .txt.no { color: var(--t3); font-size: 13px }
+  .txt mark { background: #fff1a8; color: inherit; border-radius: 3px; padding: 0 1px; box-shadow: inset 0 -2px 0 #f2c94c }
+  .whys { display: flex; gap: 6px; flex-wrap: wrap } .why { font-size: 12px; font-weight: 600; border: 1px solid var(--line); border-radius: 999px; padding: 1px 9px; color: var(--t2); background: #fafbfc } .why.w3 { border-color: #f5b5c2; color: var(--red); background: #fff5f7 } .why.w2 { border-color: #f6d7a7; color: var(--amber); background: #fffaf1 }
+  .pics { display: flex; gap: 6px; flex-wrap: wrap } .pics button { width: 76px; height: 76px; padding: 0; border: 0; border-radius: 8px; overflow: hidden; background: #eef1f5 } .pics img { width: 100%; height: 100%; object-fit: cover; display: block }
+  .acts { display: flex; gap: 6px; flex-wrap: wrap } .acts .btn { height: 30px; padding: 0 10px; font-size: 12.5px }
+  .empty { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 44px 20px; text-align: center; color: var(--t3) } .more { align-self: center; height: 40px; padding: 0 22px; margin-top: 4px }
+  .ov { position: fixed; inset: 0; z-index: 200; background: rgba(15, 23, 42, .72); display: flex; align-items: center; justify-content: center; padding: 20px } .ov > img { max-width: 100%; max-height: calc(100dvh - 40px); border-radius: 8px; object-fit: contain } .ov .box { background: #fff; border-radius: 16px; padding: 22px; width: min(560px, 100%); max-height: calc(100dvh - 40px); overflow: auto } .ov h3 { margin: 0 0 10px; font-size: 17px } .ov .box p, .ov .box li { color: var(--t2); margin: 5px 0 } .ov ul { padding-left: 18px; margin: 0 0 12px }
+  .ov .x { position: absolute; right: 18px; top: 18px; width: 42px; height: 42px; border-radius: 50%; border: 0; background: #fff; font-size: 20px; line-height: 1 }
+  .toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 13px; font-weight: 600; z-index: 500; max-width: calc(100vw - 32px) } .toast.err { background: var(--red) }
+  .lock { position: fixed; inset: 0; z-index: 400; background: var(--bg); display: flex; align-items: center; justify-content: center; padding: 16px } .lock-box { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 26px; width: min(340px, 100%); display: flex; flex-direction: column; gap: 10px; text-align: center } .lock-box input { height: 42px; border: 1px solid var(--line); border-radius: 10px; text-align: center; font-size: 18px; letter-spacing: 4px; outline: none } .lock-box .err { color: var(--red); font-size: 12.5px; min-height: 18px }
+  .ios-top { display: none }
+  @media (min-width: 1100px) { .list { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start } }
+  @media (max-width: 720px) {
+    .top { padding: 6px 10px; gap: 6px } .stamp { flex: 1 } #app { padding: 10px 10px 30px } .sum { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px } .kpi .v { font-size: 20px }
+    .tools .inp.q { flex: 1 1 100% } .tools select.inp { flex: 1 1 40% } .cnt { margin-left: 0 } .seg { width: 100% } .seg button { flex: 1; padding: 0 8px } .inp { font-size: 16px } .card { padding: 12px }
+  }
+  @media (max-width: 960px) and (min-height: 521px) { html.ios-solo .ios-top { display: block; position: fixed; top: 0; left: 0; right: 0; z-index: 40; height: calc(env(safe-area-inset-top, 0px) + 12px); background: #fff } html.ios-solo body { padding-top: calc(env(safe-area-inset-top, 0px) + 12px) } html.ios-solo .top { top: calc(env(safe-area-inset-top, 0px) + 12px) } }
+</style>
+<script>try{if(window.parent===window&&window.CSS&&CSS.supports('-webkit-touch-callout','none'))document.documentElement.classList.add('ios-solo')}catch(e){}</script>
+</head>
+<body>
+<div class="ios-top" aria-hidden="true"></div>
+<div class="lock" id="lock" hidden>
+  <form class="lock-box" id="lockForm" autocomplete="off">
+    <b style="font-size:16px">악성 리뷰 감지기</b>
+    <span style="font-size:13px;color:var(--t3)">오피스 접속 코드를 넣어 주세요</span>
+    <input id="lockPin" type="password" inputmode="numeric" aria-label="접속 코드">
+    <div class="err" id="lockErr"></div>
+    <button class="btn pri" type="submit" style="height:40px">열기</button>
+  </form>
+</div>
+<header class="top">
+  <a class="back" href="../">← 오피스</a>
+  <div class="ttl">악성 리뷰 감지기</div>
+  <div class="stamp" id="stamp">불러오는 중…</div>
+  <div class="top-r"><button class="btn" id="reload" type="button">새로고침</button><button class="btn" id="helpBtn" type="button">도움말</button></div>
+</header>
+<div id="app" hidden>
+  <div class="sum" id="sum"></div>
+  <div class="tools">
+    <div class="seg" id="brandSeg"></div>
+    <select class="inp" id="whySel" aria-label="이유"></select>
+    <select class="inp" id="daySel" aria-label="기간"><option value="7">최근 7일</option><option value="30">최근 30일</option><option value="90">최근 90일</option><option value="180">180일 전부</option></select>
+    <input class="inp q" id="q" placeholder="글 · 상품 찾기" aria-label="찾기">
+    <span class="cnt" id="cnt"></span>
+  </div>
+  <div class="notice bad" id="errs" hidden></div>
+  <div class="list" id="list"></div>
+  <div class="empty" id="empty" hidden></div>
+  <button class="btn more" id="more" type="button" hidden>더 보기</button>
+</div>
+<div id="ovs"></div>
+<div class="toast" id="toast" hidden role="status"></div>
+<script>
+(function () {
+  'use strict';
+  const PIN_HASH = { '1ca028f07214879e7a13ac5fddab2db2f66149572a62e814e97e7ad4ba286f4c': 'viewer', '61bac9d4e564d8096a969a0af7ec131066991620a2807be2b6b889cf8b24193e': 'master' };
+  const AUTH_VERSION = '4', MASTER_PIN_VER = '1', PAGE = 40;
+  const $ = id => document.getElementById(id);
+  const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* noop */ } };
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const safe = u => /^https:\/\//.test(String(u || '')) ? String(u) : '';
+  // 상점 → 브랜드 이름 · 색 (식스샵 프로 8개 상점)
+  const BR = { produktepr: ['프로덕트피알', '#7c3aed'], akoihaus1: ['아코이하우스', '#0e7490'], coferry: ['코페리', '#1d4ed8'], apeti: ['아페티', '#b45309'], 'cos-mi': ['코즈미', '#0f766e'], '6ashop': ['식스에이', '#be123c'], yarshop: ['야르', '#4d7c0f'], cleartype1: ['클리어타입', '#64748b'] };
+  const HEAVY = { abuse: 3, fraud: 3, legal: 3, harm: 2, churn: 2, link: 2, privacy: 2 };
+  const DAY = 864e5, S = { d: null, base: '', view: lsGet('badrev_view') || 'pub', brand: '', why: '', days: Number(lsGet('badrev_days') || 30), q: '', n: PAGE };
+
+  let toastT = 0;
+  function toast(msg, err) { const t = $('toast'); t.className = 'toast' + (err ? ' err' : ''); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, err ? 4500 : 2200); }
+  function overlay(html) { const o = document.createElement('div'); o.className = 'ov'; o.innerHTML = html + '<button class="x" type="button" aria-label="닫기">×</button>'; $('ovs').innerHTML = ''; $('ovs').appendChild(o); o.addEventListener('click', e => { if (e.target === o || e.target.closest('.x') || e.target.tagName === 'IMG') o.remove(); }); return o; }
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') $('ovs').innerHTML = ''; });
+  async function copy(t, msg) { try { await navigator.clipboard.writeText(t); toast(msg); } catch (e) { toast('복사가 막혀 있어요 — 글을 끌어서 복사해 주세요', true); } }
+
+  /* ── 자료 ── */
+  function pin() { for (const w of [window.parent !== window ? window.parent : null, window.opener]) { try { if (w && typeof w.ghPin === 'function') return w.ghPin(); } catch (e) { /* 다른 출처 */ } } return '0017'; }
+  async function load() {
+    if (!S.base) { const t = await fetch('https://raw.githubusercontent.com/j65209/beaduniverse/main/tunnel.json?cb=' + Date.now(), { cache: 'no-store' }).then(r => r.json()); S.base = String(t.url || '').replace(/\/$/, ''); }
+    const r = await fetch(S.base + '/gh/repos/j65209/brightbeed-reports/contents/cs/review-watch.json?ref=main&cb=' + Date.now(), { cache: 'no-store', headers: { 'X-Brightbeed-PIN': pin(), Accept: 'application/vnd.github.raw+json' } });
+    if (r.status === 404) { S.d = { rows: [], stores: {}, labels: {}, first: true }; return; }
+    const j = await r.json().catch(() => null);
+    if (!r.ok || !j || !Array.isArray(j.rows)) throw new Error((j && (j.error || j.message)) || 'HTTP ' + r.status);
+    S.d = j;
+  }
+
+  /* ── 그리기 ── */
+  const label = k => (S.d.labels && S.d.labels[k]) || ({ low: '낮은 별점' })[k] || k;
+  const isPub = r => String(r.st).toUpperCase() === 'PUBLIC';
+  const ago = iso => { const m = (Date.now() - Date.parse(iso)) / 6e4; if (!(m >= 0)) return '–'; if (m < 1) return '방금'; if (m < 60) return Math.round(m) + '분 전'; if (m < 1440) return Math.round(m / 60) + '시간 전'; return Math.round(m / 1440) + '일 전'; };
+  const kst = iso => { const t = Date.parse(iso); if (!t) return ''; const d = new Date(t + 9 * 36e5); return `${d.getUTCMonth() + 1}/${d.getUTCDate()} ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`; };
+  const stars = n => { n = Math.max(0, Math.min(5, Math.round(Number(n) || 0))); return '★'.repeat(n) + '<i>' + '★'.repeat(5 - n) + '</i>'; };
+  function marked(text, hits) {
+    const words = [].concat(...Object.values(hits || {})).filter(Boolean).sort((a, b) => b.length - a.length);
+    if (!words.length) return esc(text);
+    const re = new RegExp(words.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g');
+    let out = '', last = 0; text.replace(re, (m, i) => { out += esc(text.slice(last, i)) + '<mark>' + esc(m) + '</mark>'; last = i + m.length; return m; });
+    return out + esc(text.slice(last));
+  }
+  function inRange(r) { return !r.at || Date.parse(r.at) >= Date.now() - S.days * DAY; }
+  function filtered(skipView) {
+    const q = S.q.trim().toLowerCase();
+    return S.d.rows.filter(r => inRange(r)
+      && (!S.brand || r.s === S.brand)
+      && (!S.why || (r.why || []).includes(S.why))
+      && (skipView || S.view === 'all' || (S.view === 'pub' ? isPub(r) : S.view === 'prv' ? !isPub(r) : S.view === 'new' ? Date.now() - Date.parse(r.first) < 2 * DAY : true))
+      && (!q || (r.t + ' ' + r.p + ' ' + r.opt).toLowerCase().includes(q)));
+  }
+  function paint() {
+    const d = S.d, rows = d.rows;
+    const upd = d.updated_at ? '마지막 기록 ' + ago(d.updated_at) : (d.first ? '첫 기록을 기다리는 중' : '');
+    const ck = Object.values(d.stores || {}).map(s => s.checked_at).filter(Boolean).sort().pop();
+    $('stamp').className = 'stamp'; $('stamp').textContent = [upd, ck ? '확인 ' + ago(ck) : ''].filter(Boolean).join(' · ') + ' · 30분마다';
+    // 요약 — 기간 · 브랜드만 적용
+    const base = filtered(true);
+    const pub = base.filter(isPub), prv = base.filter(r => !isPub(r)), fresh = base.filter(r => Date.now() - Date.parse(r.first) < 2 * DAY);
+    const k = (v, key, t, n, s, hot) => `<button class="kpi${hot ? ' hot' : ''}${S.view === key ? ' on' : ''}" data-v="${key}" type="button"><span class="k">${t}</span><span class="v">${n}</span><span class="s">${s}</span></button>`;
+    $('sum').innerHTML = k(0, 'pub', '공개 중 · 확인 필요', pub.length, '별점 4·5 라 안 숨긴 것', pub.length > 0)
+      + k(0, 'prv', '비공개 처리됨', prv.length, '별점 1~3 · 지킴이가 숨김')
+      + k(0, 'new', '새로 잡힘', fresh.length, '최근 48시간')
+      + k(0, 'all', '전체', base.length, `최근 ${S.days}일`);
+    $('sum').querySelectorAll('.kpi').forEach(b => b.onclick = () => { S.view = b.dataset.v; lsSet('badrev_view', S.view); S.n = PAGE; paint(); });
+    // 브랜드
+    const per = {}; rows.filter(inRange).forEach(r => { per[r.s] = (per[r.s] || 0) + 1; });
+    const brands = Object.keys(BR).filter(s => per[s] || (d.stores || {})[s]);
+    $('brandSeg').innerHTML = `<button type="button" data-b="" class="${S.brand ? '' : 'on'}">전 브랜드</button>` + brands.map(s => `<button type="button" data-b="${s}" class="${S.brand === s ? 'on' : ''}">${esc(BR[s][0])}<em>${per[s] || 0}</em></button>`).join('');
+    $('brandSeg').querySelectorAll('button').forEach(b => b.onclick = () => { S.brand = b.dataset.b; S.n = PAGE; paint(); });
+    // 이유
+    const wc = {}; rows.filter(inRange).forEach(r => (r.why || []).forEach(w => { wc[w] = (wc[w] || 0) + 1; }));
+    const order = ['abuse', 'fraud', 'legal', 'harm', 'defect', 'service', 'churn', 'link', 'privacy', 'low'];
+    $('whySel').innerHTML = '<option value="">모든 이유</option>' + order.filter(w => wc[w]).map(w => `<option value="${w}"${S.why === w ? ' selected' : ''}>${esc(label(w))} (${wc[w]})</option>`).join('');
+    $('daySel').value = String(S.days);
+    // 상점 오류
+    const errs = Object.entries(d.stores || {}).filter(([, s]) => s.error).map(([k, s]) => `<b>${esc((BR[k] || [s.name])[0])}</b> 읽기 실패 — ${esc(s.error)}`);
+    $('errs').hidden = !errs.length; $('errs').innerHTML = errs.join('<br>');
+    // 목록
+    const list = filtered().sort((a, b) => (isPub(b) - isPub(a)) || String(b.at).localeCompare(String(a.at)) || b.sc - a.sc);
+    $('cnt').textContent = list.length + '개';
+    const shown = list.slice(0, S.n);
+    $('list').innerHTML = shown.map(card).join('');
+    $('more').hidden = list.length <= S.n;
+    $('empty').hidden = !!list.length;
+    $('empty').innerHTML = d.first ? '아직 첫 기록 전이에요 — 맥미니가 30분 안에 8개 상점 리뷰를 처음 읽어요.'
+      : S.view === 'pub' ? '지금 공개 중인 악성 의심 리뷰가 없어요 👍<br><span style="font-size:12.5px">별점 1~3 은 지킴이가 30분마다 자동으로 숨기고 있어요.</span>' : '조건에 맞는 리뷰가 없어요.';
+  }
+  function card(r) {
+    const b = BR[r.s] || [r.s, '#64748b'], pub = isPub(r);
+    const whys = (r.why || []).map(w => `<span class="why${HEAVY[w] === 3 ? ' w3' : HEAVY[w] === 2 ? ' w2' : ''}">${esc(label(w))}</span>`).join('');
+    const pics = (r.img || []).map(safe).filter(Boolean).map(u => `<button type="button" data-img="${esc(u)}"><img src="${esc(u)}" alt="리뷰 사진" loading="lazy"></button>`).join('');
+    const pimg = safe(r.pimg);
+    return `<div class="card ${pub ? 'pub' : 'prv'}">
+      <div class="meta"><span class="dot" style="background:${b[1]}"></span><b>${esc(b[0])}</b><span class="stars" aria-label="별점 ${r.r}">${stars(r.r)}</span><span class="pill ${pub ? 'pub' : 'prv'}">${pub ? '공개 중' : '비공개'}</span><span>${esc(kst(r.at))}</span>${r.ch === 'NAVERPAY' ? '<span>네이버페이</span>' : ''}<span class="score">위험 <b>${esc(r.sc)}</b></span></div>
+      ${r.p ? `<div class="prod">${pimg ? `<img src="${esc(pimg)}" alt="" loading="lazy">` : ''}<div><span class="n">${esc(r.p)}</span>${r.opt ? `<span class="o">${esc(r.opt)}</span>` : ''}</div></div>` : ''}
+      <div class="txt${r.t ? '' : ' no'}">${r.t ? marked(r.t, r.hits) : '(글 없음 — 별점만)'}</div>
+      ${pics ? `<div class="pics">${pics}</div>` : ''}
+      <div class="whys">${whys}</div>
+      <div class="acts"><a class="btn" href="https://store.sixshop.com/${encodeURIComponent(r.s)}/review" target="_blank" rel="noopener">식스샵 리뷰 관리 열기</a>${r.t ? `<button class="btn" type="button" data-copy="${esc(r.s + ':' + r.id)}">글 복사</button>` : ''}</div>
+    </div>`;
+  }
+  $('list').addEventListener('click', e => {
+    const im = e.target.closest('[data-img]'); if (im) { overlay(`<img src="${esc(im.dataset.img)}" alt="리뷰 사진">`); return; }
+    const c = e.target.closest('[data-copy]'); if (c) { const r = S.d.rows.find(x => x.s + ':' + x.id === c.dataset.copy); if (r) copy(r.t, '리뷰 글을 복사했어요'); }
+  });
+  $('more').onclick = () => { S.n += PAGE; paint(); };
+  $('whySel').onchange = e => { S.why = e.target.value; S.n = PAGE; paint(); };
+  $('daySel').onchange = e => { S.days = Number(e.target.value) || 30; lsSet('badrev_days', String(S.days)); S.n = PAGE; paint(); };
+  let qT = 0; $('q').addEventListener('input', e => { clearTimeout(qT); qT = setTimeout(() => { S.q = e.target.value; S.n = PAGE; paint(); }, 150); });
+  $('reload').onclick = () => { $('stamp').textContent = '불러오는 중…'; load().then(paint).catch(err => toast('못 불러왔어요 — ' + err.message, true)); };
+  $('helpBtn').onclick = () => overlay(`<div class="box"><h3>악성 리뷰 감지기</h3><ul>
+    <li>식스샵 프로 <b>8개 브랜드 홈페이지 리뷰</b>를 맥미니가 <b>30분마다</b> 읽어요.</li>
+    <li><b>별점 1~3</b> 리뷰는 리뷰 지킴이(CS팀 별이)가 자동으로 <b>비공개</b>로 돌려요. 사람이 다시 공개한 리뷰는 그대로 둬요.</li>
+    <li><b>별점 4·5</b>는 숨기지 않아요. 대신 글에 욕설 · 사기/가품 주장 · 신고 · 피부 이상 · 불량 · 환불 불만 · 비추 · 바깥 링크 · 개인정보가 있으면 여기 <b>'공개 중 · 확인 필요'</b>로 떠요.</li>
+    <li>위험 점수: 욕설 · 사기 · 신고 3, 피부 · 비추 · 링크 · 개인정보 2, 불량 · 환불 1, 별점 1~2 +2 · 3 +1. <b>2점 이상</b>만 보여요. '변색 없어요' · '사기 전에' 같은 칭찬은 안 세요.</li>
+    <li>숨기거나 답글은 <b>식스샵 리뷰 관리 열기</b>에서 직접 해 주세요. 이 화면에서 바뀌는 것은 없어요.</li>
+    <li>작성자 이름 · 연락처는 담지 않아요. 연락이 필요한 1점 리뷰는 '1점 리뷰 관리'에서 보세요.</li></ul>
+    <p><b>주의</b> — 낮은 별점을 일부러 숨기는 것은 표시광고법상 문제가 될 수 있어요. 욕설 · 개인정보 · 허위 사실이 아닌 불만은 답글로 대응하는 편이 안전해요.</p></div>`);
+
+  /* ── 잠금 · 시작 ── */
+  function isUnlocked() { if (window.__inOffice) return true; return lsGet('brightbeed_unlocked') === '1' && (lsGet('brightbeed_role') === 'master' || lsGet('brightbeed_viewer_ver') === '2') && lsGet('brightbeed_auth_ver') === AUTH_VERSION && !(lsGet('brightbeed_role') === 'master' && lsGet('brightbeed_master_ver') !== MASTER_PIN_VER); }
+  async function sha256hex(s) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); }
+  $('lockForm').addEventListener('submit', async e => {
+    e.preventDefault(); const v = $('lockPin').value.trim(); let role = null;
+    try { role = PIN_HASH[await sha256hex(v)] || null; } catch (err) { role = null; }
+    if (!role) { $('lockErr').textContent = '접속 코드가 올바르지 않아요'; $('lockPin').value = ''; $('lockPin').focus(); return; }
+    if (role !== 'master' && window.BossGuard) BossGuard.drop();
+    if (role !== 'master') lsSet('brightbeed_viewer_ver', '2'); lsSet('brightbeed_role', role); lsSet('brightbeed_auth_ver', AUTH_VERSION); if (role === 'master') lsSet('brightbeed_master_ver', MASTER_PIN_VER); lsSet('brightbeed_unlocked', '1');
+    $('lock').hidden = true; start();
+  });
+  async function start() {
+    try { await load(); $('app').hidden = false; paint(); } catch (e) {
+      $('stamp').className = 'stamp bad'; $('stamp').innerHTML = '자료를 못 불러왔어요 — ' + esc(e.message) + ' <button class="btn" id="retry" type="button">다시</button>'; $('retry').onclick = () => { S.base = ''; $('stamp').textContent = '불러오는 중…'; start(); }; return;
+    }
+    if (start.on) return; start.on = true;
+    setInterval(() => { const a = document.activeElement; if (document.hidden || (a && a.id === 'q')) return; load().then(paint).catch(() => {}); }, 5 * 60e3);
+  }
+  if (isUnlocked()) start(); else { $('lock').hidden = false; setTimeout(() => $('lockPin').focus(), 50); }
+})();
+</script>
+</body>
+</html>
