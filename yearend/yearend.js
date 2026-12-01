@@ -100,9 +100,9 @@ const GAMES=[
    rules:['TV에 분류와 초성이 나옵니다.','정답을 가장 먼저 외친 팀이 100점을 가져갑니다.','모두 12문제입니다.'],
    props:'없음',score:'문제당 100점',
    make(){ const out=[]; CHOSUNG.forEach(([cat,list])=>shuffle(list).slice(0,3).forEach(a=>out.push({cat,a,big:chosung(a)}))); return shuffle(out).slice(0,12); }},
-  {id:'act',type:'turn',mode:'act',icon:'🙆',title:'몸으로 말해요',sub:'말 없이 몸으로만',min:15,teamSec:160,pts:50,words:ACT_WORDS,
+  {id:'act',type:'turn',mode:'act',icon:'🙆',title:'몸으로 말해요',sub:'말 없이 몸으로만',min:15,teamSec:160,pts:50,pick:2,words:ACT_WORDS,
    story:'입은 닫고 온몸으로 전달하세요.',
-   rules:['팀원 전원이 돌아가며 출제자가 됩니다.','제시어는 진행자 휴대폰에만 나옵니다. 출제자에게 보여 주세요.','말 없이 몸으로만 설명하고, 맞히면 1개당 50점입니다. 패스는 벌점 없이 다음 단어로 넘어갑니다.'],
+   rules:['팀마다 모두가 지정한 2명만 출제자가 됩니다. 두 사람이 번갈아 나옵니다.','제시어는 진행자 휴대폰에만 나옵니다. 출제자에게 보여 주세요.','말 없이 몸으로만 설명하고, 맞히면 1개당 50점입니다. 패스는 벌점 없이 다음 단어로 넘어갑니다.'],
    props:'없음',score:'정답 1개당 50점'},
   {id:'emoji',type:'prompt',kind:'emoji',icon:'🧩',title:'이모지 퀴즈',sub:'영화 · 동화 · 속담 맞히기',min:10,secs:20,
    story:'그림 몇 개로 된 암호를 풀어 보세요.',
@@ -435,7 +435,7 @@ function turnTeam(){ const n=S.teams.length; for(let k=0;k<n;k++){ const t=S.tea
 const START={
   prompt(g,s){ timerSet(s,(g.secs||20)*1000); return {step:'play',items:g.make(),i:0,show:false,win:{}}; },
   multi(g,s){ s.timer=null; return {step:'play',items:g.make(),i:0,right:{}}; },
-  turn(g,s){ const order=[]; s.teams.forEach(t=>t.members.forEach(m=>order.push({t:t.id,m}))); s.timer=null; return {step:'ready',words:shuffle(g.words),w:0,order,o:0,got:{}}; },
+  turn(g,s){ const order=[]; if(!g.pick) s.teams.forEach(t=>t.members.forEach(m=>order.push({t:t.id,m}))); s.timer=null; return {step:g.pick?'pick':'ready',words:shuffle(g.words),w:0,order,o:0,got:{},picks:{}}; },
   rps(g,s){ s.timer=null; return {step:'play',pan:0,n:0,at:0,hand:'',wins:[]}; },
   ox(g,s){ const alive={}; s.teams.forEach(t=>alive[t.id]=t.members.length); timerSet(s,15000); return {step:'play',qs:shuffle(OX).slice(0,10),i:0,show:false,alive}; },
   bomb(g,s){ s.timer=null; return {step:'play',topics:shuffle(BOMB_TOPICS).slice(0,5),r:0,turn:0,lit:false,litAt:0,fuseAt:0,boom:[]}; },
@@ -632,8 +632,14 @@ function gMulti(g,st){
     ${H()?`<div class="ye-hostbar"><span class="ye-hostlabel">전원 같은 쪽인 팀을 누르세요</span>${teamButtons('mRight',t=>!!r[t.id])}<button class="ye-btn ye-btn-primary" data-a="mNext">${last?'결과 보기':'다음'}</button></div>`:''}
   </div>`;
 }
-function turnSecs(g,tid){ const t=teamById(tid); return Math.max(15,Math.round(g.teamSec/(t?t.members.length:1))); }
+const pickN=(g,t)=>Math.min(g.pick,t?t.members.length:1);   // 몸으로 말해요: 팀마다 지정한 2명만 출제
+function turnSecs(g,tid){ const t=teamById(tid); return Math.max(15,Math.round(g.teamSec/(g.pick?pickN(g,t):(t?t.members.length:1)))); }
+function gPick(g,st){
+  const ready=S.teams.every(t=>(st.picks[t.id]||[]).length===pickN(g,t));
+  return `<div class="ye-c3 ye-pick" style="--tc:var(--ye-blue)"><small>출제자 정하기 · 팀마다 ${g.pick}명</small><h3>누가 나갈까요?</h3><div class="ye-pick-teams">${S.teams.map(t=>{ const p=st.picks[t.id]||[]; return `<div style="--tc:${color(t)}"><b>${esc(t.name)} <em>${p.length} / ${pickN(g,t)}</em></b><div>${H()?t.members.map(m=>`<button class="ye-chip ${p.includes(m)?'is-on':''}" data-a="tPick" data-t="${t.id}" data-n="${esc(m)}" aria-pressed="${p.includes(m)}"><b>${esc(m)}</b></button>`).join(''):(p.length?p.map(m=>`<span class="ye-pick-name">${esc(m)}</span>`).join(''):'<span class="ye-pick-wait">고르는 중…</span>')}</div></div>`; }).join('')}</div>${H()?`<div class="ye-actions"><button class="ye-btn ye-btn-primary ye-btn-lg" data-a="tPickGo" ${ready?'':'disabled'}>이 ${S.teams.reduce((a,t)=>a+pickN(g,t),0)}명으로 시작</button></div><p class="ye-note">팀원들이 지정한 사람을 눌러 주세요. 출제는 팀을 번갈아 1번 → 2번 순서입니다.</p>`:''}</div>`;
+}
 function gTurn(g,st){
+  if(st.step==='pick') return gPick(g,st);
   const cur=st.order[st.o], t=teamById(cur.t), secs=turnSecs(g,cur.t);
   const role={act:'출제자',draw:'그리는 사람',back:'맞히는 사람'}[g.mode];
   const counts=`<div class="ye-c3-count">${S.teams.map(x=>`<span class="${x.id===cur.t?'is-on':''}" style="--tc:${color(x)}">${esc(x.name)} <b>${st.got[x.id]||0}</b></span>`).join('')}</div>`;
@@ -1252,6 +1258,8 @@ const A={
   mRight(el){ const t=el.dataset.t; commit(s=>{ const st=s.g[s.cur.id], r=st.right[st.i]=st.right[st.i]||{}; r[t]=!r[t]; setFx(s,r[t]?'ding':'pass'); }); },
   mNext(){ commit(s=>{ const st=s.g[s.cur.id]; if(st.i+1<st.items.length) st.i++; else st.step='result'; }); },
   /* 돌아가며 맞히기 */
+  tPick(el){ const g=curG(), tid=el.dataset.t, n=el.dataset.n; commit(s=>{ const st=s.g[s.cur.id], t=s.teams.find(x=>x.id===tid); if(!t) return; const p=(st.picks=st.picks||{})[tid]=(st.picks[tid]||[]).slice(), i=p.indexOf(n); if(i>=0) p.splice(i,1); else { p.push(n); while(p.length>pickN(g,t)) p.shift(); } }); },
+  tPickGo(){ const g=curG(); commit(s=>{ const st=s.g[s.cur.id]; if(!s.teams.every(t=>(st.picks[t.id]||[]).length===pickN(g,t))) return; const order=[]; for(let r=0;r<g.pick;r++) s.teams.forEach(t=>{ const m=st.picks[t.id][r]; if(m) order.push({t:t.id,m}); }); st.order=order; st.o=0; st.step='ready'; setFx(s,'onair'); }); },
   tGo(){ const g=curG(); commit(s=>{ const st=s.g[s.cur.id]; st.step='play'; timerSet(s,turnSecs(g,st.order[st.o].t)*1000); setFx(s,'onair'); }); },
   tHit(){ commit(s=>{ const st=s.g[s.cur.id], t=st.order[st.o].t; st.got[t]=(st.got[t]||0)+1; st.w++; setFx(s,'ding'); }); },
   tPass(){ commit(s=>{ s.g[s.cur.id].w++; setFx(s,'pass'); }); },
