@@ -12859,6 +12859,14 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
     /* 홈 — 업무용 툴 5개씩 (팀 카드 두 줄은 '홈 정리' 덩어리 .home-teams) */
     .sub-modules-tools .sub-modules{grid-template-columns:repeat(5,minmax(0,1fr))}
   }
+  /* 업무용 툴 카테고리 (2026-12-01 사장님 "카테고리별로 나누고. 4~6열로 만들고 밑에 쭈욱 나열") — 901~1499 4열 · 1500~1899 5열 · 1900~ 6열, 좁은 화면은 2열 그대로 */
+  @media (min-width:1900px){ .sub-modules-tools .sub-modules{grid-template-columns:repeat(6,minmax(0,1fr))} }
+  .sub-modules-tools .tool-cat{display:flex;align-items:center;gap:8px;margin:20px 0 10px;font-size:13px;font-weight:700;color:var(--text-0)}
+  .sub-modules-tools .sub-modules-eyebrow + .tool-cat,.sub-modules-tools .tool-cat:first-of-type{margin-top:2px}
+  .sub-modules-tools .tool-cat-ic{font-size:15px;line-height:1}
+  .sub-modules-tools .tool-cat-n{font-size:11px;font-weight:600;color:var(--text-3);font-family:var(--mono)}
+  .sub-modules-tools .tool-cat::after{content:'';flex:1;height:1px;background:var(--line);margin-left:4px}
+  .sub-modules-tools .tool-cat[hidden],.sub-modules-tools .tool-cat[hidden] + .sub-modules{display:none}
   @media (min-width:2300px){
     .hr-duo-top > .hr-phone .hr-phone-list{column-count:2}
   }
@@ -13796,6 +13804,9 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
         <span class="folder-meta"><b id="subModulesCount">—</b> 도구<span class="fm-long"> · 자리 고정</span></span>
       </div>
       <!-- 새 도구를 만들면: 카드에 m-<key> 를 주고 슈퍼베이스 tool_news 에 한 줄(key · title · sub · icon) → 모든 직원 화면에 눌러 보기 전까지 '새 도구' 표시 (tool-new.js, 2026-11-25 사장님 "업무용 툴 새로 개발하면 해당 직원이 눌러보기 전까지 표시하기"). 'NEW' 글자를 카드에 직접 적지 말 것 -->
+      <!-- 2026-12-01 사장님 "업무용 툴 카테고리별로 나누고. 4~6열로 만들고 밑에 쭈욱 나열하자" — 카테고리(.tool-cat 제목 + .sub-modules 칸)를 위에서 아래로.
+           새 도구는 맞는 카테고리 .sub-modules 안에 넣는다. 칸 수 = 화면 폭 따라 4 · 5 · 6열 (CSS '업무용 툴 카테고리'). 카테고리 안 순서는 PC 마다 자리 고정(homeTidy) -->
+      <div class="tool-cat" data-cat="plan"><span class="tool-cat-ic">📝</span><span class="tool-cat-name">회의 · 기획</span><span class="tool-cat-n"></span></div>
       <div class="sub-modules">
         <!-- 주간&마케팅 회의록 = 카드 하나 (2026-11-24 사장님 "주간&마케팅 회의록으로 버튼 하나로 합쳐줘") — 주간 회의록(weekly/)이 열리고, 화면 맨 위 탭 [주간 회의록 | 마케팅 회의록] 으로 오간다.
              다시 두 장으로 나누지 말 것. data-pin = 자주 쓰는 순과 상관없이 늘 맨 앞 (homeTidy) — 사장님 "업무용 툴에서 주간,마케팅 회의록은 무조건 1,2순위 고정"
@@ -13806,20 +13817,28 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
           <div class="sub-module-title">주간&amp;마케팅 회의록</div>
           <div class="sub-module-sub">주간 회의 메모 · 수요일 2시 마케팅 레퍼런스</div>
         </div>
-        <!-- 재고 구글시트 = 구글시트 '식스샵 ERP MASTER' (2026-11-13 실시간 재고 폴더에서 옮겨 옴). 2026-11-20 이름 '재고 ERP 마스터' → '재고 구글시트' — 사장님 "erp 명칭은 이제 무조건 오피스에 있는 erp만" (ERP = ERP전산팀 화면 erp/ 하나, 구글시트를 ERP 로 부르지 않기) -->
-        <!-- 업무용 툴 중 이 카드만 새 탭: 구글시트는 다른 사이트 안(iframe)에 넣으면 로그인 화면이 막히고 편집이 안 됨 (2026-11-16) -->
-        <!-- 구글시트 링크 = 기밀 (2026-11-20) — 지희선 · 전승훈 · 전수빈 PC 에만 (secretApply). 다른 직원은 ERP전산팀 화면(erp/)에서 본다 -->
-        <a class="sub-module m-erpmaster" data-secret-card hidden href="https://docs.google.com/spreadsheets/d/1hE7jVLZvE3gBYWflk6d3p2vZroQC9Hz3HY7jf2eqIcA/edit" target="_blank" rel="noopener" title="구글시트가 새 탭으로 열립니다" style="text-decoration:none">
-          <div class="sub-module-icon">📦</div>
-          <div class="sub-module-title">재고 구글시트</div>
-          <div class="sub-module-sub">11-20 18:29 에 멈춘 사본 (구글시트 · 새 탭)</div>
-          <div class="sub-module-tag">구글시트 ↗</div>
-        </a>
-        <!-- 시딩 마스터 = 자체 저장 엑셀식 프로그램 (seeding/, 2026-11-20 — 구글시트 'x시딩 및 시호님시딩' 에서 옮김, 전 직원, 따로 앱으로도 설치) -->
-        <div class="sub-module m-seeding" onclick="openSeedingPage()">
-          <div class="sub-module-icon">🎁</div>
-          <div class="sub-module-title">시딩 마스터</div>
-          <div class="sub-module-sub">브랜드별 X · 인스타 시딩 표</div>
+        <div class="sub-module m-namegen" onclick="triggerNamegen()">
+          <div class="sub-module-icon">🌍</div>
+          <div class="sub-module-title">제품명 생성기</div>
+          <div class="sub-module-sub">도시명으로 브랜드별 제품명 만들기</div>
+        </div>
+        <div class="sub-module m-promo" data-secret-card hidden onclick="triggerPromoCalc()">
+          <div class="sub-module-icon">🧮</div>
+          <div class="sub-module-title">기획전 계산기</div>
+          <div class="sub-module-sub">정가 자동 · 조건별 마진</div>
+        </div>
+      </div>
+      <div class="tool-cat" data-cat="content"><span class="tool-cat-ic">🎨</span><span class="tool-cat-name">콘텐츠 제작</span><span class="tool-cat-n"></span></div>
+      <div class="sub-modules">
+        <div class="sub-module m-studio" onclick="openContentStudio()">
+          <div class="sub-module-icon">🎬</div>
+          <div class="sub-module-title">광고 컨텐츠 스튜디오</div>
+          <div class="sub-module-sub">릴스 · 스토리 9:16 영상 · 사진 만들기</div>
+        </div>
+        <div class="sub-module m-insta" onclick="triggerInsta()">
+          <div class="sub-module-icon">📷</div>
+          <div class="sub-module-title">인스타 피드 템플릿</div>
+          <div class="sub-module-sub">배지 · 글 · 워터마크 넣은 피드 이미지</div>
         </div>
         <!-- 인스타 피드 시뮬레이터 = feed/ (2026-11-20 — 브랜드별 피드 배치 미리보기, 전 직원. 지금 피드는 함수 ig-feed, 계획은 feed_plans) -->
         <div class="sub-module m-feed" onclick="openFeedPage()">
@@ -13827,6 +13846,25 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
           <div class="sub-module-title">인스타 피드 시뮬레이터</div>
           <div class="sub-module-sub">새 사진 넣은 피드 미리보기</div>
         </div>
+        <div class="sub-module m-badge" onclick="triggerBadge()">
+          <div class="sub-module-icon">🏷️</div>
+          <div class="sub-module-title">이미지 배지 합성</div>
+          <div class="sub-module-sub">제품 사진 코너에 배지 붙이기</div>
+        </div>
+        <div class="sub-module m-topping" onclick="triggerTopping()">
+          <div class="sub-module-icon">✨</div>
+          <div class="sub-module-title">텍스트 토핑</div>
+          <div class="sub-module-sub">제품명 · 캡션 꾸밈 글자</div>
+        </div>
+        <!-- 공홈 스타일링 = styling/ (2026-12-01 사장님 "제품마다 스타일링 게시판" · "편집 페이지는 업무용툴에 넣자. 그리고 실시간으로 링크에 반영되게"). 오피스 저장소 app_kv 'styling:6a:*' → 6ashop.kr/styling · 상품 상세 블록, 전 직원 -->
+        <div class="sub-module m-styling" onclick="openStylingPage()">
+          <div class="sub-module-icon">💫</div>
+          <div class="sub-module-title">공홈 스타일링</div>
+          <div class="sub-module-sub">6A 스타일링 사진 · 팁 → 공홈에 바로</div>
+        </div>
+      </div>
+      <div class="tool-cat" data-cat="insight"><span class="tool-cat-ic">📊</span><span class="tool-cat-name">분석 · 리서치</span><span class="tool-cat-n"></span></div>
+      <div class="sub-modules">
         <!-- 주얼리 광고 라이브러리 = adlib/ (2026-11-25 사장님 "메타(인스타)라이브러리에서 주얼리 브랜드 국내에서 광고비를 많이 쓰거나 효율이 좋은 브랜드들 컨텐츠 모으는 에이전트 … 업무용 툴에"). 맥미니 adlib 매일 07:00, 전 직원 -->
         <div class="sub-module m-adlib" onclick="openAdlibPage()">
           <div class="sub-module-icon">💍</div>
@@ -13838,12 +13876,6 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
           <div class="sub-module-icon">👜</div>
           <div class="sub-module-title">가방 · 잡화 브랜드 순위</div>
           <div class="sub-module-sub">29CM · 무신사 · W컨셉 · 지그재그 · 기간별 인기순</div>
-        </div>
-        <!-- 공홈 스타일링 = styling/ (2026-12-01 사장님 "제품마다 스타일링 게시판" · "편집 페이지는 업무용툴에 넣자. 그리고 실시간으로 링크에 반영되게"). 오피스 저장소 app_kv 'styling:6a:*' → 6ashop.kr/styling · 상품 상세 블록, 전 직원 -->
-        <div class="sub-module m-styling" onclick="openStylingPage()">
-          <div class="sub-module-icon">💫</div>
-          <div class="sub-module-title">공홈 스타일링</div>
-          <div class="sub-module-sub">6A 스타일링 사진 · 팁 → 공홈에 바로</div>
         </div>
         <!-- 스마트스토어 광고분석 = ssad/ (2026-12-01 사장님 "이건 업무용툴에 따로 빼줘 우선. 스마트스토어 광고분석"). 네이버 검색광고(브라이트비드 편집샵) — 맥미니 naver-ad-live 30분 → 프록시 /meta-ads/naver-sa.json, 전 직원 -->
         <div class="sub-module m-ssad" onclick="openSsadPage()">
@@ -13857,25 +13889,14 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
           <div class="sub-module-title">1점 리뷰 관리</div>
           <div class="sub-module-sub">코페리 · 아페티 · 코즈미 1점 리뷰 · 연락처</div>
         </div>
-        <div class="sub-module m-notice" onclick="triggerNotice()">
-          <div class="sub-module-icon">🔐</div>
-          <div class="sub-module-title">업무용 비밀번호 모음</div>
-          <div class="sub-module-sub">아이디 · 비밀번호 · 토큰</div>
-        </div>
-        <div class="sub-module m-namegen" onclick="triggerNamegen()">
-          <div class="sub-module-icon">🌍</div>
-          <div class="sub-module-title">제품명 생성기</div>
-          <div class="sub-module-sub">도시명으로 브랜드별 제품명 만들기</div>
-        </div>
-        <div class="sub-module m-topping" onclick="triggerTopping()">
-          <div class="sub-module-icon">✨</div>
-          <div class="sub-module-title">텍스트 토핑</div>
-          <div class="sub-module-sub">제품명 · 캡션 꾸밈 글자</div>
-        </div>
-        <div class="sub-module m-studio" onclick="openContentStudio()">
-          <div class="sub-module-icon">🎬</div>
-          <div class="sub-module-title">광고 컨텐츠 스튜디오</div>
-          <div class="sub-module-sub">릴스 · 스토리 9:16 영상 · 사진 만들기</div>
+      </div>
+      <div class="tool-cat" data-cat="ops"><span class="tool-cat-ic">📮</span><span class="tool-cat-name">운영 · 연락</span><span class="tool-cat-n"></span></div>
+      <div class="sub-modules">
+        <!-- 시딩 마스터 = 자체 저장 엑셀식 프로그램 (seeding/, 2026-11-20 — 구글시트 'x시딩 및 시호님시딩' 에서 옮김, 전 직원, 따로 앱으로도 설치) -->
+        <div class="sub-module m-seeding" onclick="openSeedingPage()">
+          <div class="sub-module-icon">🎁</div>
+          <div class="sub-module-title">시딩 마스터</div>
+          <div class="sub-module-sub">브랜드별 X · 인스타 시딩 표</div>
         </div>
         <div class="sub-module m-mailer" onclick="openMailer()">
           <div class="sub-module-icon">📨</div>
@@ -13888,21 +13909,20 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
           <div class="sub-module-sub" id="modelsSub">지원 메일 · 사진 · 진행 상태</div>
           <div class="sub-module-tag" id="modelsTag" hidden></div>
         </div>
-        <div class="sub-module m-badge" onclick="triggerBadge()">
-          <div class="sub-module-icon">🏷️</div>
-          <div class="sub-module-title">이미지 배지 합성</div>
-          <div class="sub-module-sub">제품 사진 코너에 배지 붙이기</div>
+        <div class="sub-module m-notice" onclick="triggerNotice()">
+          <div class="sub-module-icon">🔐</div>
+          <div class="sub-module-title">업무용 비밀번호 모음</div>
+          <div class="sub-module-sub">아이디 · 비밀번호 · 토큰</div>
         </div>
-        <div class="sub-module m-insta" onclick="triggerInsta()">
-          <div class="sub-module-icon">📷</div>
-          <div class="sub-module-title">인스타 피드 템플릿</div>
-          <div class="sub-module-sub">배지 · 글 · 워터마크 넣은 피드 이미지</div>
-        </div>
-        <div class="sub-module m-promo" data-secret-card hidden onclick="triggerPromoCalc()">
-          <div class="sub-module-icon">🧮</div>
-          <div class="sub-module-title">기획전 계산기</div>
-          <div class="sub-module-sub">정가 자동 · 조건별 마진</div>
-        </div>
+        <!-- 재고 구글시트 = 구글시트 '식스샵 ERP MASTER' (2026-11-13 실시간 재고 폴더에서 옮겨 옴). 2026-11-20 이름 '재고 ERP 마스터' → '재고 구글시트' — 사장님 "erp 명칭은 이제 무조건 오피스에 있는 erp만" (ERP = ERP전산팀 화면 erp/ 하나, 구글시트를 ERP 로 부르지 않기) -->
+        <!-- 업무용 툴 중 이 카드만 새 탭: 구글시트는 다른 사이트 안(iframe)에 넣으면 로그인 화면이 막히고 편집이 안 됨 (2026-11-16) -->
+        <!-- 구글시트 링크 = 기밀 (2026-11-20) — 지희선 · 전승훈 · 전수빈 PC 에만 (secretApply). 다른 직원은 ERP전산팀 화면(erp/)에서 본다 -->
+        <a class="sub-module m-erpmaster" data-secret-card hidden href="https://docs.google.com/spreadsheets/d/1hE7jVLZvE3gBYWflk6d3p2vZroQC9Hz3HY7jf2eqIcA/edit" target="_blank" rel="noopener" title="구글시트가 새 탭으로 열립니다" style="text-decoration:none">
+          <div class="sub-module-icon">📦</div>
+          <div class="sub-module-title">재고 구글시트</div>
+          <div class="sub-module-sub">11-20 18:29 에 멈춘 사본 (구글시트 · 새 탭)</div>
+          <div class="sub-module-tag">구글시트 ↗</div>
+        </a>
       </div>
     </div>
 
@@ -48280,6 +48300,13 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
         .filter(c=>!c.hidden && getComputedStyle(c).display!=='none').length;   // CSS 로 숨긴 카드(재고 구글시트 등)도 빼고 센다
       el.textContent = n;
     });
+    // 업무용 툴 카테고리 — 보이는 카드 수 · 다 숨으면 제목째 숨김
+    document.querySelectorAll('.sub-modules-tools .tool-cat').forEach(cat=>{
+      const box = cat.nextElementSibling; if(!box) return;
+      const n = Array.from(box.querySelectorAll(':scope > .sub-module')).filter(c=>!c.hidden && getComputedStyle(c).display!=='none').length;
+      const nEl = cat.querySelector('.tool-cat-n'); if(nEl) nEl.textContent = n;
+      cat.hidden = !n;
+    });
   }
   window._refreshModuleCounts=_refreshModuleCounts;
   _refreshModuleCounts();
@@ -48306,7 +48333,7 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
     };
     const GROUPS=[
       {host:'#homeTeams', item:':scope > .hero', rows:2, fixed:true},   // 팀 카드는 원래 큰 카드 (11-20 저녁 되돌림) · 자리 고정 (11-23) · 2층 (11-24)
-      {host:'#viewHome .sub-modules-tools > .sub-modules', item:':scope > .sub-module', noBalance:true, fixed:true, key:'bb_home_tools_order_v1'},   // 업무용 툴도 PC 마다 자리 고정 (2026-12-01 사장님 "각각 접속한 pc에 대해서 자주눌린건 계속 고정") — 그때까지 자주 누른 순서를 한 번 적고 그대로
+      {host:'#viewHome .sub-modules-tools > .sub-modules', item:':scope > .sub-module', noBalance:true, fixed:true, multi:true, key:'bb_home_tools_order_v1'},   // multi = 카테고리마다 칸이 따로 (2026-12-01) — 같은 저장 순서로 칸 안에서만 정렬   // 업무용 툴도 PC 마다 자리 고정 (2026-12-01 사장님 "각각 접속한 pc에 대해서 자주눌린건 계속 고정") — 그때까지 자주 누른 순서를 한 번 적고 그대로
       {host:'#viewHome .sub-modules-admin > .sub-modules', item:':scope > .sub-module', noBalance:true},
     ];
     const ITEM_SEL='.sub-modules-tools > .sub-modules > .sub-module, .sub-modules-admin > .sub-modules > .sub-module';
@@ -48360,7 +48387,23 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
     }
     function layoutAll(){ GROUPS.forEach(g=>{ const h=document.querySelector(g.host); if(h && !g.noBalance) balance(g,h); }); }
     window.homeTidyLayout=layoutAll;
+    function fixMulti(hosts, sel, KEYF){
+      let saved=null;
+      try{ saved=JSON.parse(localStorage.getItem(KEYF)||'null'); }catch(e){}
+      if(!Array.isArray(saved) || !saved.length){
+        hosts.forEach(h=>sortGroup(h, sel));
+        const now=JSON.stringify(hosts.flatMap(h=>[...h.querySelectorAll(sel)].map(keyOf)));
+        try{ localStorage.setItem(KEYF, now); }
+        catch(e){ try{ if(typeof _bbFreeLocalSpace==='function') _bbFreeLocalSpace(); localStorage.setItem(KEYF, now); }catch(e2){} }
+        return;
+      }
+      const pos=el=>{ const i=saved.indexOf(keyOf(el)); return i<0 ? saved.length : i; };
+      const pin=el=>+el.dataset.pin||99;
+      hosts.forEach(h=>[...h.querySelectorAll(sel)].map((el,i)=>({el,i,p:pos(el)}))
+        .sort((a,b)=>(pin(a.el)-pin(b.el)) || (a.p-b.p) || (a.i-b.i)).forEach(x=>h.appendChild(x.el)));
+    }
     GROUPS.forEach(g=>{
+      if(g.multi){ const hs=[...document.querySelectorAll(g.host)]; if(hs.length) fixMulti(hs, g.item, g.key); return; }
       const host=document.querySelector(g.host); if(!host) return;
       if(g.fixed) fixGroup(host, g.item, g.key, g.key ? -1 : 0); else sortGroup(host, g.item);
       if(g.noBalance) return;
