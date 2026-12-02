@@ -1,0 +1,436 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<meta name="robots" content="noindex,nofollow">
+<title>인스타 DM · 리그램 · 비드유니버스</title>
+<script src="../boss-guard.js?v=1201b"></script><script>window.BossGuard||document.write('<script src="../boss-guard.js?r='+Date.now()+'"><\/script>')</script><!-- 대표 이름은 대표 PIN 으로만 (boss-guard.js) -->
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<link rel="icon" type="image/png" sizes="32x32" href="../assets/favicon-32.png?v=2">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard-dynamic-subset.css">
+<!-- 인스타 DM · 리그램 — 업무용 툴 (2026-12-02 사장님 "업무용툴에 dm전송 에이전트를 만들고 전 브랜드 다 연결" → "인스타 dm만!" ·
+     "브랜드를 태그한 사람들도 보고 리그램도 가능하게").
+     서버 = 맥미니 함수 ig-dm (supabase/functions/ig-dm) · 계정 = 인스타 피드(feed/) 연결의 브랜드 페이지 토큰.
+     잠금 = 대표(관리자) PIN — 이 기기에 한 번 넣으면 기억(bb_igdm_pin). 보내기 · 리그램은 늘 확인 창을 거친다.
+     인스타 규칙: DM 은 고객이 우리에게 마지막으로 보낸 뒤 24시간 안에만 · 태그 목록은 사진 속 계정 태그만(캡션 @언급은 안 옴). -->
+<style>
+  :root { --bg:#f5f6f8; --panel:#fff; --line:#e5e7eb; --text:#0f172a; --t2:#475569; --t3:#7c8798; --bad:#c81e1e;
+    --font: Pretendard, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif }
+  * { box-sizing:border-box }
+  html, body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 var(--font); -webkit-font-smoothing:antialiased; word-break:keep-all; overflow-wrap:anywhere }
+  [hidden] { display:none !important }
+  a { color:inherit; text-decoration:none }
+  button { font:inherit; cursor:pointer }
+  .top { position:sticky; top:0; z-index:5; background:#fff; border-bottom:1px solid var(--line) }
+  .top-in { display:flex; align-items:center; gap:10px; padding:10px 16px 6px; max-width:1180px; margin:0 auto }
+  .back { font-weight:600; font-size:13px; color:var(--t2); padding:6px 0; white-space:nowrap }
+  .top b { font-size:15px }
+  .tabs { display:flex; overflow-x:auto; scrollbar-width:none; max-width:1180px; margin:0 auto; padding:0 16px }
+  .tabs button { font-size:15px; font-weight:700; color:var(--t3); background:none; border:0; border-bottom:2px solid transparent; padding:8px 14px 9px; white-space:nowrap }
+  .tabs button.on { color:var(--text); border-bottom-color:var(--text) }
+  main { max-width:1180px; margin:0 auto; padding:14px 16px 80px }
+  .brands { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px }
+  .brands button { font-size:13.5px; font-weight:600; color:var(--t2); background:#fff; border:1px solid var(--line); border-radius:999px; padding:5px 13px }
+  .brands button.on { background:var(--text); color:#fff; border-color:var(--text) }
+  .brands button small { font-weight:500; opacity:.7; margin-left:4px }
+  .note { background:#fff; border:1px solid var(--line); border-radius:12px; padding:12px 14px; font-size:13.5px; color:var(--t2); margin-bottom:12px }
+  .note b { color:var(--text) }
+  .note.bad { border-color:rgba(200,30,30,.35) }
+  .note.bad b { color:var(--bad) }
+  .note code { font-size:12.5px; background:#f1f3f6; border-radius:4px; padding:1px 5px; color:var(--text) }
+  .note ol { margin:6px 0 0; padding-left:20px }
+  .msg { color:var(--t3); font-size:14px; padding:30px 0; text-align:center }
+  .err { color:var(--bad) }
+  /* DM */
+  .dm { display:grid; grid-template-columns:minmax(0,1fr) 380px; gap:14px; align-items:start }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:12px; overflow:hidden }
+  .ph { display:flex; align-items:center; gap:8px; padding:10px 14px; border-bottom:1px solid var(--line); font-size:13.5px; color:var(--t2) }
+  .ph b { color:var(--text) }
+  .ph .sp { flex:1 }
+  .lnk { background:none; border:0; color:var(--t2); font-size:13px; font-weight:600; padding:2px 4px; text-decoration:underline; text-underline-offset:3px; white-space:nowrap }
+  .th { display:grid; grid-template-columns:28px minmax(0,1fr) auto; gap:10px; align-items:center; padding:10px 14px; border-top:1px solid var(--line) }
+  .th:first-child { border-top:0 }
+  .th input { width:18px; height:18px; accent-color:var(--text) }
+  .th .nm { font-weight:700; font-size:14.5px }
+  .th .nm button { all:unset; cursor:pointer }
+  .th .nm button:hover { text-decoration:underline; text-underline-offset:3px }
+  .th .last { color:var(--t2); font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+  .th .when { color:var(--t3); font-size:12px; text-align:right; white-space:nowrap }
+  .th.off .nm, .th.off .last { color:var(--t3) }
+  .chat { padding:8px 14px 12px 52px; border-top:1px dashed var(--line); background:#fafbfc }
+  .chat p { margin:5px 0; font-size:13px; max-width:85% }
+  .chat p.us { margin-left:auto; text-align:right; color:var(--t2) }
+  .chat p span { display:inline-block; background:#fff; border:1px solid var(--line); border-radius:12px; padding:5px 10px }
+  .chat p.us span { background:#eef1f5 }
+  .compose { padding:12px 14px 14px; display:flex; flex-direction:column; gap:8px }
+  .compose label { font-size:12.5px; font-weight:700; color:var(--t2) }
+  .compose textarea, .compose input[type=text] { font:inherit; font-size:14px; border:1px solid var(--line); border-radius:10px; padding:9px 11px; background:#fff; color:var(--text); outline:none; width:100% }
+  .compose textarea { min-height:150px; resize:vertical }
+  .compose textarea:focus, .compose input:focus { border-color:var(--t3) }
+  .row2 { display:flex; gap:6px }
+  .row2 input { flex:1 }
+  .btn { border:1px solid var(--line); background:#fff; color:var(--text); border-radius:10px; padding:8px 13px; font-size:13.5px; font-weight:700; white-space:nowrap }
+  .btn.pri { background:var(--text); color:#fff; border-color:var(--text) }
+  .btn:disabled { opacity:.45; cursor:default }
+  .hint { font-size:12px; color:var(--t3) }
+  .count { font-size:12px; color:var(--t3); text-align:right }
+  /* 태그 */
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:12px }
+  .card { background:#fff; border:1px solid var(--line); border-radius:12px; overflow:hidden; display:flex; flex-direction:column }
+  .card .img { position:relative; aspect-ratio:1/1; background:#f1f3f6 }
+  .card .img img { width:100%; height:100%; object-fit:cover; display:block }
+  .card .img .k { position:absolute; top:6px; right:6px; background:rgba(15,23,42,.7); color:#fff; font-size:11px; font-weight:700; border-radius:6px; padding:1px 6px }
+  .card .bd { padding:9px 11px 11px; display:flex; flex-direction:column; gap:4px; flex:1 }
+  .card .who { font-weight:700; font-size:14px }
+  .card .cap { color:var(--t2); font-size:12.5px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden }
+  .card .meta { color:var(--t3); font-size:12px }
+  .card .act { display:flex; gap:6px; margin-top:auto; padding-top:6px }
+  .card .act .btn { flex:1; text-align:center; padding:6px 8px; font-size:12.5px }
+  .done { font-size:12px; font-weight:700; color:var(--t2) }
+  /* 기록 */
+  .log .lr { display:grid; grid-template-columns:110px 90px minmax(0,1fr) 70px; gap:10px; padding:9px 14px; border-top:1px solid var(--line); font-size:13px; align-items:start }
+  .log .lr:first-child { border-top:0 }
+  .log .lr .t { color:var(--t3); font-size:12px }
+  .log .lr .x { color:var(--t2); white-space:pre-wrap }
+  .log .lr .s { font-weight:700; text-align:right }
+  .log .lr .s.fail { color:var(--bad) }
+  /* 창 */
+  .dim { position:fixed; inset:0; z-index:30; background:rgba(15,23,42,.35); display:flex; align-items:center; justify-content:center; padding:16px }
+  .box { background:#fff; border-radius:14px; width:440px; max-width:100%; max-height:calc(100vh - 32px); overflow:auto; padding:16px; box-shadow:0 12px 36px rgba(15,23,42,.2) }
+  .box h3 { margin:0 0 8px; font-size:16px }
+  .box p { margin:6px 0; font-size:13.5px; color:var(--t2) }
+  .box pre { white-space:pre-wrap; font:inherit; font-size:13.5px; background:#f5f6f8; border-radius:10px; padding:10px 12px; margin:8px 0; color:var(--text) }
+  .box textarea { font:inherit; font-size:14px; width:100%; min-height:140px; border:1px solid var(--line); border-radius:10px; padding:9px 11px; outline:none }
+  .box img { width:100%; max-height:300px; object-fit:contain; background:#f1f3f6; border-radius:10px }
+  .box .bt { display:flex; gap:8px; justify-content:flex-end; margin-top:12px }
+  .box ul { margin:6px 0; padding-left:18px; font-size:13px; color:var(--t2) }
+  .pin { max-width:340px; margin:40px auto; background:#fff; border:1px solid var(--line); border-radius:14px; padding:20px; text-align:center }
+  .pin input { font:inherit; font-size:20px; letter-spacing:6px; text-align:center; width:100%; border:1px solid var(--line); border-radius:10px; padding:10px; margin:12px 0 }
+  @media (max-width: 860px) {
+    .dm { grid-template-columns:minmax(0,1fr) }
+    .compose-wrap { order:-1 }
+    main { padding:10px 10px 80px }
+    .grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px }
+    .log .lr { grid-template-columns:minmax(0,1fr) 56px; }
+    .log .lr .t, .log .lr .b { grid-column:1 / -1 }
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-in"><a class="back" id="back" href="../">← 오피스</a><b>인스타 DM · 리그램</b></div>
+  <div class="tabs" id="tabs"><button data-t="dm" class="on">DM 보내기</button><button data-t="tag">태그된 게시물</button><button data-t="log">보낸 기록</button></div>
+</header>
+<main id="main"><div class="msg">불러오는 중…</div></main>
+<script>
+(function () {
+  'use strict';
+  var FN = 'https://db.beaduniverse.kr/functions/v1/ig-dm';
+  var PIN_KEY = 'bb_igdm_pin', UI_KEY = 'bb_igdm_ui_v1';
+  var $ = function (id) { return document.getElementById(id); };
+  function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function set(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* 꽉 차도 화면은 그대로 */ } }
+  function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+  var P = null; try { if (window.parent !== window && typeof window.parent.bbToolClose === 'function') P = window.parent; } catch (e) { P = null; }
+  $('back').addEventListener('click', function (e) { if (e.metaKey || e.ctrlKey || e.shiftKey) return; if (P) { e.preventDefault(); try { P.bbToolClose(); } catch (err) { location.href = '../'; } } });
+
+  var ui = { t: 'dm', brand: '' };
+  try { Object.assign(ui, JSON.parse(get(UI_KEY) || '{}')); } catch (e) { /* noop */ }
+  var save = function () { set(UI_KEY, JSON.stringify(ui)); };
+  var st = null, threads = {}, tagsC = {}, picked = {}, openChat = null, busy = false;
+  var me = (get('brightbeed_diary_me') || '').slice(0, 40);
+
+  function call(path, body) {
+    var h = { 'x-office-pin': get(PIN_KEY) || '', 'x-office-name': encodeURIComponent(me) };
+    if (body) h['Content-Type'] = 'application/json';
+    return fetch(FN + path, { method: body ? 'POST' : 'GET', headers: h, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' })
+      .then(function (r) { return r.json().catch(function () { return { ok: false, error: '서버 응답을 읽지 못했어요 (' + r.status + ')' }; }).then(function (j) { if (r.status === 403) { set(PIN_KEY, null); } return j; }); })
+      .catch(function () { return { ok: false, error: '서버에 닿지 않아요. 잠시 뒤 다시 해 주세요.' }; });
+  }
+  var ago = function (iso) {
+    if (!iso) return '';
+    var m = Math.round((Date.now() - Date.parse(iso)) / 60000);
+    if (m < 1) return '방금'; if (m < 60) return m + '분 전'; if (m < 1440) return Math.floor(m / 60) + '시간 전';
+    return Math.floor(m / 1440) + '일 전';
+  };
+  var kst = function (iso) { var d = new Date(Date.parse(iso) + 9 * 3600e3); return (d.getUTCMonth() + 1) + '/' + d.getUTCDate() + ' ' + String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0'); };
+  var remain = function (iso) { var ms = Date.parse(iso) + 24 * 3600e3 - Date.now(); if (ms <= 0) return ''; var h = Math.floor(ms / 3600e3); return h ? h + '시간 남음' : Math.ceil(ms / 60000) + '분 남음'; };
+
+  // ── 창 ──
+  function modal(build) {
+    var dim = el('div', 'dim'), box = el('div', 'box');
+    dim.appendChild(box); document.body.appendChild(dim);
+    var close = function () { dim.remove(); };
+    dim.addEventListener('click', function (e) { if (e.target === dim && !busy) close(); });
+    build(box, close);
+    return close;
+  }
+  function btns(box, list) {
+    var w = el('div', 'bt');
+    list.forEach(function (b) { var x = el('button', 'btn' + (b.pri ? ' pri' : ''), b.t); x.addEventListener('click', b.f); w.appendChild(x); });
+    box.appendChild(w); return w;
+  }
+
+  // ── PIN ──
+  function askPin(why) {
+    var m = $('main'); m.textContent = '';
+    var w = el('div', 'pin');
+    w.appendChild(el('b', null, '대표(관리자) PIN'));
+    w.appendChild(el('p', 'hint', '고객에게 바로 나가는 화면이라 관리자 PIN 으로만 열려요. 이 기기에 한 번만 넣으면 됩니다.'));
+    var i = el('input'); i.type = 'password'; i.inputMode = 'numeric'; i.autocomplete = 'off'; w.appendChild(i);
+    var e = el('p', 'hint err', why || ''); w.appendChild(e);
+    var b = el('button', 'btn pri', '열기'); w.appendChild(b);
+    var go = function () { if (!i.value) return; set(PIN_KEY, i.value.trim()); boot(); };
+    b.addEventListener('click', go); i.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') go(); });
+    m.appendChild(w); setTimeout(function () { i.focus(); }, 50);
+  }
+
+  function boot() {
+    if (!get(PIN_KEY)) return askPin();
+    $('main').innerHTML = '<div class="msg">불러오는 중…</div>';
+    call('/status').then(function (j) {
+      if (!j.ok) return get(PIN_KEY) ? fail(j.error) : askPin(j.error);
+      st = j;
+      if (!st.brands.some(function (b) { return b.brand === ui.brand && b.linked; })) ui.brand = (st.brands.find(function (b) { return b.linked; }) || {}).brand || '';
+      render();
+    });
+  }
+  function fail(msg) { var m = $('main'); m.textContent = ''; m.appendChild(el('div', 'msg err', msg)); }
+
+  // ── 그리기 ──
+  function render() {
+    [].forEach.call($('tabs').children, function (b) { b.classList.toggle('on', b.dataset.t === ui.t); });
+    var m = $('main'); m.textContent = '';
+    if (!st) return;
+    if (st.need && st.need.length) m.appendChild(permNote());
+    var br = el('div', 'brands');
+    st.brands.forEach(function (b) {
+      var x = el('button', ui.brand === b.brand ? 'on' : '', b.name);
+      if (b.ig) x.appendChild(el('small', null, '@' + b.ig));
+      x.disabled = !b.linked;
+      x.addEventListener('click', function () { if (ui.brand === b.brand) return; ui.brand = b.brand; picked = {}; openChat = null; save(); render(); });
+      br.appendChild(x);
+    });
+    m.appendChild(br);
+    if (!ui.brand) { m.appendChild(el('div', 'msg', '연결된 브랜드가 없어요.')); return; }
+    var area = el('div'); m.appendChild(area);
+    if (ui.t === 'dm') drawDm(area); else if (ui.t === 'tag') drawTags(area); else drawLog(area);
+  }
+
+  function permNote() {
+    var n = el('div', 'note bad');
+    n.innerHTML = '<b>인스타 권한을 더 넣어야 해요.</b> 지금 연결은 피드 읽기 권한만 있어서 DM · 태그 목록 · 리그램이 막혀 있어요.' +
+      '<ol><li>오피스 <b>인스타 피드</b> 화면의 연결 안내대로 Graph API 탐색기에서 토큰을 만들 때, 지금 권한에 더해 ' +
+      st.need.map(function (s) { return '<code>' + s + '</code>'; }).join(' · ') + ' 를 체크</li>' +
+      '<li>페이스북 창에서 브랜드 페이지 · 인스타 계정을 모두 고르고 → 토큰 연장 → 인스타 피드 화면에 붙여넣기</li>' +
+      '<li>인스타 앱 각 브랜드 계정: 설정 → 메시지 및 스토리 답장 → 메시지 제어 → 연결된 도구 → <b>메시지 액세스 허용</b> 켜기</li></ol>';
+    return n;
+  }
+
+  // ── DM ──
+  function drawDm(area) {
+    var wrap = el('div', 'dm');
+    var left = el('div', 'panel'), right = el('div', 'panel compose-wrap');
+    wrap.appendChild(left); wrap.appendChild(right); area.appendChild(wrap);
+    drawCompose(right);
+    var key = ui.brand;
+    var paint = function () {
+      left.textContent = '';
+      var d = threads[key];
+      var hd = el('div', 'ph');
+      if (!d) { left.appendChild(el('div', 'msg', '대화 불러오는 중…')); return; }
+      if (!d.ok) { left.appendChild(el('div', 'msg err', d.error)); return; }
+      var can = d.threads.filter(function (t) { return t.can_send && t.user_id; });
+      hd.innerHTML = '<span>최근 대화 <b>' + d.threads.length + '</b> · 보낼 수 있는 사람 <b>' + can.length + '</b></span><span class="sp"></span>';
+      var all = el('button', 'lnk', '모두 고르기');
+      all.addEventListener('click', function () { var on = can.every(function (t) { return picked[t.user_id]; }); can.forEach(function (t) { if (on) delete picked[t.user_id]; else picked[t.user_id] = t.username || ''; }); paint(); syncCount(); });
+      var re = el('button', 'lnk', '새로');
+      re.addEventListener('click', function () { delete threads[key]; paint(); load(); });
+      hd.appendChild(all); hd.appendChild(re); left.appendChild(hd);
+      if (!d.threads.length) left.appendChild(el('div', 'msg', '최근 대화가 없어요.'));
+      var list = el('div'); left.appendChild(list);
+      d.threads.forEach(function (t) {
+        var r = el('div', 'th' + (t.can_send ? '' : ' off'));
+        var c = el('input'); c.type = 'checkbox'; c.disabled = !t.can_send || !t.user_id; c.checked = !!picked[t.user_id];
+        c.addEventListener('change', function () { if (c.checked) picked[t.user_id] = t.username || ''; else delete picked[t.user_id]; syncCount(); });
+        var mid = el('div'), nm = el('div', 'nm'), nb = el('button', null, t.username ? '@' + t.username : '(이름 없음)');
+        nb.addEventListener('click', function () { openChat = openChat === t.id ? null : t.id; paint(); });
+        nm.appendChild(nb); mid.appendChild(nm);
+        mid.appendChild(el('div', 'last', (t.last_from_us ? '우리: ' : '') + (t.last_text || '')));
+        var w = el('div', 'when'); w.appendChild(el('div', null, ago(t.updated)));
+        w.appendChild(el('div', null, t.can_send ? remain(t.last_in_at) : '24시간 지남'));
+        r.appendChild(c); r.appendChild(mid); r.appendChild(w); list.appendChild(r);
+        if (openChat === t.id) list.appendChild(chatBox(t));
+      });
+    };
+    var load = function () {
+      call('/threads?brand=' + encodeURIComponent(key)).then(function (j) { threads[key] = j; if (ui.brand === key && ui.t === 'dm') paint(); });
+    };
+    paint();
+    if (!threads[key]) load();
+  }
+  function chatBox(t) {
+    var b = el('div', 'chat'); b.appendChild(el('p', 'hint', '불러오는 중…'));
+    call('/thread?brand=' + encodeURIComponent(ui.brand) + '&id=' + encodeURIComponent(t.id)).then(function (j) {
+      b.textContent = '';
+      if (!j.ok) { b.appendChild(el('p', 'err', j.error)); return; }
+      j.messages.forEach(function (m) {
+        var p = el('p', m.us ? 'us' : ''); p.appendChild(el('span', null, (m.text || (m.att ? '(사진 · 첨부)' : '')) ));
+        p.title = kst(m.at); b.appendChild(p);
+      });
+      if (!j.messages.length) b.appendChild(el('p', 'hint', '글이 없어요.'));
+    });
+    return b;
+  }
+  var syncCount = function () {};
+  function drawCompose(box) {
+    box.appendChild(el('div', 'ph')).innerHTML = '<b>보낼 글</b>';
+    var c = el('div', 'compose'); box.appendChild(c);
+    c.appendChild(el('label', null, '에이전트에게 초안 맡기기'));
+    var r = el('div', 'row2'), goal = el('input'); goal.type = 'text'; goal.placeholder = '예: 신상 입고 안내, 문의 주셔서 감사 인사'; goal.value = ui.goal || '';
+    var dbtn = el('button', 'btn', '초안 쓰기'); dbtn.disabled = !st.draft;
+    r.appendChild(goal); r.appendChild(dbtn); c.appendChild(r);
+    c.appendChild(el('label', null, '글'));
+    var ta = el('textarea'); ta.placeholder = '{이름} 님, 안녕하세요 …'; ta.value = ui.text || ''; ta.maxLength = 1000; c.appendChild(ta);
+    var cnt = el('div', 'count'); c.appendChild(cnt);
+    c.appendChild(el('div', 'hint', '{이름} 은 받는 사람 인스타 아이디로 바뀌어요. 고객이 마지막으로 보낸 뒤 24시간이 지난 사람에게는 인스타가 막아서 못 보내요.'));
+    var send = el('button', 'btn pri', '보내기'); c.appendChild(send);
+    var upd = function () {
+      var n = Object.keys(picked).length;
+      cnt.textContent = ta.value.length + ' / 1000';
+      send.textContent = n ? n + '명에게 보내기' : '받는 사람을 골라 주세요';
+      send.disabled = !n || !ta.value.trim() || busy;
+    };
+    syncCount = upd;
+    ta.addEventListener('input', function () { ui.text = ta.value; save(); upd(); });
+    goal.addEventListener('input', function () { ui.goal = goal.value; save(); });
+    dbtn.addEventListener('click', function () {
+      if (!goal.value.trim()) { goal.focus(); return; }
+      dbtn.disabled = true; dbtn.textContent = '쓰는 중…';
+      var ctx = '';
+      call('/draft', { brand: ui.brand, goal: goal.value.trim(), context: ctx }).then(function (j) {
+        dbtn.disabled = false; dbtn.textContent = '초안 쓰기';
+        if (!j.ok) { alert(j.error); return; }
+        ta.value = j.text; ui.text = j.text; save(); upd();
+      });
+    });
+    send.addEventListener('click', function () {
+      var ids = Object.keys(picked), text = ta.value.trim();
+      if (!ids.length || !text) return;
+      var bn = (st.brands.find(function (b) { return b.brand === ui.brand; }) || {});
+      modal(function (bx, close) {
+        bx.appendChild(el('h3', null, bn.name + ' 인스타로 ' + ids.length + '명에게 보낼까요?'));
+        bx.appendChild(el('p', null, '보낸 메시지는 되돌릴 수 없어요. 첫 사람 기준 미리보기:'));
+        bx.appendChild(el('pre', null, text.split('{이름}').join(picked[ids[0]] || '고객')));
+        var ul = el('ul'); ids.slice(0, 8).forEach(function (id) { ul.appendChild(el('li', null, '@' + (picked[id] || id))); });
+        if (ids.length > 8) ul.appendChild(el('li', null, '… 외 ' + (ids.length - 8) + '명'));
+        bx.appendChild(ul);
+        var bw = btns(bx, [{ t: '취소', f: close }, { t: '보내기', pri: true, f: function () {
+          busy = true; [].forEach.call(bw.children, function (b) { b.disabled = true; }); bw.lastChild.textContent = '보내는 중…';
+          call('/send', { brand: ui.brand, text: text, to: ids.map(function (id) { return { id: id, name: picked[id] }; }) }).then(function (j) {
+            busy = false; bx.textContent = '';
+            if (!j.ok) { bx.appendChild(el('h3', 'err', '못 보냈어요')); bx.appendChild(el('p', null, j.error)); btns(bx, [{ t: '닫기', pri: true, f: close }]); return; }
+            bx.appendChild(el('h3', null, j.sent + '명에게 보냈어요'));
+            var bad = j.results.filter(function (x) { return !x.ok; });
+            if (bad.length) { var u2 = el('ul'); bad.forEach(function (x) { u2.appendChild(el('li', null, '@' + (x.name || x.id) + ' — ' + x.why)); }); bx.appendChild(el('p', null, '못 보낸 사람')); bx.appendChild(u2); }
+            j.results.forEach(function (x) { if (x.ok) delete picked[x.id]; });
+            if (j.sent) { ui.text = ''; save(); }
+            btns(bx, [{ t: '닫기', pri: true, f: function () { close(); delete threads[ui.brand]; render(); } }]);
+          });
+        } }]);
+      });
+    });
+    upd();
+  }
+
+  // ── 태그된 게시물 ──
+  function drawTags(area) {
+    var key = ui.brand;
+    var paint = function () {
+      area.textContent = '';
+      var d = tagsC[key];
+      if (!d) { area.appendChild(el('div', 'msg', '태그된 게시물 불러오는 중…')); return; }
+      if (!d.ok) { area.appendChild(el('div', 'msg err', d.error)); return; }
+      var hd = el('div', 'note');
+      hd.innerHTML = '<b>@' + d.ig + '</b> 를 사진에 태그한 게시물 ' + d.posts.length + '개 · 리그램은 원작자를 <b>📷 @아이디</b> 로 밝혀 브랜드 계정에 새 게시물로 올려요. 먼저 원작자에게 허락을 받는 것을 권해요.';
+      area.appendChild(hd);
+      if (!d.posts.length) { area.appendChild(el('div', 'msg', '태그된 게시물이 없어요.')); return; }
+      var g = el('div', 'grid'); area.appendChild(g);
+      d.posts.forEach(function (p) {
+        var c = el('div', 'card'), im = el('div', 'img');
+        if (p.thumb) { var i = el('img'); i.src = p.thumb; i.loading = 'lazy'; i.alt = ''; im.appendChild(i); }
+        var kind = p.type === 'VIDEO' ? '영상' : p.type === 'CAROUSEL_ALBUM' ? p.n + '장' : '';
+        if (kind) im.appendChild(el('span', 'k', kind));
+        c.appendChild(im);
+        var bd = el('div', 'bd');
+        bd.appendChild(el('div', 'who', p.username ? '@' + p.username : '(비공개 계정)'));
+        bd.appendChild(el('div', 'meta', (p.at ? kst(p.at) : '') + (p.likes != null ? ' · ♥ ' + p.likes : '') + (p.comments != null ? ' · 댓글 ' + p.comments : '')));
+        if (p.caption) bd.appendChild(el('div', 'cap', p.caption));
+        var act = el('div', 'act');
+        if (p.permalink) { var o = el('a', 'btn', '원본 보기'); o.href = p.permalink; o.target = '_blank'; o.rel = 'noopener'; act.appendChild(o); }
+        if (p.regram && p.regram.status === 'posted') {
+          var dn = el('a', 'btn', '리그램함 ✓'); if (p.regram.permalink) { dn.href = p.regram.permalink; dn.target = '_blank'; dn.rel = 'noopener'; } act.appendChild(dn);
+        } else if (p.regram && p.regram.status === 'posting') {
+          act.appendChild(el('span', 'btn', '올리는 중…'));
+        } else {
+          var rb = el('button', 'btn pri', '리그램'); rb.addEventListener('click', function () { regramBox(p, function () { delete tagsC[key]; render(); }); }); act.appendChild(rb);
+        }
+        bd.appendChild(act); c.appendChild(bd); g.appendChild(c);
+      });
+    };
+    paint();
+    if (!tagsC[key]) call('/tags?brand=' + encodeURIComponent(key)).then(function (j) { tagsC[key] = j; if (ui.brand === key && ui.t === 'tag') paint(); });
+  }
+  function regramBox(p, after) {
+    var bn = (st.brands.find(function (b) { return b.brand === ui.brand; }) || {});
+    modal(function (bx, close) {
+      bx.appendChild(el('h3', null, bn.name + ' 계정에 리그램'));
+      if (p.thumb) { var i = el('img'); i.src = p.thumb; bx.appendChild(i); }
+      bx.appendChild(el('p', null, '캡션 (첫 줄의 원작자 표시는 지우지 말아 주세요)'));
+      var ta = el('textarea'); ta.value = (p.username ? '📷 @' + p.username + '\n\n' : ''); bx.appendChild(ta);
+      bx.appendChild(el('p', 'hint', (p.type === 'VIDEO' ? '영상은 릴스로 올라가요. ' : '') + '바로 게시돼요 — 지우려면 인스타 앱에서 지워야 해요.'));
+      var bw = btns(bx, [{ t: '취소', f: close }, { t: '지금 올리기', pri: true, f: function () {
+        busy = true; [].forEach.call(bw.children, function (b) { b.disabled = true; }); bw.lastChild.textContent = '올리는 중… (영상은 1~2분)';
+        call('/regram', { brand: ui.brand, id: p.id, caption: ta.value.trim() }).then(function (j) {
+          busy = false; bx.textContent = '';
+          if (!j.ok) { bx.appendChild(el('h3', 'err', '못 올렸어요')); bx.appendChild(el('p', null, j.error)); btns(bx, [{ t: '닫기', pri: true, f: close }]); return; }
+          bx.appendChild(el('h3', null, '올렸어요'));
+          if (j.permalink) { var a = el('a', 'btn', '게시물 보기'); a.href = j.permalink; a.target = '_blank'; a.rel = 'noopener'; bx.appendChild(a); }
+          btns(bx, [{ t: '닫기', pri: true, f: function () { close(); after(); } }]);
+        });
+      } }]);
+    });
+  }
+
+  // ── 보낸 기록 ──
+  function drawLog(area) {
+    area.appendChild(el('div', 'msg', '불러오는 중…'));
+    call('/log?brand=' + encodeURIComponent(ui.brand)).then(function (j) {
+      area.textContent = '';
+      if (!j.ok) { area.appendChild(el('div', 'msg err', j.error)); return; }
+      if (!j.rows.length) { area.appendChild(el('div', 'msg', '아직 보낸 DM 이 없어요.')); return; }
+      var p = el('div', 'panel log');
+      j.rows.forEach(function (r) {
+        var x = el('div', 'lr');
+        x.appendChild(el('div', 't', kst(r.at) + (r.by_name ? ' · ' + r.by_name : '')));
+        x.appendChild(el('div', 'b', '@' + (r.recipient_name || '?')));
+        x.appendChild(el('div', 'x', r.text));
+        x.appendChild(el('div', 's' + (r.status === 'fail' ? ' fail' : ''), r.status === 'sent' ? '보냄' : r.status === 'fail' ? '실패' : '보내는 중'));
+        if (r.error) x.title = r.error;
+        p.appendChild(x);
+      });
+      area.appendChild(p);
+    });
+  }
+
+  $('tabs').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b || b.dataset.t === ui.t) return;
+    ui.t = b.dataset.t; save(); render();
+  });
+  boot();
+})();
+</script>
+</body>
+</html>
