@@ -179,11 +179,21 @@ async function threads(req: Request, url: URL) {
   if (!a) return reply(req, 400, { ok: false, error: '이 브랜드 인스타가 연결돼 있지 않아요.' });
   try {
     const out: any[] = [];
-    let j = await fb(`${a.page_id}/conversations`, a.page_token, {
-      platform: 'instagram',
-      fields: 'id,updated_time,participants,messages.limit(10){id,message,from,created_time,attachments}',
-      limit: '50',
-    });
+    // 받은 편지가 많은 계정은 메타가 '데이터를 줄여 달라'고 하거나 시간 초과 → 작게 다시
+    let j: any;
+    try {
+      j = await fb(`${a.page_id}/conversations`, a.page_token, {
+        platform: 'instagram',
+        fields: 'id,updated_time,participants,messages.limit(10){id,message,from,created_time,attachments}',
+        limit: '25',
+      });
+    } catch {
+      j = await fb(`${a.page_id}/conversations`, a.page_token, {
+        platform: 'instagram',
+        fields: 'id,updated_time,participants,messages.limit(3){id,message,from,created_time}',
+        limit: '10',
+      });
+    }
     for (let i = 0; i < 2; i++) {
       for (const t of j.data ?? []) out.push(shapeThread(t, a.ig_id));
       const next = j.paging?.next;
