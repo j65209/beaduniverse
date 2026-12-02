@@ -100,7 +100,7 @@ function parseMemo(memo: string): { brand: string | null; phrase: string | null 
   return { brand, phrase: phrase || null };
 }
 const MATERIAL = /부자재|파우치|포장|박스|쇼핑백|원단|面料|스와치|色卡|라벨|와끼|지퍼|안감|겉감|단추|버클(?!리)|낚싯바늘|内径|내경|\d+\s*[*x×]\s*\d+\s*(?:cm|CM|mm|MM)|\d\s*미터/;
-const LEARN_ADD_MIN = 3.5;   // 학습으로만 정한 브랜드는 이 점수 넘을 때만 새 줄로 넣는다 (아니면 기록만)
+const LEARN_ADD_MIN = 1.0;   // 학습으로만 정한 브랜드는 이 점수 넘을 때만 새 줄로 넣는다 (아니면 기록만) — 12-02 3.5→1.0 사장님 "추천매핑은 너가 해줘야지"
 const SAMPLE = /샘플/;
 // 콰이디에어가 메모 끝에 붙이는 출고 기록 ("LCL11월19일 1번" · "11월23일우체국항공1번" · "/출고완료") — 새 줄 메모에선 뺀다
 // (발주신청이 이 메모를 다시 콰이디에어로 보내기 때문)
@@ -424,7 +424,8 @@ async function run(dry: boolean, opt: { goLive?: string } = {}) {
       L.alt = sc.slice(0, 3).map(([b, v]) => [b, Math.round(v * 100) / 100]);
       const [b1, v1] = sc[0] || [null, 0];
       const v2 = sc[1] ? sc[1][1] : 0;
-      if (b1 && v1 >= 2.4 && v1 >= v2 * 2) { L.brand = b1; L.how = 'learn'; L.conf = Math.min(0.85, v1 / (v1 + v2 + 1)); }
+      // 12-02 사장님 "추천매핑은 너가 해줘야지" — 1순위가 2.5배 넘게 앞서면 점수가 낮아도(1.0↑) 묻지 않고 추천대로
+      if (b1 && ((v1 >= 2.4 && v1 >= v2 * 2) || (v1 >= 1.0 && v1 >= v2 * 2.5))) { L.brand = b1; L.how = 'learn'; L.conf = Math.min(0.85, v1 / (v1 + v2 + 1)); }
       else { L.brand = null; L.how = 'check'; L.conf = 0; }
     }
     // 브랜드가 정해졌으면 그 브랜드 탭 안에서만 줄을 다시 찾는다
