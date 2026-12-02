@@ -836,8 +836,8 @@ function viewPrep(){
     <section class="ye-sec"><h3>준비물 체크</h3>
       <ul class="ye-checks">${PROPS.map(p=>`<li><label><input type="checkbox" data-c="check" data-id="${p.id}" ${s.checks[p.id]?'checked':''}><span>${esc(p.label)}</span><small>${esc(p.ch)}</small></label></li>`).join('')}</ul>
     </section>
-    <section class="ye-sec"><h3>미리 돌려 보기</h3><p class="ye-hint">리허설은 팀과 점수가 실제 기록과 분리된 연습 공간입니다. 모든 챕터가 열리고, 노트북과 휴대폰에서 각각 리허설을 시작하면 TV 연동까지 연습할 수 있습니다. 이 화면에 적은 내용은 리허설과 실제 진행에 함께 적용됩니다.</p>
-      <div class="ye-actions ye-actions-left">${L.rehearsal?'<button class="ye-btn" data-a="rehearseEnd">리허설 끝내기</button><button class="ye-btn" data-a="rehearseNew">리허설 처음부터</button>':'<button class="ye-btn ye-btn-primary" data-a="rehearse">리허설 시작</button><button class="ye-btn ye-btn-danger" data-a="reset">진행 기록 전체 초기화</button>'}</div>
+    <section class="ye-sec"><h3>미리 돌려 보기</h3><p class="ye-hint">리허설은 팀과 점수가 실제 기록과 분리된 연습 공간입니다. 시뮬레이션은 그 리허설 공간에서 팀 뽑기부터 최종 순위까지 저절로 넘겨 보여 줍니다(맞힌 팀은 무작위, 노래는 틀지 않음). 모든 챕터가 열리고, 노트북과 휴대폰에서 각각 리허설을 시작하면 TV 연동까지 연습할 수 있습니다. 이 화면에 적은 내용은 리허설과 실제 진행에 함께 적용됩니다.</p>
+      <div class="ye-actions ye-actions-left">${L.rehearsal?'<button class="ye-btn" data-a="rehearseEnd">리허설 끝내기</button><button class="ye-btn" data-a="rehearseNew">리허설 처음부터</button><button class="ye-btn ye-btn-primary" data-a="simulate">시뮬레이션</button>':'<button class="ye-btn ye-btn-primary" data-a="rehearse">리허설 시작</button><button class="ye-btn" data-a="simulate">시뮬레이션</button><button class="ye-btn ye-btn-danger" data-a="reset">진행 기록 전체 초기화</button>'}</div>
     </section>
   </div>`;
 }
@@ -941,7 +941,7 @@ function view(){
         <button class="ye-tool ye-tool-primary" data-a="stage">이 창을 TV 화면으로</button>
       </div>
     </div>`;
-    if(L.rehearsal) out+=`<div class="ye-rehearsal"><b>리허설 중</b> 실제 기록과 분리되어 있습니다.<button class="ye-mini" data-a="rehearseEnd">끝내기</button></div>`;
+    if(L.rehearsal) out+=`<div class="ye-rehearsal"><b>${L.sim?'시뮬레이션 중':'리허설 중'}</b> 실제 기록과 분리되어 있습니다.<button class="ye-mini" data-a="simulate">${L.sim?'시뮬레이션 멈춤':'시뮬레이션'}</button><button class="ye-mini" data-a="rehearseEnd">끝내기</button></div>`;
   }else{
     out+=`<div class="ye-stagebar">${L.rehearsal?'<span>리허설</span>':''}<button data-a="fs">전체화면</button><button data-a="host">진행자 화면</button></div>`;
     if(!L.unlocked) out+=`<button class="ye-unlock" data-a="unlock">🔊 TV 화면을 한 번 클릭해 주세요 (전체화면 · 소리 켜기)</button>`;
@@ -1088,7 +1088,7 @@ function newRehearsal(){
   s.openAll=true;
   s.rev=S.rev||0;
   S=s; ensureCaptains(S);
-  const part=people().filter(p=>!p.ceo), ids=TEAM_IDS.slice(0,3), caps=S.c1.captains, plan=makePlan(part,ids,caps,true);
+  const part=people().filter(p=>!p.ceo), ids=TEAM_IDS.slice(0,S.c1.count||2), caps=S.c1.captains, plan=makePlan(part,ids,caps,true);
   S.teams=ids.map((id,i)=>({id,name:TEAM_NAMES[i],color:i,captain:caps[id],members:[caps[id]].concat(Object.keys(plan).filter(n=>plan[n]===id))}));
 }
 async function enterRehearsal(){
@@ -1101,6 +1101,89 @@ async function enterRehearsal(){
   const saved=readLocal(d.ls);
   if(saved&&saved.rev){ S=saved; L.routeShown=null; render(); }   // 다른 기기에서 시작한 리허설을 이어받는다
   else commit();
+}
+
+/* ---------- 시뮬레이션 — 리허설 공간에서 팀 뽑기부터 최종 순위까지 저절로 진행 (12-02 사장님 "시뮬레이션 버튼") ----------
+   실제 버튼 동작(A)을 그대로 부르고, 누가 맞혔는지만 무작위로 고른다. 노래는 틀지 않는다. 실제 기록은 건드리지 않는다. */
+const SIM_MS=1300;
+const simD=x=>({dataset:x});
+const rTeam=()=>S.teams[Math.floor(Math.random()*S.teams.length)].id;
+function simStop(){ if(L.sim){ clearTimeout(L.sim); L.sim=0; } render(); }
+function simC1(){
+  const c=S.c1;
+  if(c.step==='intro') A.c1Setup();
+  else if(c.step==='setup') A.c1Shuffle();
+  else if(c.step==='draft'){ const i=c.cards.findIndex(x=>!x.who); if(i>=0) flipCard(i); else A.c1Name(); }
+  else A.c1Done();
+}
+function simGame(){
+  const g=curG(), id=g.id, st=S.g[id];
+  if(!st||st.step==='ex'){ A.gStart(); return; }
+  if(st.step==='result'){ A.clear(simD({id})); return; }
+  const R=Math.random();
+  if(g.type==='prompt'){ if(st.show) A.pNext(); else if(R<.8) A.pWin(simD({t:rTeam()})); else A.pShow(); }
+  else if(g.type==='song'){
+    if(st.show) A.sNext();
+    else commit(s=>{ const x=s.g[id], k=Math.floor(Math.random()*SONG_LV.length); x.lv=k+1; x.auto=false; x.show=true; if(R<.85) x.win[x.i]={t:rTeam(),p:SONG_PTS[k]}; setFx(s,R<.85?'ding':'reveal'); });
+  }
+  else if(g.type==='face'){
+    if(st.show) A.fNext();
+    else commit(s=>{ const x=s.g[id], k=Math.floor(Math.random()*FACE_PTS.length); x.lv=k; x.show=true; if(R<.85) x.win[x.i]={t:rTeam(),p:FACE_PTS[k]}; setFx(s,R<.85?'ding':'reveal'); });
+  }
+  else if(g.type==='turn'){
+    if(st.step==='pick'){ commit(s=>{ const x=s.g[id]; s.teams.forEach(t=>{ x.picks[t.id]=shuffle(t.members).slice(0,pickN(g,t)); }); }); A.tPickGo(); }
+    else if(st.step==='ready') A.tGo();
+    else if(R<.25) A.tNext(); else if(R<.75) A.tHit(); else A.tPass();
+  }
+  else if(g.type==='ox'){
+    if(!st.set) A.oSet();
+    else if(!st.show) A.oShow();
+    else { commit(s=>{ const x=s.g[id]; s.teams.forEach(t=>{ if(Math.random()<.4) x.alive[t.id]=Math.max(0,x.alive[t.id]-1); }); });
+      if(S.teams.every(t=>!S.g[id].alive[t.id])) A.oEnd(); else A.oNext(); }
+  }
+  else if(g.type==='ten'){
+    if(st.phase==='ready') A.nStart();
+    else if(st.phase==='run') commit(s=>{ const x=s.g[id]; x.ms[x.cur]=7000+Math.floor(Math.random()*6000); x.phase='done'; setFx(s,'reveal'); });
+    else A.nNext();
+  }
+  else A.clear(simD({id}));
+}
+function simC7(){
+  const c=S.c7;
+  if(c.step==='intro') A.c7Bet();
+  else if(c.step==='bet'){ commit(s=>{ s.teams.forEach(t=>{ const max=Math.max(0,totalBeforeFinal(t.id)); s.c7.bets[t.id]=Math.floor(max*(.3+Math.random()*.7)/10)*10; }); }); A.c7Close(); }
+  else if(c.step==='q') A.c7Show();
+  else if(c.step==='reveal'){ commit(s=>{ s.teams.forEach(t=>{ s.c7.right[t.id]=Math.random()<.5; }); setFx(s,'ding'); }); A.c7Awards(); }
+  else if(c.step==='awards') A.c7Rank();
+  else if(c.step==='rank'){ if(c.rank<S.teams.length) A.c7RankNext(); else A.c7Credits(); }
+  else if(c.step==='credits'){ A.c7End(); return 4000; }
+  else A.c7End();
+  return SIM_MS;
+}
+function simStep(){
+  if(!L.sim) return;
+  if(!L.rehearsal||viewHidden()){ L.sim=0; render(); return; }
+  let wait=SIM_MS;
+  try{
+    if(S.clearing) A.closeClear();
+    else if(S.cur.view!=='ch'){
+      const next=chapters().find(c=>!S.cleared[c.id]);
+      if(!next){ L.sim=0; render(); B.toast('시뮬레이션이 끝났어요. 리허설 끝내기를 누르면 실제 화면으로 돌아갑니다'); return; }
+      A.open(simD({id:next.id}));
+    }
+    else if(S.cur.id==='c1') simC1();
+    else if(S.cur.id==='c7') wait=simC7();
+    else simGame();
+  }catch(e){ console.error('[yearend sim]',e); L.sim=0; render(); B.toast('시뮬레이션이 멈췄어요: '+(e&&e.message||e),'err'); return; }
+  if(L.sim) L.sim=setTimeout(simStep,wait);
+}
+async function simStart(){
+  if(L.sim){ simStop(); return; }
+  stopAuto();
+  if(!L.rehearsal) await enterRehearsal();
+  newRehearsal(); L.routeShown=null; L.panel=null; commit();
+  L.sim=setTimeout(simStep,900); render();
+  B.toast('리허설 공간에서 처음부터 끝까지 저절로 진행합니다. 실제 기록은 그대로예요');
 }
 const A={
   home(){ B.goHome(); },
@@ -1236,8 +1319,9 @@ const A={
   awAdd(){ commitSetup(s=>{ s.awards.push({title:'',desc:'',winner:''}); }); },
   awDel(el){ commitSetup(s=>{ s.awards.splice(+el.dataset.i,1); }); },
   rehearse(){ enterRehearsal(); },
+  simulate(){ simStart(); },
   rehearseNew(){ if(!confirm('리허설 기록을 지우고 처음부터 할까요?')) return; stopAuto(); newRehearsal(); L.routeShown=null; L.panel=null; commit(); },
-  rehearseEnd(){ stopAuto(); L.rehearsal=false; S=L.real||readLocal(LS_KEY)||freshState(); L.real=null; L.panel=null; L.routeShown=null; L.synced=false; saveUi(); render(); const d=doc(); B.kvPull(d.k,d.ls,onKv); },
+  rehearseEnd(){ stopAuto(); if(L.sim){ clearTimeout(L.sim); L.sim=0; } L.rehearsal=false; S=L.real||readLocal(LS_KEY)||freshState(); L.real=null; L.panel=null; L.routeShown=null; L.synced=false; saveUi(); render(); const d=doc(); B.kvPull(d.k,d.ls,onKv); },
   reset(){
     if(!confirm('팀 편성 · 점수 · 진행 상황을 모두 지웁니다. 진행 준비에 적은 내용은 남습니다. 계속할까요?')) return;
     stopAuto();
