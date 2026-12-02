@@ -52,6 +52,11 @@ function css() {
 .tc-clock:hover,.tc-clock.on{background:var(--bg-2,#f2f2f2);color:var(--text-0,#111)}
 .tc-clock svg{width:14px;height:14px}
 .tc-clock b{position:absolute;top:-3px;right:-5px;font:700 9.5px/1 var(--mono,monospace);color:var(--text-2,#777)}
+/* 업무용 툴 알약 버튼 안에서는 글자 위에 겹치지 않게 줄 안(오른쪽 끝)에 — 2026-12-02 휴대폰에서 글자 끝을 가림 */
+#viewHome .sub-modules-tools .sub-module{min-width:0}
+#viewHome .sub-modules-tools .sub-module-title{min-width:0}
+#viewHome .sub-modules-tools .sub-module > .tc-clock{position:relative;right:auto;bottom:auto;flex:0 0 auto;width:auto;min-width:20px;height:20px;gap:1px;margin:0 -6px 0 auto;padding:0 3px;border-radius:10px}
+#viewHome .sub-modules-tools .sub-module > .tc-clock b{position:static;font-size:10px}
 #tcPop{position:fixed;z-index:9999;width:250px;max-height:60vh;overflow:auto;background:var(--bg-1,#fff);color:var(--text-0,#111);border:1px solid var(--line-2,#ddd);border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.16);padding:12px 14px;font:13px/1.5 var(--sans,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif);pointer-events:auto}
 #tcPop[hidden]{display:none}
 #tcPop .h{font-weight:700;margin-bottom:6px;word-break:keep-all}
