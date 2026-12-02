@@ -12841,6 +12841,23 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
     .kd-table tr.kd-row.kd-open .kd-memo-text{-webkit-line-clamp:unset;line-clamp:unset;display:block}
     .kd-table tr.kd-row.kd-open .col-link{grid-column:2 / -1;grid-row:4;text-align:right}
   }
+  /* 신청서별 묶음 상자 (2026-12-02) — 바깥 #poBody 는 상자를 세로로 쌓고, 상자 안 tbody 가 품목 카드 칸(PC 3열 · 휴대폰 2열) */
+  #poBody{display:flex !important;flex-direction:column;gap:14px;padding:12px 14px 16px !important}
+  #poBody > tr.kd-grp{display:block;border:1.5px solid color-mix(in srgb,var(--text-0) 28%,var(--line));border-radius:12px;background:var(--bg-1)}
+  #poBody > tr.kd-grp > td{display:block;padding:0 !important;border:none !important;background:none !important;text-align:left;white-space:normal;overflow:visible}
+  .kd-grp-head{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--bg-2);border-radius:11px 11px 0 0}
+  .kd-grp-ord{font-family:var(--mono);font-size:16px;font-weight:800;color:var(--text-0);letter-spacing:.02em}
+  .kd-grp-head .kd-status{margin-top:0}
+  .kd-grp-meta{font-size:11.5px;color:var(--text-3);font-family:var(--mono)}
+  .kd-grp-sum{margin-left:auto;font-size:12px;font-weight:600;color:var(--text-2)}
+  .kd-grp-tbl{display:block;width:100%;border-collapse:separate;table-layout:auto}
+  .kd-table .kd-grp-tbl > tbody{padding:10px 12px 12px}
+  @media (max-width:720px){
+    #poBody{padding:8px 8px 14px !important;gap:12px}
+    .kd-grp-head{padding:8px 10px}
+    .kd-grp-ord{font-size:14px}
+    .kd-table .kd-grp-tbl > tbody{padding:8px}
+  }
   @media (pointer:coarse), (max-width:600px){
     /* ③ 글자 버튼 · 입력칸 */
     .btn-back{min-height:36px;padding:7px 12px;font-size:12.5px}
@@ -38319,7 +38336,7 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
       if(!(r._gk in ordTone)){ ordTone[r._gk]=nextTone; nextTone=(nextTone+1)%4; }
     }
     let lastOrd='';
-    const renderedHTML=rows.map(r=>{
+    const rowHTML=r=>{
       const isFirst=r._gk!==lastOrd;
       lastOrd=r._gk;
       const groupCls=`po-row-g${ordTone[r._gk]||0}`;
@@ -38353,6 +38370,23 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
         <td class="col-memo"><div class="kd-memo-text" title="${memoText}">${memoText}</div><span class="kd-erp-slot"></span><span class="kd-bpick-slot"></span></td>
         <td class="col-link"><span class="kd-link-cell">${urlCell}<span class="kd-hist-slot"></span></span></td>
       </tr>`;
+    };
+    // 신청서별 묶음 상자 (2026-12-02 사장님 "눌러서 신청서 보는게 아니라 신청서별로 묶어서 · 신청서번호 위에 타이틀로 · 사각형틀로 묶어줘")
+    // 바깥 줄(kd-grp) 하나 = 신청서 하나 — 맨 위 제목(신청서번호 · 날짜 · 상태 · 계정 · 품목 수), 아래 상자 안에 품목 카드.
+    // 바깥 줄에도 data-ord · data-status 를 달아 검색 · 상태 거르기가 상자째 숨긴다
+    const grpMap=new Map();
+    for(const r of rows){ if(!grpMap.has(r._gk)) grpMap.set(r._gk,[]); grpMap.get(r._gk).push(r); }
+    const stMapG={'취소':'kd-st-cancel','출고완료':'kd-st-done','전체입고':'kd-st-full','부분입고':'kd-st-part'};
+    const renderedHTML=[...grpMap.values()].map(list=>{
+      const r0=list[0];
+      const totalQty=list.reduce((t,x)=>t+(parseInt(String(x.qty||'0').replace(/[^\d]/g,''),10)||0),0);
+      const head=`<div class="kd-grp-head">
+          <span class="kd-grp-ord">${escapeHTML(r0.ord_no)}</span>
+          ${r0.status?`<span class="kd-status ${stMapG[r0.status]||'kd-st-other'}">${escapeHTML(r0.status)}</span>`:''}
+          <span class="kd-grp-meta">${escapeHTML(r0.date)} · #${escapeHTML(String(r0.serial??''))} · ${escapeHTML(r0._brandLabel||'')}</span>
+          <span class="kd-grp-sum">품목 ${list.length}개 · 총 ${totalQty.toLocaleString()}개</span>
+        </div>`;
+      return `<tr class="kd-grp" data-ord="${escapeHTML(r0.ord_no)}" data-status="${escapeHTML(_kdStatusBucket(r0.status||''))}"><td>${head}<table class="kd-grp-tbl"><tbody>${list.map(rowHTML).join('')}</tbody></table></td></tr>`;
     }).join('');
     // 모바일 2열 카드에서 펼쳐 둔 카드는 다시 그려도 펼친 채로
     const openKeys=new Set([...tbody.querySelectorAll('tr.kd-row.kd-open')].map(tr=>tr.dataset.ord+'|'+tr.dataset.purl+'|'+tr.dataset.sn));
