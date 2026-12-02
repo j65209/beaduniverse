@@ -5,7 +5,7 @@
    · 줄에 마우스를 올리면(휴대폰은 누르면) 대화 정리 글 + 고객이 보낸 사진이 크게. 사진 · 글은 사무실 인터넷에서만(프록시가 밖이면 비움).
    · 주문번호 · 받는 분 이름 · 연락처 · 주소는 여기 없다 — [대화]로 채팅방을 열거나 주문 찾기에서. 고객 글은 가린 글. */
 (function () {
-  var S = {drafts: null, defects: null, full: null, marks: {}, mkErr: '', at: 0, err: '', loading: false, ret: null, pick: null, lab: {}, labOut: false};
+  var S = {drafts: null, defects: null, full: null, marks: {}, mkErr: '', at: 0, err: '', loading: false, ret: null, pick: null, lab: {}, labOut: false, pkw: pkwLoad()};
   var BOX = ['rsBoxCs'];   // CS팀에만 (11-30 사장님 "다 cs팀에서만 띄워" — 물류팀 #rsBoxLg · #pkBoxLg 뺌, 다시 넣지 말 것)
   var PKBOX = ['pkBoxCs'];   // 자동수거 필요 — 재배송 표에서 뺀 따로 카드, CS팀은 사고접수 밑 (11-27 사장님 "자동수거는 따로 빼줘. 사고접수하는것밑에")
   var ST = {'정보 대기': 'wait', '발송 대기': 'todo', '발송함': 'done', '반품처리': 'done', '확인 필요': 'check'};
@@ -82,6 +82,9 @@
   /** 지난 날 "금일 재발송" 약속인데 보냈다는 글이 대화에 없음 (2026-11-26 사장님 "대화내용 분석하던지 아니면 확인 필요로 띄워봐")
       — 표에서 빼 확인 칸으로. [보냈어요] = 발송함, [아직 안 보냄] = 표로 되돌림 */
   function stale(r) { var m = (S.marks || {})[r.id] || {}; return r.status === '발송 대기' && r.day && r.day < today() && !m.notYet && !m.sent && !m.hand && !m.refund; }
+  /* 회수할 송장 손입력 (12-02 사장님 "송장번호를 줘야 우리가 자동수거를 하지") — 카톡 수거 줄은 서버(kakao-pickup)에도, 반품 현황 줄은 이 PC 에만 */
+  function pkwLoad() { try { return JSON.parse(localStorage.getItem('bb_pk_wbl_v1') || '{}') || {}; } catch (e) { return {}; } }
+  function pkwSave() { try { localStorage.setItem('bb_pk_wbl_v1', JSON.stringify(S.pkw)); } catch (e) { /* 꽉 참 */ } }
   function md(d) { return Number(d.slice(5, 7)) + '/' + Number(d.slice(8, 10)); }
   function checkRows() {
     var t = today();
@@ -101,7 +104,7 @@
       var d = kst(p.at || 0);
       if (d < y && !said) { older++; return; }
       if (p.orderId) seen[p.orderId] = 1;
-      out.push({r: {id: p.id, pick: 1, brand: p.brand || '', pkind: p.kind || '', wbl: (p.wbls || [])[0] || '', wbls: p.wbls || [], key: p.pid && p.chatId ? p.pid + ':' + p.chatId : '', label: p.label || '', kind: p.title || '회수', goods: p.goods || '', nm: p.nick || '', orderId: p.orderId || '', day: d, at: p.at || 0,
+      out.push({r: {id: p.id, pick: 1, src: 'kakao', brand: p.brand || '', pkind: p.kind || '', wbl: (p.wbls || [])[0] || S.pkw[p.id] || '', wbls: p.wbls || [], key: p.pid && p.chatId ? p.pid + ':' + p.chatId : '', label: p.label || '', kind: p.title || '회수', goods: p.goods || '', nm: p.nick || '', orderId: p.orderId || '', day: d, at: p.at || 0,
         stop: p.state === 'stop', said: !!said, after: p.after || '', st: said ? '수거 완료' : '수거 접수 필요', why: String(p.why || '').replace(/^사장님 \d+-\d+:\s*/, '').split(' — ')[0].slice(0, 40) + ((p.wbls || []).length ? ' · 운송장 ' + p.wbls.join(' / ') : ''),
         summary: (said ? '[수거 완료 · ' + (AFTER[p.after] || '확인') + '] 고객이 채팅으로 보냈다고 했어요\n' : '[수거 접수 필요] ') + (p.title || '회수') + ' · 카톡 자동 수거\n' + (p.why ? '확인할 것: ' + p.why + '\n' : '') + '상품: ' + (p.goods || '확인 필요') + (p.orderId ? '\n주문 ' + p.orderId : '') + ((p.wbls || []).length ? '\n보낸 운송장 ' + p.wbls.join(' · ') : '')}});
     });
@@ -112,7 +115,7 @@
       if (r.orderId && seen[r.orderId]) return;
       seen[r.orderId] = 1;
       var ck = r.chat && /^https:\/\//.test(r.chat.link || '') ? r.chat.link : '';
-      out.push({r: {id: r.key, pick: 1, brand: r.brand || '', pkind: r.kind === '교환' ? 'exchange' : 'return', wbl: '', wbls: [], key: '', link: ck, label: r.brandName || r.brand || '', kind: r.kind || '반품', goods: (r.items || []).join(' / '), nm: r.nm || '', orderId: r.orderId || '', day: d, at: t,
+      out.push({r: {id: r.key, pick: 1, src: 'ret', brand: r.brand || '', pkind: r.kind === '교환' ? 'exchange' : 'return', wbl: r.sentWbl || S.pkw[r.key] || '', wbls: r.sentWbl ? [r.sentWbl] : [], key: '', link: ck, label: r.brandName || r.brand || '', kind: r.kind || '반품', goods: (r.items || []).join(' / '), nm: r.nm || '', orderId: r.orderId || '', day: d, at: t,
         stop: false, st: '수거 접수 필요', why: (r.late ? '늦음 · ' : '') + '식스샵프로 ' + (r.claimStatus || '반품') + ' · 회수 운송장 없음',
         summary: '[수거 접수 필요] ' + (r.kind || '반품') + ' · 식스샵프로 ' + (r.claimStatus || '') + '\n' + (r.todoKo || '회수 운송장 없음') + '\n상품: ' + (r.items || []).join(' · ') + '\n주문 ' + (r.orderId || '')}});
     });
@@ -246,7 +249,8 @@
     var stop = pk.rows.filter(function (x) { return !x.r.said; }).length, said = pk.rows.length - stop;
     var top = '<div class="rs-head"><span class="rs-title">자동수거 필요<small>회수 운송장이 잡히면 저절로 빠져요 · 고객이 채팅으로 보냈다고 하면 수거 완료 · 줄에 마우스를 올리면 대화 · 사진</small></span>'
       + '<span class="rs-nav"><button type="button" data-rs="re" aria-label="다시 불러오기">↻</button></span></div>'
-      + '<div class="rs-cnt">' + (stop ? '<span>수거 접수 필요 ' + stop + '</span>' : '') + (said ? '<span>수거 완료 ' + said + '</span>' : '') + (pk.older ? '<span title="어제 전에 들어온 수거 접수 필요는 반품 현황에서">그 전 수거 ' + pk.older + '건은 반품 현황</span>' : '') + '</div>';
+      + '<div class="rs-cnt">' + (stop ? '<span>수거 접수 필요 ' + stop + '</span>' : '') + (said ? '<span>수거 완료 ' + said + '</span>' : '') + (pk.older ? '<span title="어제 전에 들어온 수거 접수 필요는 반품 현황에서">그 전 수거 ' + pk.older + '건은 반품 현황</span>' : '') + '</div>'
+      + (S.mkErr ? '<div class="rs-warn">' + esc(S.mkErr) + '</div>' : '');
     var all = byBrand(pk.rows, function (x) { return x.r.label; });
     var nBr = {}; all.forEach(function (x) { var b = x.r.label || '-'; nBr[b] = (nBr[b] || 0) + 1; });
     var lastBr = null;
@@ -299,7 +303,8 @@
           if (k === 'addr') return '<td class="c-addr">' + esc([v.addr, v.detail].filter(Boolean).join(' ')) + '</td>';
           if (k === 'order') return '<td class="c-order">' + esc(r.orderId) + '</td>';
           if (k === 'status') return '<td><span class="rs-st ' + (r.said ? 'done' : r.stop ? 'wait' : 'todo') + '">' + esc(r.st) + '</span>' + (r.said ? ' <span class="rs-st todo" title="고객이 채팅으로 보냈다고 했어요 — 물건이 오면 ' + esc(AFTER[r.after] || '확인') + ' 처리">' + esc(AFTER[r.after] || '확인 필요') + '</span>' : '') + '</td>';
-          if (k === 'inv') return '<td class="c-inv">' + (r.wbl ? '<span class="rs-inv" title="이 택배를 회수해요">' + esc(r.wbl) + '</span><span class="rs-tag">회수할 송장</span>' : '') + '</td>';
+          if (k === 'inv') return '<td class="c-inv">' + (r.wbl ? '<span class="rs-inv" title="이 택배를 회수해요">' + esc(r.wbl) + '</span><span class="rs-tag">회수할 송장</span>'
+            : r.said ? '' : '<input class="rs-in rs-pkw" data-f="pkwbl" data-id="' + esc(r.id) + '" data-src="' + esc(r.src || '') + '" placeholder="회수할 송장 넣기" inputmode="numeric" aria-label="회수할 송장" title="식스샵프로에 송장이 없는 주문(네이버페이 등)이에요 — 보낸 송장번호를 넣으면 [자동수거 요청]에 채워져요">') + '</td>';
           return '<td></td>';
         }).join('') + '<td class="rs-act">'
           + (r.said ? '<button type="button" class="rs-go rs-pkdone" data-id="' + esc(r.id) + '" title="환불 · 교환까지 끝냈으면 표에서 빼요">처리 끝</button>' : '')
@@ -333,6 +338,25 @@
       S.mkErr = '';
     } catch (e) { S.mkErr = '처리 끝을 저장하지 못했어요 — ' + ((e && e.message) || e); b.disabled = false; }
     draw();
+  }
+  async function pkWbl(t) {
+    var id = t.dataset.id, w = String(t.value || '').replace(/\D/g, '');
+    if (!w) return;
+    if (!/^\d{10,14}$/.test(w)) { S.mkErr = '송장번호는 숫자 10~14자리예요'; t.blur(); draw(); return; }
+    t.disabled = true;
+    S.pkw[id] = w; pkwSave();
+    if (t.dataset.src === 'kakao') {
+      try {
+        var base = await loadProxyBase(); if (!base) throw new Error('서버 연결 안 됨');
+        var r = await fetch(base + '/cs/kakao-pickup', {method: 'POST', headers: {'X-Brightbeed-PIN': ghPin(), 'Content-Type': 'application/json', Accept: 'application/json'}, body: JSON.stringify({id: id, act: 'wbl', wbl: w, by: meName()})});
+        var j = await r.json().catch(function () { return {}; });
+        if (!r.ok || !j.ok) throw new Error(j.error || ('HTTP ' + r.status));
+        ((S.pick || {}).items || []).forEach(function (p) { if (p.id === id) p.wbls = [w].concat((p.wbls || []).filter(function (x) { return x !== w; })); });
+        S.mkErr = '';
+      } catch (e) { S.mkErr = '송장은 이 PC 에만 적었어요 (서버 저장 실패 — ' + ((e && e.message) || e) + ')'; }
+    } else S.mkErr = '';
+    t.blur(); draw();
+    try { var base2 = await loadProxyBase(); if (base2) { await labLoad(base2); draw(); } } catch (e) { /* 주소는 다음에 */ }
   }
   function pkFill(id) {
     var x = pickRows().rows.filter(function (y) { return y.r.id === id; })[0]; if (!x) return;
@@ -587,6 +611,7 @@
   document.addEventListener('change', function (e) {
     var t = e.target;
     if (!(t.classList && t.classList.contains('rs-in'))) return;
+    if (t.dataset.f === 'pkwbl') { pkWbl(t); return; }
     var p = {}; p[t.dataset.f] = String(t.value || '').trim().slice(0, t.dataset.f === 'inv' ? 20 : 120);
     t.disabled = true;
     markSave(t.dataset.id, p).then(function () { S.mkErr = ''; }).catch(function (x) { S.mkErr = '저장하지 못했어요 — ' + ((x && x.message) || x); }).then(function () { t.disabled = false; if (S.mkErr) draw(); });
