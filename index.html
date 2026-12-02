@@ -1790,6 +1790,8 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
   .lgb-warn{font-size:11px;color:#fca5a5;white-space:nowrap}
   /* 썸네일 크게 보기 (2026-11-17) — 마우스를 올린 동안만 · 휴대폰은 누르면. 판 밖으로 안 잘리게 body 에 붙는 창 하나, 나타날 때 움직이는 효과 없음 */
   .lgb-zoom{position:fixed;z-index:99995;display:none;box-sizing:border-box;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px;box-shadow:0 12px 40px rgba(0,0,0,.28),0 0 0 1px rgba(0,0,0,.06);pointer-events:none}
+  .lgb-zoom-bg{position:fixed;inset:0;z-index:99994;display:none;background:rgba(15,23,42,.55);-webkit-tap-highlight-color:transparent;touch-action:none}
+  .lgb-zoom.sheet{padding:6px;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.45)}
   @media (max-width:720px){
     .lgb{margin:0 8px 12px;border-radius:12px}
   }
@@ -37837,34 +37839,78 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
   }
   function _lgbAgoText(n){ return n===0 ? '오늘' : (n===1 ? '어제' : n+'일 전'); }
   // 썸네일 크게 보기 — 마우스를 올린 동안만 (휴대폰은 누르면). 판이 overflow:hidden 이라 body 에 붙인 창 하나를 옮겨 쓴다
-  let _lgbZoomEl=null;
+  // 2026-12-02 사장님 "확대하면 마우스오버가 왜 짤리냐 좌측으로 · 반응형 · 모바일 최적화":
+  //  · 화면 확대(핀치 · 트랙패드)해도 지금 보이는 영역(visualViewport) 기준으로 오른쪽 → 왼쪽 → 넓은 쪽(작게) → 위 · 아래
+  //  · 터치 기기는 가운데 크게 + 어두운 바탕, 아무 데나 누르면 닫힘
+  let _lgbZoomEl=null, _lgbZoomBg=null, _lgbZoomAt=0;
+  function _lgbTouchUI(){ return matchMedia('(hover:none), (pointer:coarse)').matches; }
   function _lgbShowZoom(img){
     if(!_lgbZoomEl){
       _lgbZoomEl=document.createElement('img');
       _lgbZoomEl.className='lgb-zoom';
       _lgbZoomEl.alt='';
       _lgbZoomEl.referrerPolicy='no-referrer';
+      _lgbZoomBg=document.createElement('div');
+      _lgbZoomBg.className='lgb-zoom-bg';
+      const close=e=>{ e.preventDefault(); if(Date.now()-_lgbZoomAt<400) return; _lgbHideZoom(); };  // 누른 손가락의 click 이 바로 바탕에 떨어져 닫히지 않게
+      _lgbZoomBg.addEventListener('click', close);
+      _lgbZoomBg.addEventListener('touchmove', close, {passive:false});
+      _lgbZoomBg.addEventListener('wheel', ()=>_lgbHideZoom(), {passive:true});
+      document.body.appendChild(_lgbZoomBg);
       document.body.appendChild(_lgbZoomEl);
+      if(window.visualViewport){
+        visualViewport.addEventListener('resize', _lgbHideZoom);
+        visualViewport.addEventListener('scroll', ()=>{ if(!_lgbZoomEl.classList.contains('sheet')) _lgbHideZoom(); });
+      }
+      window.addEventListener('resize', _lgbHideZoom);
+      document.addEventListener('keydown', e=>{ if(e.key==='Escape') _lgbHideZoom(); });
     }
     const z=_lgbZoomEl, src=img.getAttribute('src');
+    if(!src) return;
     if(z.getAttribute('src')!==src) z.src=src;
-    const W=window.innerWidth, H=window.innerHeight;
-    const S=Math.min(360, W-24, H-24);
-    const r=img.getBoundingClientRect();
-    // 오른쪽 → 모자라면 왼쪽 → 둘 다 모자라면(휴대폰) 썸네일 위 · 아래
-    let left=r.right+10, top=r.top+r.height/2-S/2;
-    if(left+S>W-8) left=r.left-S-10;
-    if(left<8){
-      left=Math.max(8, Math.min(W-S-8, r.left+r.width/2-S/2));
-      top=(r.top-S-10>=8) ? r.top-S-10 : r.bottom+10;
+    // 지금 눈에 보이는 영역 (fixed 좌표 = 레이아웃 뷰포트, 확대하면 보이는 곳은 그 안의 일부)
+    const vv=window.visualViewport;
+    const vx=vv?vv.offsetLeft:0, vy=vv?vv.offsetTop:0;
+    const vw=vv?vv.width:document.documentElement.clientWidth, vh=vv?vv.height:window.innerHeight;
+    const M=8, G=10;
+    let S, left, top;
+    if(_lgbTouchUI()){
+      S=Math.round(Math.min(560, vw-M*4, vh-M*4));
+      left=vx+(vw-S)/2; top=vy+(vh-S)/2;
+      z.classList.add('sheet');
+      if(_lgbZoomBg.style.display!=="block") _lgbZoomAt=Date.now();
+      _lgbZoomBg.style.display="block";
+    }else{
+      z.classList.remove('sheet');
+      _lgbZoomBg.style.display='none';
+      const r=img.getBoundingClientRect();
+      const maxS=Math.min(360, vh-M*2);
+      const roomR=vx+vw-M-(r.right+G), roomL=(r.left-G)-(vx+M);
+      if(roomR>=maxS){ S=maxS; left=r.right+G; }
+      else if(roomL>=maxS){ S=maxS; left=r.left-G-maxS; }
+      else if(Math.max(roomR,roomL)>=160){
+        S=Math.floor(Math.max(roomR,roomL));
+        left = roomR>=roomL ? r.right+G : r.left-G-S;
+      }else{
+        // 양옆 다 좁으면 썸네일 위 · 아래 중 넓은 쪽
+        const roomT=(r.top-G)-(vy+M), roomB=vy+vh-M-(r.bottom+G);
+        S=Math.floor(Math.min(maxS, vw-M*2, Math.max(roomT,roomB,160)));
+        left=Math.max(vx+M, Math.min(vx+vw-S-M, r.left+r.width/2-S/2));
+        z.style.width=z.style.height=S+'px';
+        top = roomT>=roomB ? r.top-G-S : r.bottom+G;
+        top=Math.max(vy+M, Math.min(vy+vh-S-M, top));
+        z.style.left=Math.round(left)+'px'; z.style.top=Math.round(top)+'px'; z.style.display='block';
+        return;
+      }
+      top=r.top+r.height/2-S/2;
+      top=Math.max(vy+M, Math.min(vy+vh-S-M, top));
     }
-    top=Math.max(8, Math.min(H-S-8, top));
     z.style.width=z.style.height=S+'px';
     z.style.left=Math.round(left)+'px';
     z.style.top=Math.round(top)+'px';
     z.style.display='block';
   }
-  function _lgbHideZoom(){ if(_lgbZoomEl) _lgbZoomEl.style.display='none'; }
+  function _lgbHideZoom(){ if(_lgbZoomEl){ _lgbZoomEl.style.display='none'; _lgbZoomEl.classList.remove('sheet'); } if(_lgbZoomBg) _lgbZoomBg.style.display='none'; }
   // 품목 사진을 칸 폭만큼 채운다 (2026-11-17 요청: 데스크톱은 최대한 풀어서). 넘치는 것만 '+N 더보기' 로 접고, 누르면 그 줄만 전부
   function _lgbFitThumbs(){
     const box=document.getElementById('lgBoard');
