@@ -1,4 +1,7 @@
-/* CS 에이전트 알림 대화창 — 희선님 전용 플로팅 창 (2026-11-27 사장님 "오피스앱 cs에이전트 알림 대화창? 희선님 전용으로 하나 만들어줘. 나도 볼 수 있게
+/* CS 처리 요청 카드 — CS팀 화면 카카오톡 상담 탭 맨 위 #csReqBox (2026-12-02 사장님 "하단 대화창 저거 지우고 그냥 요청건을 다 띄워서 완료되면 지우면서 해결하게 하자" —
+   떠 있던 오른쪽 아래 대화창은 없앰, 다시 만들지 말 것. 반품 현황의 반품 완료 처리(물류 도착 · 보류 · 교환 재발송 끝)도 같이, 새 건은 희선님 PC 알림 한 번).
+   아래는 옛 대화창 때의 설명 — 자료 · 완료 · 삭제 · settle 은 그대로.
+   옛: CS 에이전트 알림 대화창 — 희선님 전용 플로팅 창 (2026-11-27 사장님 "오피스앱 cs에이전트 알림 대화창? 희선님 전용으로 하나 만들어줘. 나도 볼 수 있게
    · 희선님이 완료, 삭제 이런식으로 버튼 · 네이버페이 환불진행이나 반품 자동수거 이런건 희선님한테 가야해서 컴퓨터에 계속 떠있는 카카오톡 플로팅 같은걸로 접기 펴기")
    · 보이는 PC = VIEW ('나는' 이름 brightbeed_diary_me). 희선님 + 대표 2명. 사람을 바꾸려면 VIEW 한 줄만.
    · 내용 = 카톡 상담 에이전트가 직원에게 넘긴 것 (프록시 GET /cs/kakao-drafts openCalls — 처리할 일 todo · 직원 호출 call)
@@ -7,7 +10,6 @@
      [삭제] = 이 창에서만 숨김 (에이전트 쪽은 그대로). 둘 다 app_kv 'cs_inbox_marks' 에 누가 · 언제 → 대표 PC 에도 같이 보임, '완료함' 탭에서 되돌리기.
      같은 건이라도 할 일 내용(sig)이 바뀌면 다시 뜬다.
    · 컴퓨터 알림(크롬)은 kko-urgent.js 가 그대로 보낸다 (희선님만) — 여기서 완료 · 삭제한 건은 알림도 멈춤 (CsInbox.hidden).
-   · 접기 · 펴기는 PC 마다 기억 (localStorage). 화면 오른쪽 아래, 재고 미기재 카드(#stockBlank)가 있으면 그 위.
    · 다른 곳에서 처리해도 빠짐 (2026-11-30 사장님 "희선님이 처리하거나 버튼누르거나 진행하게되면 알림에서도 지워줘야해"):
      카톡 창 [처리함] · 답 [복사](직원 호출만) · 수거 [확인 · 끝 · 빼기], 재배송 장부 [발송함] · [처리 끝] · CJ 출력 · 수거 [처리 끝] → CsInbox.settle 이 그 방 건을 완료로 적음 (누가 · 무엇으로).
      재배송 장부(reship_marks · 에이전트 장부)에서 그 방이 발송함 · 처리 끝이 된 뒤면 표시 없이도 빠짐 (부른 시각 firstAt 뒤에 처리한 것만).
@@ -23,11 +25,11 @@
 
   var OWNER = '지희선';
   var VIEW = ['지희선', '전승훈', '전수빈'];
-  var POLL = 60000, MK = 'cs_inbox_marks', LSO = 'bb_csinbox_open_v1';
+  var POLL = 60000, MK = 'cs_inbox_marks';
   var RAGE = /화남|욕설|욕|불쾌|신고|바통|발악/;
   var BR = {kop: '코페리', apt: '아페티', koz: '코즈미', '6a': '식스에이', yar: '야르', akoi: '아코이하우스', pp: '프로덕트피알', ct: '클리어타입'};
   var S = {items: [], marks: {}, rsRows: [], rsMarks: {}, faq: null, faqAt: 0, res: {}, sendOff: true, tab: 'todo', err: '', note: '', busy: {}, at: 0, more: {}};
-  var root = null, timer = null, lastN = -1;
+  var timer = null;
 
   function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
   function me() { return ls('brightbeed_unlocked') === '1' ? String(ls('brightbeed_diary_me') || '').trim() : ''; }
@@ -35,11 +37,22 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); }
   function hm(t) { var d = new Date(Number(t) + 9 * 3600000); return (d.getUTCMonth() + 1) + '/' + d.getUTCDate() + ' ' + ('0' + d.getUTCHours()).slice(-2) + ':' + ('0' + d.getUTCMinutes()).slice(-2); }
   function ago(t) { var m = Math.max(0, Math.round((Date.now() - Number(t || Date.now())) / 60000)); return m < 60 ? m + '분 전' : m < 1440 ? Math.round(m / 60) + '시간 전' : Math.round(m / 1440) + '일 전'; }
-  function isOpen() { return ls(LSO) === '1'; }
 
   /* ---- 자료 ---- */
-  function build(drafts, pick) {
-    var out = [], byChat = {};
+  /* 반품 현황(/cs/returns)의 할 일 중 식스샵프로에서 끝내야 하는 것 (12-02 사장님 "반품 완료 처리 요청은 따로 빼야") */
+  var RET_TODO = {refund: '물류 도착 — 검품 · 반품 완료 · 환불', hold: '반품 보류 — 반품비 · 검품 확인 뒤 보류 풀고 반품 완료', close: '교환 재발송 끝 — 교환 완료 처리'};
+  var CLAIM_KO = {returnRequested: '반품 요청', returnAccepted: '반품 접수', returnHoldback: '반품 보류', returnReturning: '반품 회수 중', returnReturnArrived: '반품 도착', exchangeReturnArrived: '교환 도착', fulfillmentShipped: '교환 재발송'};
+  function retItems(rb) {
+    return ((rb && rb.rows) || []).filter(function (r) { return r && RET_TODO[r.todo]; }).map(function (r) {
+      var t = Date.parse(String(r.lastAt || '').replace(' ', 'T') + (r.lastAt && !/[zZ+]/.test(r.lastAt) ? '+09:00' : '')); if (isNaN(t)) t = Date.parse(r.requestedAt) || Date.now();
+      var ck = r.chat && r.chat.pid && r.chat.chatId ? {key: r.chat.pid + ':' + r.chat.chatId, pid: r.chat.pid, chatId: r.chat.chatId, link: r.chat.link} : r.chat && /^https:\/\//.test(r.chat.link || '') ? {link: r.chat.link} : null;
+      return {key: 'r:' + r.key, chat: ck, kind: 'ret', label: r.brandName || BR[r.brand] || r.brand || '', sub: (CLAIM_KO[r.claimStatus] || r.claimStatus || r.kind || '') + (r.nm ? ' · ' + r.nm : ''),
+        title: RET_TODO[r.todo], text: (r.items || []).join(' / ') + (r.lastStep ? '\n' + (r.companyName || '택배') + ' ' + (r.lastAt || '') + ' ' + r.lastStep + (r.lastPlace ? ' · ' + r.lastPlace : '') : ''),
+        order: r.orderId || '', late: !!r.late, at: t, first: t, sig: 'ret|' + r.todo + '|' + r.claimStatus, picks: []};
+    });
+  }
+  function build(drafts, pick, rb) {
+    var out = retItems(rb), byChat = {};
     var calls = drafts && !drafts.off && Array.isArray(drafts.openCalls) ? drafts.openCalls : [];
     calls.forEach(function (c) {
       if (!c || !c.key) return;
@@ -72,7 +85,7 @@
     return t;
   }
   /** 다른 곳에서 처리됨 — 에이전트가 부른(firstAt) 뒤에 재배송 장부에서 끝낸 방 */
-  function autoDone(it) { return !!(it.chat && it.chat.key && it.kind !== 'pick' && it.first && reshipDoneAt(it.chat.key) >= it.first); }
+  function autoDone(it) { return !!(it.chat && it.chat.key && it.kind !== 'pick' && it.kind !== 'ret' && it.first && reshipDoneAt(it.chat.key) >= it.first); }
   function isHidden(it) { return hiddenKey(it.key, it.sig) || autoDone(it); }
   function live() { return S.items.filter(function (it) { return !isHidden(it); }); }
 
@@ -99,12 +112,14 @@
     var res = await Promise.all([
       fetch(base + '/cs/kakao-drafts', h).then(function (r) { if (!r.ok) throw new Error('에이전트 ' + r.status); return r.json(); }),
       fetch(base + '/cs/kakao-pickup', h).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
+      fetch(base + '/cs/returns', h).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
       marksLoad().catch(function () { /* 표시는 다음에 */ }),
       rsMarksLoad().catch(function () { /* 다음에 */ })
     ]);
+    if (res[2]) S.rb = res[2];   // 반품 현황을 못 읽은 때는 지난 것 그대로
     var rs = res[0] && res[0].reship;
     S.rsRows = Array.isArray(rs) ? rs : rs && typeof rs === 'object' ? Object.values(rs) : [];
-    S.items = build(res[0], res[1]); S.off = !!(res[0] && res[0].off); S.sendOff = !(res[0] && res[0].sendOff === false); S.at = Date.now(); S.err = '';
+    S.items = build(res[0], res[1], S.rb); S.off = !!(res[0] && res[0].off); S.sendOff = !(res[0] && res[0].sendOff === false); S.at = Date.now(); S.err = '';
     if (Date.now() - S.faqAt > 10 * 60000) {
       try { var rf = await fetch(base + '/cs/kakao-faq', h); var jf = rf.ok ? await rf.json() : null; if (jf && jf.ok && jf.done) { S.faq = jf; S.faqAt = Date.now(); } } catch (e) { /* 결과 고르기는 다음에 */ }
     }
@@ -208,47 +223,48 @@
     if (c.link && /^https:\/\//.test(c.link)) try { window.open(c.link, '_blank', 'noopener'); } catch (e) { /* noop */ }
   }
 
-  /* ---- 화면 ---- */
+  /* ---- 화면 — CS팀 화면 카드 #csReqBox (2026-12-02 사장님 "하단 대화창 저거 지우고 그냥 요청건을 다 띄워서 완료되면 지우면서 해결하게 하자") ----
+     떠 있는 대화창(#csInbox)은 없앰 — 다시 만들지 말 것. 카드 = 카카오톡 상담 탭 맨 위, 묶음 넷:
+       직원 호출(빨강 · 주황) → 반품 완료 처리(식스샵프로 반품 현황: 물류 도착 · 보류 · 교환 재발송 끝) → 카톡 처리할 일 → 수거.
+     [완료] · [처리함] · [삭제] 하면 줄이 바로 빠지고 '완료함'에 14일 남음(되돌리기). 반품 줄은 식스샵프로에서 반품 완료를 누르면 반품 현황(10분)에서도 저절로 빠짐. */
+  var GROUPS = [
+    ['call', '직원 호출', '화난 고객 · 사람이 바로 봐야 하는 것'],
+    ['ret', '반품 완료 처리', '식스샵프로 관리자에서 검품 → 반품 완료 · 환불 (보류는 반품비 · 검품 확인 뒤 보류 풀기)'],
+    ['todo', '카톡 처리할 일', '에이전트가 손님과 대화하고 넘긴 일'],
+    ['pick', '수거', '자동 수거 접수 대기 · 확인 필요']
+  ];
+  function grpOf(it) { return it.kind === 'hot' || it.kind === 'call' ? 'call' : it.kind; }
   function css() {
     if (document.getElementById('csInboxCss')) return;
     var s = document.createElement('style'); s.id = 'csInboxCss';
     s.textContent = ''
-      + '#csInbox{position:fixed;right:16px;bottom:calc(env(safe-area-inset-bottom,0px) + 16px);z-index:99990;font-size:14px;color:#111827;font-family:inherit}'
-      + '#csInbox .ci-fab{position:relative;width:58px;height:58px;border-radius:50%;border:0;background:#4f7fcf;color:#fff;font-size:26px;cursor:pointer;box-shadow:0 8px 22px rgba(15,23,42,.25);display:flex;align-items:center;justify-content:center}'
-      + '#csInbox .ci-fab:focus-visible,#csInbox button:focus-visible{outline:3px solid #f59e0b;outline-offset:2px}'
-      + '#csInbox .ci-badge{position:absolute;top:-4px;right:-4px;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:#dc2626;color:#fff;font-size:12px;font-weight:700;line-height:22px;text-align:center;border:2px solid #fff}'
-      + '#csInbox .ci-win{width:min(380px,calc(100vw - 24px));height:min(560px,calc(100vh - 110px));display:flex;flex-direction:column;background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 14px 40px rgba(15,23,42,.28);border:1px solid #d6dde8}'
-      + '#csInbox .ci-hd{display:flex;align-items:center;gap:8px;padding:10px 10px 10px 14px;background:#4f7fcf;color:#fff}'
-      + '#csInbox .ci-hd b{flex:1;font-size:15px}#csInbox .ci-hd small{opacity:.85;font-size:12px;font-weight:400;margin-left:4px}'
-      + '#csInbox .ci-hd button{border:0;background:rgba(255,255,255,.18);color:#fff;width:36px;height:36px;border-radius:8px;font-size:18px;cursor:pointer}'
-      + '#csInbox .ci-tabs{display:flex;background:#eef2f8;border-bottom:1px solid #d6dde8}'
-      + '#csInbox .ci-tabs button{flex:1;border:0;background:none;padding:9px 0;min-height:40px;font:inherit;font-size:13px;color:#475569;cursor:pointer;border-bottom:2px solid transparent}'
-      + '#csInbox .ci-tabs button.on{color:#1e3a8a;font-weight:700;border-bottom-color:#4f7fcf}'
-      + '#csInbox .ci-bd{flex:1;overflow:auto;background:#b9cbe0;padding:10px 10px 4px}'
-      + '#csInbox .ci-empty{margin:40px 12px;text-align:center;color:#334155;font-size:13px}'
-      + '#csInbox .ci-msg{display:flex;gap:8px;margin-bottom:12px;align-items:flex-start}'
-      + '#csInbox .ci-av{flex:0 0 34px;height:34px;border-radius:12px;background:#fff;display:flex;align-items:center;justify-content:center;font-size:18px}'
-      + '#csInbox .ci-col{flex:1;min-width:0}#csInbox .ci-nm{font-size:12px;color:#334155;margin:0 0 3px 2px}'
-      + '#csInbox .ci-bb{background:#fff;border-radius:4px 14px 14px 14px;padding:9px 11px;border-left:4px solid #4f7fcf;word-break:break-word}'
-      + '#csInbox .ci-bb.hot{border-left-color:#dc2626}#csInbox .ci-bb.call{border-left-color:#f59e0b}#csInbox .ci-bb.pick{border-left-color:#0d9488}'
-      + '#csInbox .ci-bb.gone{opacity:.75;border-left-color:#94a3b8}'
-      + '#csInbox .ci-t{font-weight:700;margin-bottom:4px}#csInbox .ci-tx{white-space:pre-wrap;font-size:13px;line-height:1.45;color:#1f2937}'
-      + '#csInbox .ci-tx.cut{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}'
-      + '#csInbox .ci-mo{border:0;background:none;color:#2563eb;font:inherit;font-size:12px;padding:2px 0;cursor:pointer}'
-      + '#csInbox .ci-pk{margin-top:6px;padding:6px 8px;border-radius:8px;background:#ecfdf5;border:1px solid #a7f3d0;font-size:12.5px;line-height:1.4;white-space:pre-wrap}'
-      + '#csInbox .ci-bt{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}'
-      + '#csInbox .ci-bt button{font:inherit;font-size:13px;min-height:34px;padding:0 12px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;color:#111827;cursor:pointer}'
-      + '#csInbox .ci-bt .ci-ok{background:#4f7fcf;border-color:#4f7fcf;color:#fff;font-weight:700}#csInbox .ci-bt .ci-del{color:#b91c1c}'
-      + '#csInbox .ci-bt button:disabled{opacity:.5;cursor:default}'
-      + '#csInbox .ci-res{margin-top:8px;padding-top:8px;border-top:1px dashed #d6dde8}#csInbox .ci-rh{font-size:12px;color:#6b7280;margin-bottom:6px}'
-      + '#csInbox .ci-rs{display:flex;gap:6px;flex-wrap:wrap}#csInbox .ci-rs button{font:inherit;font-size:12.5px;min-height:30px;padding:0 10px;border-radius:15px;border:1px solid #cbd5e1;background:#fff;color:#111827;cursor:pointer}'
-      + '#csInbox .ci-rs button.on{background:#eaf1fb;border-color:#4f7fcf;color:#1e4f9c;font-weight:700}#csInbox .ci-rsel{font:inherit;font-size:13px;width:100%;min-height:34px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;padding:0 8px}'
-      + '#csInbox .ci-rp{margin-top:8px;padding:8px 10px;border-radius:8px;background:#f6f8fb;font-size:12.5px;line-height:1.5;white-space:pre-wrap;color:#374151}'
-      + '#csInbox .ci-rg{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}#csInbox .ci-rg button{font:inherit;font-size:13px;min-height:34px;padding:0 14px;border-radius:8px;border:1px solid #4f7fcf;background:#4f7fcf;color:#fff;font-weight:700;cursor:pointer}#csInbox .ci-rg button:disabled{opacity:.5}#csInbox .ci-rg span{font-size:12px;color:#6b7280}'
-      + '#csInbox .ci-tm{font-size:11px;color:#475569;margin:3px 0 0 2px}'
-      + '#csInbox .ci-ft{padding:6px 12px;font-size:12px;color:#475569;background:#fff;border-top:1px solid #e2e8f0;min-height:28px}'
-      + '#csInbox .ci-ft.warn{color:#b91c1c}'
-      + '@media print{#csInbox{display:none}}';
+      + '#csReqBox{background:#fff;border:1px solid #e3e6eb;border-radius:14px;padding:16px 18px;margin:0 0 16px;box-shadow:0 1px 2px rgba(20,30,50,.04)}'
+      + '#csReqBox .cq-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}#csReqBox .cq-title{font-weight:800;font-size:16px}#csReqBox .cq-title small{font-weight:600;color:#8a94a0;font-size:12px;margin-left:8px}'
+      + '#csReqBox .cq-nav{margin-left:auto;display:flex;gap:6px}#csReqBox .cq-nav button{border:1px solid #dde2e8;background:#fff;border-radius:8px;padding:4px 10px;font:inherit;font-size:13px;cursor:pointer}'
+      + '#csReqBox .cq-nav button[aria-pressed="true"]{background:#1f2a37;border-color:#1f2a37;color:#fff}'
+      + '#csReqBox .cq-cnt{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 2px}#csReqBox .cq-cnt span{font-size:12.5px;border-radius:999px;padding:3px 10px;background:#f1f3f6;color:#374151;font-weight:600}#csReqBox .cq-cnt span.hot{background:#fdecec;color:#b42318}'
+      + '#csReqBox .cq-sub{margin:16px 0 6px;font-size:14px;font-weight:800;color:#1f2a37}#csReqBox .cq-sub small{font-weight:600;color:#8a94a0;font-size:12px;margin-left:8px}'
+      + '#csReqBox .cq-list{display:flex;flex-direction:column;gap:6px}'
+      + '#csReqBox .cq-row{display:grid;grid-template-columns:86px minmax(0,1fr) 92px auto;gap:12px;align-items:start;padding:10px 12px;border:1px solid #eceef2;border-radius:10px;background:#fff}'
+      + '#csReqBox .cq-row.hot{border-left:4px solid #c0392b}#csReqBox .cq-row.call{border-left:4px solid #9aa3ad}#csReqBox .cq-row.gone{opacity:.7}'
+      + '#csReqBox .cq-br{font-weight:700;font-size:13px}#csReqBox .cq-br small{display:block;font-weight:600;color:#6b7580;font-size:11.5px;margin-top:2px}'
+      + '#csReqBox .cq-t{font-weight:700;font-size:14px}#csReqBox .cq-tx{white-space:pre-wrap;font-size:13px;line-height:1.5;color:#374151;margin-top:3px;word-break:break-word}'
+      + '#csReqBox .cq-tx.cut{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}'
+      + '#csReqBox .cq-mo{border:0;background:none;color:#2563eb;font:inherit;font-size:12px;padding:2px 0;cursor:pointer}'
+      + '#csReqBox .cq-tm{font-size:12px;color:#6b7580;line-height:1.4}#csReqBox .cq-tm b{display:block;color:#b42318;font-size:12px}'
+      + '#csReqBox .cq-bt{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}'
+      + '#csReqBox .cq-bt button{font:inherit;font-size:13px;min-height:32px;padding:0 11px;border-radius:8px;border:1px solid #dde2e8;background:#fff;color:#1f2a37;cursor:pointer;white-space:nowrap}'
+      + '#csReqBox .cq-bt .cq-ok{background:#1f2a37;border-color:#1f2a37;color:#fff;font-weight:700}#csReqBox .cq-bt .cq-del{color:#6b7580}#csReqBox button:disabled{opacity:.5;cursor:default}'
+      + '#csReqBox .cq-res{grid-column:2/-1;padding-top:8px;border-top:1px dashed #e3e6eb}#csReqBox .cq-rh{font-size:12px;color:#6b7580;margin-bottom:6px}'
+      + '#csReqBox .cq-rs{display:flex;gap:6px;flex-wrap:wrap}#csReqBox .cq-rs button{font:inherit;font-size:12.5px;min-height:30px;padding:0 10px;border-radius:15px;border:1px solid #dde2e8;background:#fff;cursor:pointer}'
+      + '#csReqBox .cq-rs button.on{background:#1f2a37;border-color:#1f2a37;color:#fff;font-weight:700}#csReqBox .cq-rsel{font:inherit;font-size:13px;width:100%;max-width:420px;min-height:32px;border:1px solid #dde2e8;border-radius:8px;background:#fff;padding:0 8px}'
+      + '#csReqBox .cq-rp{margin-top:8px;padding:8px 10px;border-radius:8px;background:#f6f8fb;font-size:12.5px;line-height:1.5;white-space:pre-wrap;color:#374151}'
+      + '#csReqBox .cq-rg{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}#csReqBox .cq-rg span{font-size:12px;color:#6b7580}'
+      + '#csReqBox .cq-pk{margin-top:6px;padding:6px 8px;border-radius:8px;background:#f6f8fb;font-size:12.5px;line-height:1.4;white-space:pre-wrap}'
+      + '#csReqBox .cq-empty{color:#6b7580;font-size:13px;padding:10px 2px}#csReqBox .cq-ft{margin-top:10px;font-size:12px;color:#6b7580}#csReqBox .cq-ft.warn{color:#b42318}'
+      + '@media (max-width:720px){#csReqBox{padding:14px}#csReqBox .cq-row{grid-template-columns:minmax(0,1fr) auto;gap:6px 10px}#csReqBox .cq-br{grid-column:1/-1;display:flex;gap:8px;align-items:baseline}#csReqBox .cq-br small{margin:0}'
+      + '#csReqBox .cq-main{grid-column:1/-1}#csReqBox .cq-tm{grid-column:1}#csReqBox .cq-bt{grid-column:2}#csReqBox .cq-res{grid-column:1/-1}}'
+      + '@media print{#csReqBox{display:none}}';
     document.head.appendChild(s);
   }
   function pickLine(p) {
@@ -256,19 +272,21 @@
     return '🚚 ' + (p.title || '회수') + ' · 자동 수거 ' + (p.state === 'stop' ? '멈춤 — 확인 필요' : '접수 대기')
       + (p.why ? '\n확인할 것: ' + p.why : '') + (p.goods ? '\n상품: ' + String(p.goods).slice(0, 120) : '') + (p.orderId ? '\n주문 ' + p.orderId : '');
   }
-  function icon(k) { return k === 'hot' ? '🔴' : k === 'call' ? '🟠' : k === 'pick' ? '🚚' : '🔵'; }
-  function bubble(it) {
-    var k = it.key, busy = !!S.busy[k], long = String(it.text || '').split('\n').length > 4 || String(it.text || '').length > 180;
-    return '<div class="ci-msg"><div class="ci-av" aria-hidden="true">🤖</div><div class="ci-col">'
-      + '<div class="ci-nm">CS 에이전트 · ' + esc(it.label) + '</div>'
-      + '<div class="ci-bb ' + it.kind + '"><div class="ci-t">' + icon(it.kind) + ' ' + esc(it.title) + '</div>'
-      + (it.text ? '<div class="ci-tx' + (long && !S.more[k] ? ' cut' : '') + '">' + esc(it.text) + '</div>' + (long ? '<button type="button" class="ci-mo" data-a="more" data-k="' + esc(k) + '">' + (S.more[k] ? '접기' : '더 보기') + '</button>' : '') : '')
-      + it.picks.map(function (p) { return '<div class="ci-pk">' + esc(pickLine(p)) + '</div>'; }).join('')
-      + resBlock(it, busy)
-      + '<div class="ci-bt">' + (it.chat ? '<button type="button" data-a="chat" data-k="' + esc(k) + '">대화 열기</button>' : '')
-      + (todoOf(it) && S.faq ? '' : '<button type="button" class="ci-ok" data-a="done" data-k="' + esc(k) + '"' + (busy ? ' disabled' : '') + '>' + (busy ? '저장 중…' : '완료') + '</button>')
-      + '<button type="button" class="ci-del" data-a="del" data-k="' + esc(k) + '"' + (busy ? ' disabled' : '') + '>삭제</button></div></div>'
-      + '<div class="ci-tm">' + esc(hm(it.at)) + ' · ' + esc(ago(it.at)) + '</div></div></div>';
+  function row(it) {
+    var k = it.key, busy = !!S.busy[k], long = String(it.text || '').split('\n').length > 2 || String(it.text || '').length > 120;
+    var td = todoOf(it) && S.faq;
+    return '<div class="cq-row ' + it.kind + '">'
+      + '<div class="cq-br">' + esc(it.label) + (it.sub ? '<small>' + esc(it.sub) + '</small>' : '') + '</div>'
+      + '<div class="cq-main"><div class="cq-t">' + esc(it.title) + '</div>'
+      + (it.text ? '<div class="cq-tx' + (long && !S.more[k] ? ' cut' : '') + '">' + esc(it.text) + '</div>' + (long ? '<button type="button" class="cq-mo" data-a="more" data-k="' + esc(k) + '">' + (S.more[k] ? '접기' : '더 보기') + '</button>' : '') : '')
+      + it.picks.map(function (p) { return '<div class="cq-pk">' + esc(pickLine(p)) + '</div>'; }).join('') + '</div>'
+      + '<div class="cq-tm">' + (it.late ? '<b>늦음</b>' : '') + esc(ago(it.at)) + '<br>' + esc(hm(it.at)) + '</div>'
+      + '<div class="cq-bt">'
+      + (it.order ? '<button type="button" data-a="copy" data-k="' + esc(k) + '" title="주문번호를 복사해요 — 식스샵프로 주문 관리에서 찾기">주문번호 복사</button>' : '')
+      + (it.chat ? '<button type="button" data-a="chat" data-k="' + esc(k) + '">대화</button>' : '')
+      + (td ? '' : '<button type="button" class="cq-ok" data-a="done" data-k="' + esc(k) + '"' + (busy ? ' disabled' : '') + '>' + (busy ? '저장 중…' : '완료') + '</button>')
+      + '<button type="button" class="cq-del" data-a="del" data-k="' + esc(k) + '"' + (busy ? ' disabled' : '') + ' title="처리할 필요 없는 건 — 목록에서만 빼요">삭제</button></div>'
+      + resBlock(it, busy) + '</div>';
   }
   function todoOf(it) { return it.chat && it.chat.todo ? String(it.chat.todo) : ''; }
   /** 처리할 일 → 결과 고르기 · 미리 보기 · [처리함] */
@@ -277,73 +295,65 @@
     var k = it.key, cur = S.res[k] || '', own = menu[td] || [], opt = resOpt(cur), val = function (g, id) { return g + '|' + id; };
     var chip = function (v, l) { return '<button type="button" class="' + (cur === v ? 'on' : '') + '" data-a="res" data-k="' + esc(k) + '" data-v="' + esc(v) + '"' + (busy ? ' disabled' : '') + '>' + esc(l) + '</button>'; };
     var pick = own.length
-      ? '<div class="ci-rs" role="group" aria-label="처리 결과">' + own.map(function (o) { return chip(val(td, o.id), o.label); }).join('') + chip(val(td, 'none'), '안내 없이 닫기') + '</div>'
-      : '<select class="ci-rsel" data-a="res" data-k="' + esc(k) + '" aria-label="처리 결과"' + (busy ? ' disabled' : '') + '><option value="">처리 결과 고르기</option><option value="' + esc(val(td, 'none')) + '"' + (cur === val(td, 'none') ? ' selected' : '') + '>안내 없이 닫기 (답은 직접 보냈음)</option>'
+      ? '<div class="cq-rs" role="group" aria-label="처리 결과">' + own.map(function (o) { return chip(val(td, o.id), o.label); }).join('') + chip(val(td, 'none'), '안내 없이 닫기') + '</div>'
+      : '<select class="cq-rsel" data-a="res" data-k="' + esc(k) + '" aria-label="처리 결과"' + (busy ? ' disabled' : '') + '><option value="">처리 결과 고르기</option><option value="' + esc(val(td, 'none')) + '"' + (cur === val(td, 'none') ? ' selected' : '') + '>안내 없이 닫기 (답은 직접 보냈음)</option>'
         + Object.keys(menu).map(function (g) { return '<optgroup label="' + esc(g) + '">' + menu[g].map(function (o) { return '<option value="' + esc(val(g, o.id)) + '"' + (cur === val(g, o.id) ? ' selected' : '') + '>' + esc(o.label) + '</option>'; }).join('') + '</optgroup>'; }).join('') + '</select>';
     var fill = opt ? (typeof _kkoPickFill === 'function' ? _kkoPickFill(opt.a, it.chat.brand) : opt.a) : '';
-    return '<div class="ci-res"><div class="ci-rh">끝냈으면 결과를 골라 [처리함]</div>' + pick
-      + (fill ? '<div class="ci-rp">' + esc(fill) + '</div>' : '')
-      + (cur ? '<div class="ci-rg"><button type="button" class="ci-ok" data-a="resgo" data-k="' + esc(k) + '"' + (busy ? ' disabled' : '') + '>' + (busy ? '저장 중…' : '처리함') + '</button><span>'
+    return '<div class="cq-res"><div class="cq-rh">끝냈으면 결과를 골라 [처리함]</div>' + pick
+      + (fill ? '<div class="cq-rp">' + esc(fill) + '</div>' : '')
+      + (cur ? '<div class="cq-rg cq-bt" style="justify-content:flex-start"><button type="button" class="cq-ok" data-a="resgo" data-k="' + esc(k) + '"' + (busy ? ' disabled' : '') + '>' + (busy ? '저장 중…' : '처리함') + '</button><span>'
         + (opt ? (S.sendOff ? '보내기가 꺼져 있어 고객에게 자동으로 안 나가요' : '누르면 위 안내가 고객에게 나가요') : '고객에게 안내 없이 닫아요') + '</span></div>' : '')
       + '</div>';
   }
-  function histBubble(k, m) {
+  function histRow(k, m) {
     var busy = !!S.busy[k];
-    return '<div class="ci-msg"><div class="ci-av" aria-hidden="true">' + (m.st === 'done' ? '✅' : '🗑') + '</div><div class="ci-col">'
-      + '<div class="ci-nm">' + esc(m.label || '') + ' · ' + (m.st === 'done' ? '완료' : '삭제') + ' — ' + esc(m.by || '?') + (m.why ? ' · ' + esc(m.why) : '') + '</div>'
-      + '<div class="ci-bb gone"><div class="ci-t">' + esc(m.title || '') + '</div>' + (m.text ? '<div class="ci-tx cut">' + esc(m.text) + '</div>' : '')
-      + '<div class="ci-bt"><button type="button" data-a="undo" data-k="' + esc(k) + '"' + (busy ? ' disabled' : '') + '>되돌리기</button></div></div>'
-      + '<div class="ci-tm">' + esc(hm(m.at)) + '</div></div></div>';
+    return '<div class="cq-row gone"><div class="cq-br">' + esc(m.label || '') + '<small>' + (m.st === 'done' ? '완료' : '삭제') + '</small></div>'
+      + '<div class="cq-main"><div class="cq-t">' + esc(m.title || '') + '</div>' + (m.text ? '<div class="cq-tx cut">' + esc(m.text) + '</div>' : '') + '</div>'
+      + '<div class="cq-tm">' + esc(m.by || '?') + (m.why ? '<br>' + esc(m.why) : '') + '<br>' + esc(hm(m.at)) + '</div>'
+      + '<div class="cq-bt"><button type="button" data-a="undo" data-k="' + esc(k) + '"' + (busy ? ' disabled' : '') + '>되돌리기</button></div></div>';
   }
-  function place() {
-    if (!root) return;
-    var sb = document.getElementById('stockBlank'), off = 16;
-    if (sb && sb.offsetHeight && sb.getBoundingClientRect().bottom > innerHeight - 120) off = 16 + sb.offsetHeight + 10;   // 위로 옮긴 재고 알림은 안 피함
-    root.style.bottom = 'calc(env(safe-area-inset-bottom,0px) + ' + off + 'px)';
-  }
+  function box() { return document.getElementById('csReqBox'); }
   function draw() {
-    if (!mine()) { if (root) { root.remove(); root = null; } return; }
+    var b = box(); if (!b) return;
+    if (!mine()) { b.hidden = true; b.innerHTML = ''; b.__html = ''; return; }
     css();
-    if (!root) {
-      root = document.createElement('div'); root.id = 'csInbox';
-      root.addEventListener('click', onClick); root.addEventListener('change', onChange);
-      document.body.appendChild(root);
-    }
+    if (!b.__wired) { b.__wired = 1; b.addEventListener('click', onClick); b.addEventListener('change', onChange); }
     var L = live(), n = L.length, html;
-    if (!isOpen()) {
-      html = '<button type="button" class="ci-fab" data-a="open" aria-label="CS 알림 대화창 열기' + (n ? ' — ' + n + '건' : '') + '" title="CS 에이전트 알림' + (n ? ' ' + n + '건' : '') + '">💬' + (n ? '<span class="ci-badge">' + (n > 99 ? '99+' : n) + '</span>' : '') + '</button>';
-    } else {
-      var hist = Object.keys(S.marks).map(function (k) { return [k, S.marks[k]]; }).filter(function (x) { return x[1] && (x[1].st === 'done' || x[1].st === 'del'); })
-        .sort(function (a, b) { return (b[1].at || 0) - (a[1].at || 0); }).slice(0, 60);
-      var body = S.tab === 'todo'
-        ? (n ? L.map(bubble).join('') : '<div class="ci-empty">' + (S.at ? (S.off ? '카톡 에이전트가 꺼져 있어요' : '지금 넘겨받은 일이 없어요 👍') : '불러오는 중…') + '</div>')
-        : (hist.length ? hist.map(function (x) { return histBubble(x[0], x[1]); }).join('') : '<div class="ci-empty">완료 · 삭제한 건이 없어요 (14일 보관)</div>');
-      var ft = S.note || S.err ? '<div class="ci-ft warn">' + esc(S.note || ('불러오지 못했어요 — ' + S.err)) + '</div>'
-        : '<div class="ci-ft">' + (me() === OWNER ? '희선님 담당' : '희선님 담당 · 보기') + (S.at ? ' · ' + esc(hm(S.at).split(' ')[1]) + ' 갱신' : '') + (me() === OWNER && 'Notification' in window && Notification.permission === 'default' ? ' · <button type="button" class="ci-mo" data-a="perm">컴퓨터 알림 켜기</button>' : '') + '</div>';
-      html = '<div class="ci-win" role="dialog" aria-label="CS 에이전트 알림 대화창">'
-        + '<div class="ci-hd"><b>💬 CS 알림<small>희선님 전용</small></b><button type="button" data-a="ref" aria-label="새로 고침" title="새로 고침">↻</button><button type="button" data-a="close" aria-label="접기" title="접기">–</button></div>'
-        + '<div class="ci-tabs" role="tablist"><button type="button" role="tab" data-a="tab" data-t="todo" class="' + (S.tab === 'todo' ? 'on' : '') + '">할 일 ' + n + '</button>'
-        + '<button type="button" role="tab" data-a="tab" data-t="hist" class="' + (S.tab === 'hist' ? 'on' : '') + '">완료함 ' + hist.length + '</button></div>'
-        + '<div class="ci-bd">' + body + '</div>' + ft + '</div>';
+    var hist = Object.keys(S.marks).map(function (k) { return [k, S.marks[k]]; }).filter(function (x) { return x[1] && (x[1].st === 'done' || x[1].st === 'del'); })
+      .sort(function (a, b2) { return (b2[1].at || 0) - (a[1].at || 0); }).slice(0, 80);
+    var cnt = GROUPS.map(function (g) { var m = L.filter(function (it) { return grpOf(it) === g[0]; }).length; return m ? '<span class="' + (g[0] === 'call' ? 'hot' : '') + '">' + g[1] + ' ' + m + '</span>' : ''; }).join('');
+    var body;
+    if (S.tab === 'hist') body = hist.length ? '<div class="cq-sub">완료함<small>완료 · 삭제한 건 14일 보관 — 잘못 눌렀으면 되돌리기</small></div><div class="cq-list">' + hist.map(function (x) { return histRow(x[0], x[1]); }).join('') + '</div>' : '<div class="cq-empty">완료 · 삭제한 건이 없어요</div>';
+    else body = n ? GROUPS.map(function (g) {
+      var xs = L.filter(function (it) { return grpOf(it) === g[0]; });
+      if (g[0] === 'ret') xs.sort(function (a, c) { return (c.late ? 1 : 0) - (a.late ? 1 : 0) || a.at - c.at; });
+      return xs.length ? '<div class="cq-sub">' + g[1] + ' ' + xs.length + '<small>' + g[2] + '</small></div><div class="cq-list">' + xs.map(row).join('') + '</div>' : '';
+    }).join('') : '<div class="cq-empty">' + (S.at ? '처리할 요청이 없어요 👍' : '불러오는 중…') + '</div>';
+    var ft = S.note || S.err ? '<div class="cq-ft warn">' + esc(S.note || ('불러오지 못했어요 — ' + S.err)) + '</div>'
+      : '<div class="cq-ft">희선님 담당' + (S.off ? ' · 카톡 에이전트 꺼짐' : '') + (S.at ? ' · ' + esc(hm(S.at).split(' ')[1]) + ' 갱신' : '') + (me() === OWNER && 'Notification' in window && Notification.permission === 'default' ? ' · <button type="button" class="cq-mo" data-a="perm">컴퓨터 알림 켜기</button>' : '') + '</div>';
+    html = '<div class="cq-head"><span class="cq-title">처리 요청 ' + n + '<small>끝낸 건은 [완료] — 바로 빠져요</small></span>'
+      + '<span class="cq-nav"><button type="button" data-a="tab" data-t="' + (S.tab === 'hist' ? 'todo' : 'hist') + '" aria-pressed="' + (S.tab === 'hist') + '">완료함 ' + hist.length + '</button><button type="button" data-a="ref" aria-label="새로 고침" title="새로 고침">↻</button></span></div>'
+      + (S.tab === 'hist' ? '' : (cnt ? '<div class="cq-cnt">' + cnt + '</div>' : '')) + body + ft;
+    b.hidden = false;
+    if (b.__html !== html) {
+      var ae = document.activeElement; if (ae && ae.tagName === 'SELECT' && b.contains(ae)) return;   // 결과 고르는 중엔 다시 안 그림
+      b.__html = html; b.innerHTML = html;
     }
-    if (root.__html !== html) {
-      var bd = root.querySelector('.ci-bd'), atEnd = !bd || bd.scrollHeight - bd.scrollTop - bd.clientHeight < 40, top = bd ? bd.scrollTop : 0;
-      root.__html = html; root.innerHTML = html;
-      var nb = root.querySelector('.ci-bd');
-      if (nb) nb.scrollTop = S.tab === 'todo' && (atEnd || n > lastN) ? nb.scrollHeight : top;   // 새 건이 오면 맨 아래(카톡처럼)
-    }
-    lastN = n; place();
+  }
+  function copyText(t) {
+    try { if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(t); } catch (e) { /* 아래 */ }
+    var ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (e) { /* noop */ } ta.remove();
+    return Promise.resolve();
   }
   function onClick(e) {
     var b = e.target.closest('button[data-a]'); if (!b) return;
     var a = b.dataset.a, k = b.dataset.k;
-    if (a === 'open') { ls(LSO, '1'); draw(); return; }
-    if (a === 'close') { ls(LSO, '0'); draw(); return; }
     if (a === 'tab') { S.tab = b.dataset.t; draw(); return; }
     if (a === 'perm') { try { Notification.requestPermission().then(function () { kick(); draw(); }); } catch (x) { /* noop */ } return; }
     if (a === 'ref') { S.note = ''; tick(); return; }
     if (a === 'more') { S.more[k] = !S.more[k]; draw(); return; }
     if (a === 'chat') { openChat(find(k)); return; }
+    if (a === 'copy') { var it = find(k); if (it && it.order) copyText(it.order).then(function () { S.note = '주문번호 ' + it.order + ' 복사했어요 — 식스샵프로 주문 관리에서 붙여 넣어 찾기'; draw(); }); return; }
     if (a === 'done') { done(k); return; }
     if (a === 'del') { del(k); return; }
     if (a === 'undo') { undo(k); return; }
@@ -352,13 +362,33 @@
   }
   function onChange(e) {
     var el = e.target; if (!el || !el.dataset || el.dataset.a !== 'res' || el.tagName !== 'SELECT') return;
-    S.res[el.dataset.k] = el.value; draw();
+    S.res[el.dataset.k] = el.value; el.blur(); draw();
+  }
+  /* 새 반품 완료 처리 건 — 희선님 PC 컴퓨터 알림 한 번(소리 없이, 묶어서). 처음 켰을 때 이미 있던 건은 조용히 기억만 */
+  var LSR = 'bb_csreq_ret_seen_v1';
+  function notifyRet() {
+    if (me() !== OWNER) return;
+    var seen = {}; try { seen = JSON.parse(ls(LSR) || '{}') || {}; } catch (e) { seen = {}; }
+    var first = !Object.keys(seen).length, fresh = live().filter(function (it) { return it.kind === 'ret' && !seen[it.key]; });
+    if (!fresh.length) return;
+    fresh.forEach(function (it) { seen[it.key] = Date.now(); });
+    Object.keys(seen).forEach(function (x) { if (Date.now() - seen[x] > 40 * 86400000) delete seen[x]; });
+    ls(LSR, JSON.stringify(seen));
+    if (first || !('Notification' in window) || Notification.permission !== 'granted') return;
+    try {
+      var nt = new Notification('반품 완료 처리 ' + fresh.length + '건 새로', {body: fresh.slice(0, 3).map(function (it) { return it.label + ' · ' + it.title; }).join('\n'), tag: 'csreq-ret', silent: true});
+      nt.onclick = function () { nt.close(); try { window.focus(); } catch (x) { /* noop */ } goBox(); };
+    } catch (e) { /* noop */ }
+  }
+  function goBox() {
+    try { if (typeof triggerCs === 'function') triggerCs(); if (typeof csVTab === 'function') csVTab('kko'); } catch (e) { /* noop */ }
+    setTimeout(function () { var b = box(); if (b) try { b.scrollIntoView({block: 'start', behavior: 'smooth'}); } catch (e) { /* noop */ } }, 500);
   }
 
   function tick() {
     clearTimeout(timer); timer = setTimeout(tick, POLL);
     if (!mine()) { draw(); return; }
-    load().catch(function (e) { S.err = (e && e.message) || String(e); }).then(draw);
+    load().catch(function (e) { S.err = (e && e.message) || String(e); }).then(function () { draw(); notifyRet(); });
   }
 
   window.CsInbox = {
@@ -367,9 +397,8 @@
     hidden: function (c) { if (!c || !c.key) return false; var it = find('c:' + c.key); return it ? isHidden(it) : false; },
     /* 다른 화면 버튼이 성공하면 부름 — 카톡 창 · 재배송 장부 (위 머리글) */
     settle: settle,
-    open: function () { ls(LSO, '1'); draw(); }
+    open: goBox
   };
   document.addEventListener('visibilitychange', function () { if (!document.hidden) tick(); });
-  window.addEventListener('resize', place);
   if (document.body) setTimeout(tick, 2500); else document.addEventListener('DOMContentLoaded', function () { setTimeout(tick, 2500); });
 })();
