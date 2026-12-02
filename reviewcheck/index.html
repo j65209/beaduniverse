@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>리뷰 검수 · 비드유니버스</title>
+<script src="../boss-guard.js?v=1201b"></script><script>window.BossGuard||document.write('<script src="../boss-guard.js?r='+Date.now()+'"><\/script>')</script><!-- 대표 이름은 대표 PIN 으로만 (boss-guard.js) -->
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" type="image/png" sizes="32x32" href="../assets/favicon-32.png?v=2">
+<script>
+  /* 오피스 안 화면(iframe, index.html 의 TOOL_PAGES 'reviewcheck')이면 '← 오피스' 는 그 화면을 닫는다 (bbToolClose). */
+  (function () {
+    var inOffice = false, home = '';
+    try { inOffice = window.parent !== window && typeof window.parent.bbToolClose === 'function'; } catch (e) { /* 다른 출처 */ }
+    if (inOffice) { try { home = window.parent.location.href.split('#')[0]; } catch (e) { /* noop */ } }
+    if (!home) { try { home = new URL('../', location.href).href; } catch (e) { home = '../'; } }
+    window.__inOffice = inOffice;
+    document.addEventListener('DOMContentLoaded', function () {
+      Array.prototype.forEach.call(document.querySelectorAll('a[href="../"]'), function (a) {
+        a.href = home;
+        if (inOffice) a.addEventListener('click', function (e) {
+          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button) return;
+          e.preventDefault();
+          try { window.parent.bbToolClose(); } catch (err) { location.href = home; }
+        });
+      });
+    });
+  })();
+</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard-dynamic-subset.css">
+<style>
+  /* 리뷰 검수 — 오피스 '관리자 전용' 폴더 (2026-12-02)
+     사장님 "리뷰중에 노출할지말지 정할거는 관리자 탭에 하나 만들어서 수빈이나 내가 수락하면 노출해주고"
+     · 대기 = 오피스 저장소(맥미니 db.beaduniverse.kr) app_kv 'reviews_hold:coferry' {items:[{pid, status, id, star, user, date, opt, text, imgs}]}
+     · [노출] = 'reviews:coferry:<pid>' items 에 넣음(같은 id 는 한 번만) → 코페리 공홈 '고객 리뷰 모음' 블록이 바로 읽음(게시 불필요)
+     · [숨김] = status 'hidden'. 되돌리기 가능(노출 취소 = reviews 줄에서 뺌)
+     · 둘이 동시에 눌러도 안 깨지게 — 저장 직전 최신 값을 읽고 그 위에 바꾸며, updated_at 이 그 사이 바뀌었으면 다시 읽어 재시도 */
+  :root { --bg: #f3f5f8; --panel: #fff; --line: #e5e7eb; --line2: #d5dae2; --text: #0f172a; --t2: #475569; --t3: #7a8698; --ink: #0f172a;
+    --red: #e11d48; --blue: #4f7fcf; --green: #15803d; --amber: #b45309; --star: #f5a524;
+    --font: Pretendard, -apple-system, BlinkMacSystemFont, 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif }
+  * { box-sizing: border-box }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 var(--font); -webkit-font-smoothing: antialiased }
+  button, input, select { font-family: inherit; font-size: inherit; color: inherit }
+  button { cursor: pointer } [hidden] { display: none !important }
+  :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px }
+  .top { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: #fff; border-bottom: 1px solid var(--line); flex-wrap: wrap }
+  .back { color: var(--t2); text-decoration: none; font-weight: 600; font-size: 13px; white-space: nowrap; padding: 6px 8px; border-radius: 8px } .back:hover { background: var(--bg) }
+  .ttl { font-weight: 800; font-size: 15px; white-space: nowrap }
+  .stamp { font-size: 12px; color: var(--t3); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap } .stamp.bad { color: var(--red); font-weight: 600 }
+  .bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 12px 16px 0 }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; background: #fff }
+  .seg button { height: 34px; padding: 0 12px; border: 0; background: transparent; font-weight: 600; font-size: 13px; color: var(--t2); white-space: nowrap }
+  .seg button + button { border-left: 1px solid var(--line) } .seg button.on { background: var(--ink); color: #fff }
+  .seg b { font-weight: 800; margin-left: 4px }
+  .sel { height: 34px; border: 1px solid var(--line); border-radius: 9px; background: #fff; padding: 0 8px; max-width: 100%; min-width: 0 }
+  .btn { height: 34px; padding: 0 14px; border-radius: 9px; border: 1px solid var(--line); background: #fff; font-weight: 700; font-size: 13px; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 4px }
+  .btn:hover { border-color: var(--line2) } .btn:disabled { opacity: .45; cursor: default }
+  .btn.show { background: var(--green); border-color: var(--green); color: #fff }
+  .btn.hide { background: #fff; color: var(--red); border-color: rgba(225,29,72,.4) }
+  .btn.ghost { border-color: transparent; color: var(--t3); font-weight: 600; padding: 0 8px }
+  #list { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; padding: 12px 16px 40px; align-items: start }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px; min-width: 0 }
+  .card.shown { border-color: rgba(21,128,61,.45) } .card.hidden { opacity: .72 }
+  .head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12.5px; color: var(--t3) }
+  .stars { color: var(--star); letter-spacing: 1px; font-size: 14px } .stars i { color: #d8dde5; font-style: normal }
+  .who { color: var(--t2); font-weight: 600 }
+  .badge { margin-left: auto; font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #fff7ed; color: var(--amber) }
+  .badge.shown { background: #ecfdf3; color: var(--green) } .badge.hidden { background: #fef2f2; color: var(--red) }
+  .prod { display: flex; align-items: center; gap: 8px; text-decoration: none; color: var(--text); font-weight: 600; font-size: 13px; min-width: 0 }
+  .prod img { width: 28px; height: 28px; border-radius: 6px; object-fit: cover; flex: none; background: var(--bg) }
+  .prod span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap } .prod:hover span { text-decoration: underline }
+  .opt { font-size: 12px; color: var(--t3) }
+  .txt { white-space: pre-wrap; word-break: break-word; font-size: 14px; line-height: 1.6 }
+  .txt mark { background: #fde68a; color: inherit; border-radius: 3px; padding: 0 1px }
+  .imgs { display: flex; gap: 6px; flex-wrap: wrap }
+  .imgs button { width: 76px; height: 76px; padding: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--bg) }
+  .imgs img { width: 100%; height: 100%; object-fit: cover; display: block }
+  .acts { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 10px; margin-top: 2px }
+  .acts .btn.show, .acts .btn.hide { flex: 1 }
+  .dec { font-size: 12px; color: var(--t3); flex-basis: 100% }
+  .empty { grid-column: 1 / -1; text-align: center; color: var(--t3); padding: 48px 12px; background: #fff; border: 1px dashed var(--line2); border-radius: 12px }
+  .msg { max-width: 420px; margin: 18vh auto; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 28px 22px; text-align: center; color: var(--t2) }
+  .msg b { display: block; font-size: 16px; color: var(--text); margin-bottom: 6px }
+  .lb { position: fixed; inset: 0; z-index: 60; background: rgba(15,23,42,.88); display: flex; align-items: center; justify-content: center; padding: 16px }
+  .lb img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 6px }
+  .lb button { position: absolute; border: 0; background: rgba(255,255,255,.14); color: #fff; width: 44px; height: 44px; border-radius: 999px; font-size: 20px }
+  .lb .x { top: 12px; right: 12px } .lb .pv { left: 12px; top: 50% } .lb .nx { right: 12px; top: 50% }
+  .lb .cnt { position: absolute; bottom: 14px; left: 0; right: 0; text-align: center; color: #fff; font-size: 13px }
+  .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 70; background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 13px; font-weight: 600; display: flex; gap: 12px; align-items: center; max-width: calc(100vw - 32px) }
+  .toast.err { background: var(--red) }
+  .toast button { border: 0; background: rgba(255,255,255,.18); color: #fff; border-radius: 7px; padding: 4px 10px; font-weight: 700 }
+  @media (max-width: 640px) {
+    .top { padding: 8px 12px; gap: 8px } .bar { padding: 10px 12px 0 }
+    .seg { width: 100% } .seg button { flex: 1; padding: 0 6px }
+    .sel { flex: 1 }
+    #list { grid-template-columns: 1fr; padding: 10px 12px 32px; gap: 10px }
+    .imgs button { width: 30%; height: auto; aspect-ratio: 1 }
+    .acts .btn { height: 42px }
+  }
+</style>
+</head>
+<body>
+<div class="top">
+  <a class="back" href="../">← 오피스</a>
+  <span class="ttl">리뷰 검수 · 코페리</span>
+  <span class="stamp" id="stamp">불러오는 중…</span>
+</div>
+<div id="app" hidden>
+  <div class="bar">
+    <div class="seg" id="seg">
+      <button type="button" data-f="pending">대기<b id="nPending">0</b></button>
+      <button type="button" data-f="shown">노출<b id="nShown">0</b></button>
+      <button type="button" data-f="hidden">숨김<b id="nHidden">0</b></button>
+      <button type="button" data-f="all">전체<b id="nAll">0</b></button>
+    </div>
+    <select class="sel" id="prodSel" aria-label="상품"><option value="">전체 상품</option></select>
+    <button class="btn" id="reload" type="button">새로고침</button>
+  </div>
+  <div id="list"></div>
+</div>
+<div class="msg" id="deny" hidden><b>대표 전용 화면이에요</b>오피스에 관리자 PIN · 대표 이름(전승훈 · 전수빈)으로 들어온 뒤<br>홈 → 관리자 전용 → 리뷰 검수에서 열어 주세요.<br><br><a class="btn" href="../">오피스로</a></div>
+<div class="lb" id="lb" hidden><img id="lbImg" alt=""><button class="x" type="button" data-lb="x" aria-label="닫기">✕</button><button class="pv" type="button" data-lb="-1" aria-label="이전">‹</button><button class="nx" type="button" data-lb="1" aria-label="다음">›</button><div class="cnt" id="lbCnt"></div></div>
+<div class="toast" id="toast" hidden role="status"></div>
+<script>
+(function () {
+  'use strict';
+  const SB_URL = 'https://db.beaduniverse.kr';
+  const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzk2MDg0Mjk1LCJleHAiOjE5NTM3NjQyOTV9.3kjk4GYxudPs3rhPbu2nwjO6fTICYRXCfYgOSMu1b7o';
+  const AUTH_VERSION = '4', MASTER_PIN_VER = '1';
+  const BOSS = ['전승훈', '전수빈'];   // index.html EXEC_ALLOWED 와 같게
+  const BRAND = 'coferry', SX_BRAND = 'kop', SHOP = 'https://coferry.shop';
+  const HOLD_KEY = 'reviews_hold:' + BRAND, REV_KEY = pid => 'reviews:' + BRAND + ':' + pid;
+  const WORDS = /냄새|악취|불량|하자|환불|반품|교환|별로|실망|최악|찢|터졌|벗겨|까짐|올 ?풀/g;   // 글에서 눈에 띄게 (판단은 사람이)
+  const $ = id => document.getElementById(id);
+  const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* noop */ } };
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const ME = () => (lsGet('brightbeed_diary_me') || '').trim();
+  const md = t => { if (!t) return ''; const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  const S = { hold: null, holdAt: '', prods: {}, f: lsGet('rc_f') || 'pending', pid: '', busy: {} };
+
+  /* ── 대표만: 관리자 PIN + 이름 전승훈 · 전수빈 (오피스 execHasAccess 와 같은 판정) ── */
+  function allowed() {
+    return lsGet('brightbeed_unlocked') === '1' && lsGet('brightbeed_role') === 'master' && lsGet('brightbeed_auth_ver') === AUTH_VERSION
+      && lsGet('brightbeed_master_ver') === MASTER_PIN_VER && BOSS.indexOf(ME()) >= 0;
+  }
+
+  let toastT = 0;
+  function toast(msg, err) { const t = $('toast'); t.className = 'toast' + (err ? ' err' : ''); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, err ? 5000 : 2200); }
+
+  /* ── 저장소 ── */
+  const H = x => Object.assign({ apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY, 'Content-Type': 'application/json' }, x || {});
+  async function rest(path, opt) {
+    const o = Object.assign({ cache: 'no-store' }, opt || {}); o.headers = H((opt || {}).headers);
+    const r = await fetch(SB_URL + '/rest/v1/' + path, o);
+    const txt = await r.text(); if (!r.ok) { const e = new Error('HTTP ' + r.status + ' ' + txt.slice(0, 120)); e.status = r.status; throw e; }
+    return txt ? JSON.parse(txt) : null;
+  }
+  async function readKv(key) {
+    const rows = await rest(`app_kv?select=value,updated_at&key=eq.${encodeURIComponent(key)}`);
+    return rows && rows[0] ? { value: rows[0].value || {}, at: rows[0].updated_at } : null;
+  }
+  /* 바꿔 쓰기 — 읽은 뒤 그 줄이 그대로일 때만 (updated_at 비교). 줄이 없으면 새로 넣기. 남이 먼저 바꿨으면 false */
+  async function casKv(key, cur, value) {
+    const now = new Date().toISOString(), by = '리뷰 검수 ' + ME();
+    if (!cur) {
+      try { await rest('app_kv', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ key, value, updated_by: by }) }); return true; }
+      catch (e) { if (e.status === 409) return false; throw e; }
+    }
+    const rows = await rest(`app_kv?key=eq.${encodeURIComponent(key)}&updated_at=eq.${encodeURIComponent(cur.at)}`,
+      { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ value, updated_by: by, updated_at: now }) });
+    return Array.isArray(rows) && rows.length > 0;
+  }
+  async function update(key, fn) {   // fn(value 또는 null) → 새 value (undefined 면 안 씀)
+    for (let i = 0; i < 6; i++) {
+      const cur = await readKv(key);
+      const next = fn(cur ? JSON.parse(JSON.stringify(cur.value)) : null);
+      if (next === undefined) return cur && cur.value;
+      if (await casKv(key, cur, next)) return next;
+      await new Promise(r => setTimeout(r, 150 + Math.random() * 350));
+    }
+    throw new Error('다른 분이 동시에 바꾸는 중이에요 — 잠시 뒤 다시 눌러 주세요');
+  }
+
+  /* 공홈 리뷰 줄 정리 — 별점 높은 순 · 사진 있는 순 · 날짜 최신순, 개수 · 평균 다시 */
+  const pub = r => ({ id: r.id, star: r.star, user: r.user, date: r.date, opt: r.opt || '', text: r.text || '', imgs: Array.isArray(r.imgs) ? r.imgs : [] });
+  function tidy(v, pid) {
+    v = v || {}; const items = Array.isArray(v.items) ? v.items : [];
+    items.sort((a, b) => (+b.star || 0) - (+a.star || 0) || ((b.imgs || []).length > 0) - ((a.imgs || []).length > 0) || String(b.date || '').localeCompare(String(a.date || '')));
+    const n = items.length, sum = items.reduce((s, x) => s + (+x.star || 0), 0);
+    return Object.assign({}, v, { product_id: v.product_id || pid, items, count: n, avg: n ? Math.round(sum / n * 10) / 10 : 0, updated_at: new Date().toISOString() });
+  }
+
+  /* ── 노출 · 숨김 · 대기로 ── */
+  async function decide(id, to) {
+    if (S.busy[id]) return; S.busy[id] = 1; paint();
+    try {
+      const fresh = await readKv(HOLD_KEY); const it = fresh && (fresh.value.items || []).find(x => x.id === id);
+      if (!it) throw new Error('대기 목록에서 이 리뷰를 못 찾았어요 (새로고침)');
+      const pid = it.pid;
+      // 1) 공홈 줄 먼저 (같은 id 는 한 번만 · 빼기는 있을 때만)
+      if (to === 'shown') {
+        await update(REV_KEY(pid), v => { v = v || { product_id: pid, items: [] }; v.items = Array.isArray(v.items) ? v.items : []; if (v.items.some(x => x.id === id)) return undefined; v.items.push(pub(it)); return tidy(v, pid); });
+      } else {
+        await update(REV_KEY(pid), v => { if (!v || !Array.isArray(v.items) || !v.items.some(x => x.id === id)) return undefined; v.items = v.items.filter(x => x.id !== id); return tidy(v, pid); });
+      }
+      // 2) 대기 목록 상태
+      const now = new Date().toISOString();
+      const nv = await update(HOLD_KEY, v => {
+        if (!v || !Array.isArray(v.items)) return undefined; const x = v.items.find(y => y.id === id); if (!x) return undefined;
+        x.status = to;
+        if (to === 'pending') { delete x.decided_by; delete x.decided_at; } else { x.decided_by = ME(); x.decided_at = now; }
+        v.updated_at = now; return v;
+      });
+      if (nv) S.hold = nv;
+      toast(to === 'shown' ? '공홈에 노출했어요' : to === 'hidden' ? '숨겼어요' : '대기로 돌렸어요');
+    } catch (e) { toast('저장 못 했어요 — ' + e.message, true); await load().catch(() => {}); }
+    delete S.busy[id]; paint();
+  }
+
+  /* ── 상품 이름 (맥미니 프록시 /sx/pro-stock — 못 읽으면 링크만) ── */
+  function pin() { for (const w of [window.parent !== window ? window.parent : null, window.opener]) { try { if (w && typeof w.ghPin === 'function') return w.ghPin(); } catch (e) { /* 다른 출처 */ } } return '0017'; }
+  async function loadProducts() {
+    try {
+      const t = await fetch('https://raw.githubusercontent.com/j65209/beaduniverse/main/tunnel.json?cb=' + Date.now(), { cache: 'no-store' }).then(r => r.json());
+      const base = String(t.url || '').replace(/\/$/, '');
+      const r = await fetch(base + '/sx/pro-stock?brand=' + SX_BRAND, { headers: { 'X-Brightbeed-PIN': pin(), Accept: 'application/json' }, cache: 'no-store' });
+      const j = await r.json(); if (!r.ok || !j.ok) return;
+      (j.products || []).forEach(x => { const p = { name: String(x.name || ''), thumb: String(x.thumb || ''), slug: String(x.slug || '') }; if (x.id) S.prods[String(x.id).toUpperCase()] = p; if (x.slug) S.prods[String(x.slug).toUpperCase()] = p; });
+      paint();
+    } catch (e) { /* 이름 없이 링크만 */ }
+  }
+  const prodOf = pid => S.prods[String(pid || '').toUpperCase()] || null;
+  const prodName = pid => { const p = prodOf(pid); return p && p.name ? p.name : pid; };
+
+  /* ── 그리기 ── */
+  const stars = n => { n = Math.max(0, Math.min(5, Math.round(+n || 0))); return '★'.repeat(n) + '<i>' + '★'.repeat(5 - n) + '</i>'; };
+  const hl = s => esc(s).replace(WORDS, m => '<mark>' + m + '</mark>');
+  function card(r) {
+    const st = r.status || 'pending', p = prodOf(r.pid), busy = !!S.busy[r.id];
+    const url = SHOP + '/products/' + encodeURIComponent(String(r.pid || '').toLowerCase());
+    const acts = st === 'pending'
+      ? `<button class="btn show" data-act="shown" ${busy ? 'disabled' : ''}>노출</button><button class="btn hide" data-act="hidden" ${busy ? 'disabled' : ''}>숨김</button>`
+      : st === 'shown'
+        ? `<button class="btn hide" data-act="hidden" ${busy ? 'disabled' : ''}>노출 취소 → 숨김</button><button class="btn ghost" data-act="pending" ${busy ? 'disabled' : ''}>대기로</button>`
+        : `<button class="btn show" data-act="shown" ${busy ? 'disabled' : ''}>노출로 바꾸기</button><button class="btn ghost" data-act="pending" ${busy ? 'disabled' : ''}>대기로</button>`;
+    return `<div class="card ${st}" data-id="${esc(r.id)}">
+      <div class="head"><span class="stars">${stars(r.star)}</span><span class="who">${esc(r.user)}</span><span>${esc(r.date)}</span><span class="badge ${st}">${st === 'shown' ? '노출 중' : st === 'hidden' ? '숨김' : '대기'}</span></div>
+      <a class="prod" href="${esc(url)}" target="_blank" rel="noopener">${p && p.thumb ? `<img src="${esc(p.thumb)}" alt="" loading="lazy">` : ''}<span>${esc(prodName(r.pid))} ↗</span></a>
+      ${r.opt ? `<div class="opt">옵션 · ${esc(r.opt)}</div>` : ''}
+      <div class="txt">${hl(r.text)}</div>
+      ${(r.imgs || []).length ? `<div class="imgs">${r.imgs.map((u, i) => `<button type="button" data-img="${i}"><img src="${esc(u)}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}
+      <div class="acts">${acts}${busy ? '<span class="dec">저장 중…</span>' : r.decided_by ? `<span class="dec">${esc(r.decided_by)} · ${md(r.decided_at)}</span>` : ''}</div>
+    </div>`;
+  }
+  function paint() {
+    const items = (S.hold && S.hold.items) || [];
+    const c = { pending: 0, shown: 0, hidden: 0 }; items.forEach(x => { c[x.status || 'pending'] = (c[x.status || 'pending'] || 0) + 1; });
+    $('nPending').textContent = c.pending; $('nShown').textContent = c.shown; $('nHidden').textContent = c.hidden; $('nAll').textContent = items.length;
+    [...$('seg').children].forEach(b => b.classList.toggle('on', b.dataset.f === S.f));
+    // 상품 고르기 (대기 많은 순)
+    const per = {}; items.forEach(x => { per[x.pid] = per[x.pid] || { n: 0, p: 0 }; per[x.pid].n++; if ((x.status || 'pending') === 'pending') per[x.pid].p++; });
+    const opts = Object.keys(per).sort((a, b) => per[b].p - per[a].p || per[b].n - per[a].n);
+    if (S.pid && !per[S.pid]) S.pid = '';
+    $('prodSel').innerHTML = '<option value="">전체 상품</option>' + opts.map(k => `<option value="${esc(k)}"${k === S.pid ? ' selected' : ''}>${esc(prodName(k))} (${per[k].p ? '대기 ' + per[k].p + ' · ' : ''}${per[k].n})</option>`).join('');
+    let L = items.filter(x => (S.f === 'all' || (x.status || 'pending') === S.f) && (!S.pid || x.pid === S.pid));
+    L = L.slice().sort((a, b) => String(b.decided_at || '').localeCompare(String(a.decided_at || '')) || String(b.date || '').localeCompare(String(a.date || '')));
+    const emp = { pending: '대기 중인 리뷰가 없어요 👍', shown: '노출한 리뷰가 없어요', hidden: '숨긴 리뷰가 없어요', all: '리뷰가 없어요' }[S.f];
+    $('list').innerHTML = L.map(card).join('') || `<div class="empty">${emp}</div>`;
+    $('stamp').className = 'stamp'; $('stamp').textContent = `대기 ${c.pending} · 노출 ${c.shown} · 숨김 ${c.hidden}` + (S.holdAt ? ' · ' + md(S.holdAt) + ' 갱신' : '');
+  }
+
+  /* ── 사진 크게 ── */
+  const LB = { imgs: [], i: 0 };
+  function lbShow() { $('lbImg').src = LB.imgs[LB.i] || ''; $('lbCnt').textContent = LB.imgs.length > 1 ? `${LB.i + 1} / ${LB.imgs.length}` : ''; $('lb').querySelector('.pv').hidden = $('lb').querySelector('.nx').hidden = LB.imgs.length < 2; $('lb').hidden = false; }
+  $('lb').addEventListener('click', e => { const b = e.target.closest('[data-lb]'); if (b && b.dataset.lb !== 'x') { LB.i = (LB.i + +b.dataset.lb + LB.imgs.length) % LB.imgs.length; lbShow(); return; } if (b || e.target === $('lb')) $('lb').hidden = true; });
+  document.addEventListener('keydown', e => { if ($('lb').hidden) return; if (e.key === 'Escape') $('lb').hidden = true; else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { LB.i = (LB.i + (e.key === 'ArrowLeft' ? -1 : 1) + LB.imgs.length) % LB.imgs.length; lbShow(); } });
+
+  $('list').addEventListener('click', e => {
+    const cd = e.target.closest('.card'); if (!cd) return; const r = ((S.hold && S.hold.items) || []).find(x => x.id === cd.dataset.id); if (!r) return;
+    const im = e.target.closest('[data-img]'); if (im) { LB.imgs = r.imgs || []; LB.i = +im.dataset.img; lbShow(); return; }
+    const b = e.target.closest('[data-act]'); if (b && !b.disabled) decide(r.id, b.dataset.act);
+  });
+  $('seg').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (!b) return; S.f = b.dataset.f; lsSet('rc_f', S.f); paint(); });
+  $('prodSel').addEventListener('change', e => { S.pid = e.target.value; paint(); });
+  $('reload').addEventListener('click', () => load().then(paint).catch(err => toast('못 불러왔어요 — ' + err.message, true)));
+
+  async function load() { const h = await readKv(HOLD_KEY); S.hold = h ? h.value : { items: [] }; S.holdAt = h ? h.at : ''; }
+  async function start() {
+    try { await load(); } catch (e) {
+      $('stamp').className = 'stamp bad'; $('stamp').innerHTML = '자료를 못 불러왔어요 — ' + esc(e.message) + ' <button class="btn" id="retry" type="button">다시</button>'; $('retry').onclick = () => { $('stamp').textContent = '불러오는 중…'; start(); }; return;
+    }
+    $('app').hidden = false; paint(); loadProducts();
+    const live = () => { if (!window.OfficeLive || live.on) return; live.on = true; OfficeLive.on(['app_kv'], async () => { if (Object.keys(S.busy).length) return; try { await load(); paint(); } catch (e) { /* 다음에 */ } }); };
+    live(); setTimeout(live, 1500);
+  }
+  if (allowed()) start();
+  else { $('stamp').textContent = ''; $('deny').hidden = false; }
+})();
+</script>
+<script src="../office-live.js?v=1201b" defer></script>
+</body>
+</html>

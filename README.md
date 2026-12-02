@@ -611,3 +611,15 @@ CS 직원이 매일 적는 구글시트 **비드유니버스 VOC**(링크 보기
 | 공홈 | 식스샵 6A 블록메이커 블록 **'6A 스타일링 피드 (오피스 연동)'** 이 app_kv 를 공개 키로 바로 읽음(숨김 · 지운 글 · 사진 없는 글 빼고). `6ashop.kr/styling` 페이지 = 전체 모음 + 상품별 걸러보기, 상품 상세 페이지(상품 필수 정보 바로 아래 섹션) = 그 상품 것만(없으면 안 보임). 누르면 크게 보기(여러 장 넘기기 · 상품 보기). 열려 있으면 1분마다 새 글 확인 |
 - **12-01 저녁 레이아웃** (사장님 "제품별로 나누지 말고 애니메이션 없애고 · 데스크탑 4열 · 모바일 2열 자유배치 · 업무용 툴에서 레이아웃 수정" · "메인 베스트세트와 전광판 사이 2열 4줄, 모바일 기준" · "메인 이미지 누르면 스타일링탭으로"): 화면 위 **'레이아웃'** 탭 = 사진 고르기(상품별) · 모바일 2열 캔버스(끌어서 순서, ←→, 가로2 · 세로2, ✕) · PC 4열 미리보기 · '메인 화면은 여기까지' 빨간 선. 저장 app_kv **`styling_layout:6a`** `{cells:[{k: 글 key, img, w, h}]}` (글 키 `styling:6a:*` 와 이름을 일부러 다르게 — 글 목록에 안 섞이게). 비어 있으면 올린 순서대로 1칸씩.
   공홈 블록 mode: `all` = /styling (레이아웃 그대로 PC 4열 · 모바일 2열, 누르면 그 상품) · `home` = 메인 '스타일링 (메인)' 섹션(전광판 다음 · BEST SET 앞, 모바일 2열 기준 위 4줄 = CSS grid dense 와 같은 계산 pack(), 누르면 /styling) · `product` = 상품 상세 슬라이드. 칸 높이는 container query(100cqw)로 4:5.
+
+## 27. 리뷰 검수 (`reviewcheck/`) — 관리자 전용
+
+2026-12-02 사장님 "리뷰중에 노출할지말지 정할거는 관리자 탭에 하나 만들어서 수빈이나 내가 수락하면 노출해주고".
+
+| 항목 | 내용 |
+|---|---|
+| 여는 곳 | 홈 **관리자 전용** 폴더 **리뷰 검수** (`#reviewcheck`) · `beaduniverse.kr/office/reviewcheck/` — **관리자 PIN + 전승훈 · 전수빈만** (execHasAccess — 카드 reviewCheckCard · TOOL_PAGES access · VIEW_GATES, 페이지도 혼자 열면 같은 판정) |
+| 대기 | 오피스 저장소 app_kv **`reviews_hold:coferry`** `{items:[{pid, status, id, star, user, date, opt, text, imgs}], deleted, updated_at}` — 코페리 공홈 리뷰 모음을 만들 때 걸러 둔 것('냄새' 같은 말). 카드 = 사진 · 별점 · 글 전문(걸린 말 노란 표시) · 옵션 · 날짜 · 상품(프록시 `/sx/pro-stock?brand=kop` 이름, 못 읽으면 ID) → `coferry.shop/products/<id>` |
+| [노출] | `reviews:coferry:<pid>` items 에 넣음(같은 id 는 한 번만) → 별점 높은 순 · 사진 있는 순 · 날짜 최신순, count · avg 다시. 공홈 '고객 리뷰 모음' 블록이 바로 읽음(게시 불필요). 대기 쪽 status `shown` + decided_by · decided_at |
+| [숨김] · 되돌리기 | status `hidden`. 노출 ↔ 숨김 · 대기로 되돌리기 가능 — 노출을 거두면 reviews 줄에서 뺌 |
+| 동시에 누를 때 | 쓰기 직전 최신 값을 다시 읽고, PATCH 는 `updated_at` 이 읽은 그대로일 때만(아니면 다시 읽어 재시도, 6번). 공홈 줄 먼저 → 대기 줄 순서라 중간에 끊겨도 다시 누르면 맞춰짐 |
