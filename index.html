@@ -5364,6 +5364,27 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
   #viewCs.cs-acc #csReqBox,#viewCs.cs-acc #pkBoxCs,#viewCs.cs-acc #rsBoxCs,#viewCs.cs-acc #csDesk,#viewCs.cs-acc #vocEmbed{display:none!important}
   #csVtabAcc small.hot{color:#c0392b;font-weight:800}
   @media (max-width:720px){ .cs-vtabs button small{display:none} }
+  /* 휴대폰 탭 (12-03) — 채팅 | 처리할 일 | CS 도구 | VOC | 사고접수. 옆으로 밀지 않게 다섯 칸 고르게. PC(901px~)는 예전 그대로 */
+  .cs-vt-m{display:none}
+  .cs-todo-empty{display:none}
+  #csVtabTodoN{font-style:normal;font-size:11px;font-weight:800;color:#fff;background:#c0392b;border-radius:999px;padding:1px 6px;margin-left:4px;vertical-align:1px}
+  @media (max-width:900px){
+    .cs-vt-pc{display:none}
+    .cs-vtabs .cs-vt-m,.cs-vtabs button .cs-vt-m{display:inline}
+    .cs-vtabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px}
+    .cs-vtabs button{padding:10px 2px;font-size:13px;text-align:center;white-space:nowrap;border-radius:0}
+    /* 채팅 탭 = 채팅만 (CS 도구 · 처리 요청 · 재배송 표는 각자 탭으로) */
+    #viewCs:not(.cs-todo):not(.cs-tool):not(.cs-voc):not(.cs-acc) #csReqBox,
+    #viewCs:not(.cs-todo):not(.cs-tool):not(.cs-voc):not(.cs-acc) #pkBoxCs,
+    #viewCs:not(.cs-todo):not(.cs-tool):not(.cs-voc):not(.cs-acc) #rsBoxCs,
+    #viewCs:not(.cs-todo):not(.cs-tool):not(.cs-voc):not(.cs-acc) #csTools{display:none!important}
+    #viewCs.cs-todo #csDesk,#viewCs.cs-todo #vocEmbed{display:none!important}
+    #viewCs.cs-tool #csReqBox,#viewCs.cs-tool #pkBoxCs,#viewCs.cs-tool #rsBoxCs,#viewCs.cs-tool #kkoBox,#viewCs.cs-tool #vocEmbed{display:none!important}
+    #viewCs.cs-tool #csTools{margin-top:0}
+    #viewCs .view-title-sub{display:none}
+    .cs-todo-empty{padding:28px 12px;text-align:center;color:#6b7580;font-size:13.5px}
+    #viewCs.cs-todo .cs-todo-empty.on{display:block}
+  }
   /* 높이 — 화면 높이 거의 다 (11-20 사장님 "voc 전산 세로 길이 조금 더 늘려줘": 예전 화면 − 84px · 최대 900px → 화면 − 24px · 최대 1400px) */
   .voc-embed{position:relative;height:min(1400px,calc(100vh - 24px));height:min(1400px,calc(100dvh - 24px));min-height:640px;margin:0 0 28px;border:1px solid var(--line-2);border-radius:14px;overflow:hidden;background:#f3f5f8;box-shadow:0 1px 3px rgba(15,23,42,.06)}
   .voc-embed iframe{position:relative;z-index:1;display:block;width:100%;height:100%;border:0;background:transparent}
@@ -14954,10 +14975,14 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
     <!-- CS 에이전트 멈춤 띠 (2026-11-30 사장님 "cs 에이전트 멈춤은 cs탭에 만약 멈추면 띄워줘. 탭에 바로 보이게") — kkoRender 가 채움, 멀쩡하면 숨김 -->
     <div class="cs-stop" id="csAgentStop" role="alert" hidden></div>
     <div class="cs-vtabs" role="tablist" aria-label="CS팀 화면">
-      <button type="button" role="tab" id="csVtabKko" aria-selected="true" onclick="csVTab('kko')">카카오톡 상담</button>
-      <button type="button" role="tab" id="csVtabVoc" aria-selected="false" tabindex="-1" onclick="csVTab('voc')">VOC 전산<small>반품 · 교환 · 문의 · 리뷰 · 개선 요청</small></button>
+      <!-- 휴대폰 탭 (2026-12-03 사장님 "씨에스팀 들어가니까 너무 정신없다. 탭으로 좀 분류" · "모바일에서 봤을땐 채팅창을 최상단에") —
+           휴대폰(≤900px)에선 카카오톡 탭 = 채팅만 맨 위, 처리 요청 · 자동수거 · 재배송 표 = '처리할 일', 주문 찾기 · 택배 접수 = 'CS 도구'. PC 는 그대로 -->
+      <button type="button" role="tab" id="csVtabKko" aria-selected="true" onclick="csVTab('kko')"><span class="cs-vt-pc">카카오톡 상담</span><span class="cs-vt-m">채팅</span></button>
+      <button type="button" role="tab" id="csVtabTodo" class="cs-vt-m" aria-selected="false" tabindex="-1" onclick="csVTab('todo')">처리할 일<em id="csVtabTodoN" hidden></em></button>
+      <button type="button" role="tab" id="csVtabTool" class="cs-vt-m" aria-selected="false" tabindex="-1" onclick="csVTab('tool')">CS 도구</button>
+      <button type="button" role="tab" id="csVtabVoc" aria-selected="false" tabindex="-1" onclick="csVTab('voc')">VOC<span class="cs-vt-pc"> 전산</span><small>반품 · 교환 · 문의 · 리뷰 · 개선 요청</small></button>
       <!-- 사고접수 내역 (2026-11-30 사장님 "사고접수내역 탭을 voc 전산 옆에 넣어주고 … 탭 만들어서 이중배송을 막으려고") — accident.js 보드(#acBoxCs)를 이 탭으로 옮김 -->
-      <button type="button" role="tab" id="csVtabAcc" aria-selected="false" tabindex="-1" onclick="csVTab('acc')">사고접수 내역<small id="csVtabAccSub">분실 · 재배송 · 이중 배송</small></button>
+      <button type="button" role="tab" id="csVtabAcc" aria-selected="false" tabindex="-1" onclick="csVTab('acc')">사고접수<span class="cs-vt-pc"> 내역</span><small id="csVtabAccSub">분실 · 재배송 · 이중 배송</small></button>
     </div>
     <!-- 처리 요청 (2026-12-02 사장님 "하단 대화창 저거 지우고 그냥 요청건을 다 띄워서 완료되면 지우면서 해결하게 하자") — cs-inbox.js. 직원 호출 · 반품 완료 처리 · 카톡 처리할 일 · 수거, 희선님 · 대표 두 분만 -->
     <section id="csReqBox" aria-label="처리 요청" hidden></section>
@@ -14965,6 +14990,7 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
     <!-- 자동수거 필요 — 재배송 표에서 따로 뺌, 사고접수 밑 (2026-11-27 사장님) — reship.js pickView. 건이 없으면 숨김 -->
     <section class="rs-card" id="pkBoxCs" aria-label="자동수거 필요" hidden></section>
     <section class="rs-card" id="rsBoxCs" aria-label="오늘 나갈 재배송 · 교환 · 불량"></section>
+    <div class="cs-todo-empty" id="csTodoEmpty">지금 처리할 일이 없어요</div>
     <div class="cs-desk" id="csDesk">
     <section class="kko-card" id="kkoBox" aria-label="카카오톡 상담">
       <div class="kko-head">
@@ -20737,6 +20763,7 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
   function csTool(t, quiet){
     const CS_TOOLS=['order','wbl','list','one','file','set'];
     if(!CS_TOOLS.includes(t)) t='order';
+    if(!quiet && window.csIsMob && window.csIsMob() && window.csVTab && !document.getElementById('viewCs')?.classList.contains('cs-tool')) window.csVTab('tool');   // 휴대폰: 재배송 표 [CJ 접수] 등 → CS 도구 탭 (12-03)
     const find=t==='order' || t==='wbl';
     document.querySelectorAll('#csTools .cs-tools-tabs button').forEach(b=>{ const on=b.dataset.t===t; b.setAttribute('aria-selected',String(on)); b.tabIndex=on ? 0 : -1; });
     const fp=document.getElementById('csTFind'); if(fp) fp.hidden=!find;
@@ -25219,11 +25246,28 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
     try{ if(typeof csiOnEnter==='function') csiOnEnter(); }catch(e){ console.warn('CS 이슈 분석', e); }
     try{ const box=document.getElementById('vocEmbed'); if(box && typeof _vocMount==='function') _vocMount(box); }catch(e){ console.warn('VOC 전산', e); }
   }
+  /* 휴대폰(≤900px) 탭 '처리할 일' · 'CS 도구' (12-03). PC 로 넓어지면 카카오톡 탭으로 되돌림 */
+  const _csMobQ=window.matchMedia ? window.matchMedia('(max-width:900px)') : null;
+  function csIsMob(){ return !!(_csMobQ && _csMobQ.matches); }
+  window.csIsMob=csIsMob;
+  function csTodoCount(){
+    const req=document.getElementById('csReqBox'), pk=document.getElementById('pkBoxCs'), rs=document.getElementById('rsBoxCs');
+    const vis=el=>!!(el && !el.hidden && el.textContent.trim());
+    let n=0; if(vis(req)) n+=req.querySelectorAll('.cq-row:not(.gone)').length;
+    const b=document.getElementById('csVtabTodoN'); if(b){ b.hidden=!n; b.textContent=n>99 ? '99+' : String(n); }
+    const em=document.getElementById('csTodoEmpty'); if(em) em.classList.toggle('on', !vis(req) && !vis(pk) && !vis(rs));
+  }
+  try{ const mo=new MutationObserver(()=>{ clearTimeout(csTodoCount._t); csTodoCount._t=setTimeout(csTodoCount,200); });
+    ['csReqBox','pkBoxCs','rsBoxCs'].forEach(id=>{ const el=document.getElementById(id); if(el) mo.observe(el,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']}); }); }catch(e){ }
+  if(_csMobQ){ const f=()=>{ if(!csIsMob() && (_csTab==='todo' || _csTab==='tool')) csVTab('kko'); }; try{ _csMobQ.addEventListener('change',f); }catch(e){ try{ _csMobQ.addListener(f); }catch(_){ } } }
   function csVTab(t){
-    _csTab=t==='voc' || t==='acc' ? t : 'kko';
-    const v=document.getElementById('viewCs'); if(v){ v.classList.toggle('cs-voc', _csTab==='voc'); v.classList.toggle('cs-acc', _csTab==='acc'); }
+    const _prev=_csTab; _csTab=['voc','acc','todo','tool'].includes(t) ? t : 'kko';
+    if((_csTab==='todo' || _csTab==='tool') && !csIsMob()) _csTab='kko';
+    const v=document.getElementById('viewCs'); if(v){ ['voc','acc','todo','tool'].forEach(k=>v.classList.toggle('cs-'+k, _csTab===k)); }
     if(_csTab==='acc' && window.Accident) window.Accident.load(true);
-    [['csVtabKko','kko'],['csVtabVoc','voc'],['csVtabAcc','acc']].forEach(([id,k])=>{ const b=document.getElementById(id); if(b){ b.setAttribute('aria-selected', String(_csTab===k)); b.tabIndex=_csTab===k ? 0 : -1; } });
+    if(_csTab==='todo') csTodoCount();
+    if(csIsMob() && _prev!==_csTab) try{ const tb=document.querySelector('#viewCs .cs-vtabs'); if(tb && tb.getBoundingClientRect().top<0) tb.scrollIntoView({block:'start'}); }catch(e){ }
+    [['csVtabKko','kko'],['csVtabTodo','todo'],['csVtabTool','tool'],['csVtabVoc','voc'],['csVtabAcc','acc']].forEach(([id,k])=>{ const b=document.getElementById(id); if(b){ b.setAttribute('aria-selected', String(_csTab===k)); b.tabIndex=_csTab===k ? 0 : -1; } });
     if(_csTab==='voc') csVocEnter();
   }
   window.csVTab=csVTab;
