@@ -37798,8 +37798,10 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
       d.orders.filter(o => Array.isArray(o.items) && o.items.length > 0)
         .forEach(o=>orders.push({...o, _brand:b.key, _brandLabel:b.label, _brandShort:b.short}));
     });
-    // 두 계정을 섞어 최근 신청서가 위로 (날짜가 같으면 계정별 원래 순서 유지)
-    orders.sort((a,b)=>String(b.order_date||'').localeCompare(String(a.order_date||'')));
+    // 신청서번호(YYYYMMDD+일련번호) 큰 순 = 최근 신청서가 위 — 같은 날 두 계정이 섞여도 번호 순서대로 (2026-12-02 사장님 "신청서번호대로 정리해야지")
+    // 번호가 같으면(두 계정이 우연히 같은 번호) 브라이트비드 → 샤인비드 순으로 붙여 둔다
+    const _ordKey=o=>String(o.ord_no||'').replace(/\D/g,'').padStart(16,'0');
+    orders.sort((a,b)=>_ordKey(b).localeCompare(_ordKey(a)) || String(b.order_date||'').localeCompare(String(a.order_date||'')) || String(a._brand).localeCompare(String(b._brand)));
     setTimeout(()=>{ if(window.PoList) window.PoList.warm(); }, 3000);   // 발주 상품 리스트 숫자 · '이전 N회' (po-list.js)
     // 갱신 시각 · 오류는 두 계정 중 더 늦게 받은 쪽 기준, 오류는 어느 계정이든 있으면 표시
     const fetchedAt=Math.max(0,...got.filter(Boolean).map(d=>d.fetched_at||0));
