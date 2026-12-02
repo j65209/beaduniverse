@@ -155,7 +155,7 @@ const rid = () => (window.crypto && crypto.randomUUID ? crypto.randomUUID() : Da
 const KIND = {staff: ['직원 답 확인', '직원이 실제로 한 답이 기준과 달라요'], fix: ['수정 필요', '답이 아쉽거나 틀렸어요'], learn: ['학습 필요', '답을 몰라 직원을 불렀어요'], new: ['처음 보는 시나리오', '예상 질문에 없던 문의예요'], say: ['새로 말하기', '고객 문의와 상관없이 기준을 말해 주세요']};
 const BR = {all: '모든 브랜드', kop: '코페리', apt: '아페티', koz: '코즈미', '6a': '식스에이', yar: '야르', akoi: '아코이하우스', pp: '프로덕트피알'};
 const ACT = {answer: '바로 답', ask: '정보를 물음', todo: '답하고 처리할 일로', staff: '직원을 부름'};
-const WHO = {staff: '직원', ai: '카나나', bot: '자동응답'};
+const WHO = {staff: '직원', agent: '에이전트', ai: '카나나', bot: '자동응답'};
 const FV = {text: '답을 고쳤어요', ok: '이대로 맞아요', staff: '직원이 맡아요', drop: '볼 필요 없음'};
 const S = {cl: [], clT: 0, d: null, err: '', book: null, bookErr: '', links: null, linkErr: '', tab: 'todo', f: 'all', brand: '', q: '', cur: '', b2: '', q2: '', sub: 'qa', open: new Set(), rows: new Map(), edits: new Map(), out: ls(OUT) || [], sending: false, wait: 0, tm: 0};
 
@@ -294,7 +294,7 @@ function pick(key, user) {
   let day = '', html = '';
   const ctx = x.ctx || []; let lastC = -1; ctx.forEach((l, i) => { if (/\] 고객:/.test(l)) lastC = i; });
   ctx.forEach((l, i) => {
-    const g = /^\[(\d{4})-(\d\d)-(\d\d) (\d\d:\d\d)\] (고객|직원|카나나|자동응답): ([\s\S]*)$/.exec(l); if (!g) return;
+    const g = /^\[(\d{4})-(\d\d)-(\d\d) (\d\d:\d\d)\] (고객|직원|에이전트|카나나|자동응답):([\s\S]*)$/.exec(l); if (!g) return;
     const dd = `${+g[2]}월 ${+g[3]}일`; if (dd !== day) { day = dd; html += `<div class="day">${dd}</div>`; }
     const mine = g[5] !== '고객', ph = g[6] === '(사진 · 파일)';
     html += `<div class="msg${mine ? ' me' : ''}${mine && g[5] !== '직원' ? ' auto' : ''}${i === lastC ? ' ask' : ''}${ph ? ' ph' : ''}"><div class="b">${E(ph ? '사진 · 파일' : g[6])}</div><div class="w">${mine ? `<span>${g[5]}</span>` : ''}<span>${g[4]}</span></div></div>`;
