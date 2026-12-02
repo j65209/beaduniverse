@@ -1741,7 +1741,7 @@
         for (let p = c0; p <= c1; p++) { const top = cell(r0, p); if (top && top.t && !top.img) for (let r = r0 + 1; r <= r1; r++) { const c = cell(r, p); if (c && !c.t && !c.img && !c.cb) c.mgt = top.t; } }
       });
     }
-    return {cols, rows: mrows, fRows: 0, fCols: 0, sig: String(info.rows_ver || ''), cut: 0, masked: +info.masked || 0};
+    return {cols, rows: mrows, fRows: 0, fCols: 0, sig: String(info.rows_ver || ''), cut: 0, masked: +info.masked || 0, imgCol};
   }
   /* ── 개인정보 가리기 — 날짜별 주문 원본 탭(코페리11.19 · 야르11.19 …)의 주문자 이름 등. 머리글(위 6줄 안) 이름으로 칸을 찾는다 ── */
   const PII = [
@@ -3589,6 +3589,7 @@
     c.t = s;
     c.href = /^https?:\/\/\S+$/i.test(s) ? s : '';
     if (c.img) c.img = c.href;   // 사진 주소 칸 — 새 주소면 새 사진, 주소가 아니면 글 칸으로
+    else if (c.href && model && model.imgCol && model.imgCol[c.p] && IMG_URL_RE.test(c.href)) c.img = c.href;   // 빈 사진 칸에 사진 주소가 새로 들어온 경우 (2026-12-02 식스에이 발주리스트 Cone Guyeong — 함수로 넣은 주소가 글자로만 보이던 것)
   }
   // 줄 자료가 바뀌었을 때 다시 그리기 — 지금 보는 탭만, 손으로 넘기는 중이면 멈춘 뒤 (softRender)
   function rerender(gid) {
