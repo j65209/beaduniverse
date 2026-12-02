@@ -6175,6 +6175,7 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
   .sub-module.m-seeding {--m-color:#e11d48;--m-border:rgba(225,29,72,.42)}
   .sub-module.m-seeding .sub-module-tag{color:#be123c;border-color:rgba(225,29,72,.5);border-style:solid}
   .sub-module.m-feed {--m-color:#c026d3;--m-border:rgba(192,38,211,.42)}
+  .sub-module.m-igpost {--m-color:#64748b;--m-border:rgba(100,116,139,.42)}
   .sub-module.m-feed .sub-module-tag{color:#a21caf;border-color:rgba(192,38,211,.5);border-style:solid}
   .sub-module.m-review {--m-color:#475569;--m-border:rgba(71,85,105,.42)}
   .sub-module.m-badreview {--m-color:#be123c;--m-border:rgba(190,18,60,.38)}
@@ -13998,6 +13999,12 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
           <div class="sub-module-title">인스타 피드 시뮬레이터</div>
           <div class="sub-module-sub">새 사진 넣은 피드 미리보기</div>
         </div>
+        <!-- 인스타 업로드 = igpost/ (2026-12-02 — 전 브랜드 피드 · 스토리 · 릴스 바로/예약 게시, 함수 ig-post · 표 ig_post_queue, 전 직원) -->
+        <div class="sub-module m-igpost" onclick="openToolPage('igpost')">
+          <div class="sub-module-icon">📤</div>
+          <div class="sub-module-title">인스타 업로드</div>
+          <div class="sub-module-sub">피드 · 스토리 · 릴스 예약 게시</div>
+        </div>
         <div class="sub-module m-badge" onclick="triggerBadge()">
           <div class="sub-module-icon">🏷️</div>
           <div class="sub-module-title">이미지 배지 합성</div>
@@ -17391,6 +17398,7 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
   <div class="view view-tool" id="viewErp" hidden></div>
   <div class="view view-tool" id="viewSeeding" hidden></div>
   <div class="view view-tool" id="viewFeed" hidden></div>
+  <div class="view view-tool" id="viewIgpost" hidden></div>
   <div class="view view-tool" id="viewAdlib" hidden></div>
   <div class="view view-tool" id="viewSsad" hidden></div>
   <div class="view view-tool" id="viewReview" hidden></div>
@@ -24943,7 +24951,7 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
 
   /* ===== 뷰 전환 + 브라우저 history 연동 (좌측 엣지 스와이프 = 뒤로가기) ===== */
   const VIEW_IDS=['viewHome','viewHr','viewDiary','viewLg','viewNotice','viewExecVault','viewCs','viewMd','viewMarketing','viewDesign','viewVendor','viewStrategy','viewStock','viewSixA','viewCleartype','viewSixStock','viewNamegen','viewTopping','viewBadge','viewInsta','viewPromoCalc','viewBrandReport','viewFixedCosts','viewCeoCal','viewYearEnd','viewStudio','viewMailer','viewModels','viewSns','viewErp','viewSeeding','viewFeed','viewAdlib','viewSsad','viewReview','viewBadreview','viewStore','viewCsagent','viewMeeting','viewWeekly','viewMileage','viewTrip','viewBagrank','viewStyling','viewReviewCheck'];
-  const VIEW_HASH={viewHome:'',viewHr:'hr',viewDiary:'diary',viewLg:'lg',viewNotice:'notice',viewExecVault:'vault',viewCs:'cs',viewMd:'md',viewMarketing:'mkt',viewDesign:'design',viewVendor:'vendor',viewStrategy:'strategy',viewStock:'stock',viewSixA:'sixA',viewCleartype:'cleartype',viewSixStock:'sixstock',viewNamegen:'namegen',viewTopping:'topping',viewBadge:'badge',viewInsta:'insta',viewPromoCalc:'promo',viewBrandReport:'report',viewFixedCosts:'fx',viewCeoCal:'ceocal',viewYearEnd:'yearend',viewStudio:'studio',viewMailer:'mailer',viewModels:'models',viewSns:'sns',viewErp:'erp',viewSeeding:'seeding',viewFeed:'feed',viewAdlib:'adlib',viewSsad:'ssad',viewReview:'review',viewBadreview:'badreview',viewStore:'store',viewCsagent:'csagent',viewMeeting:'meeting',viewWeekly:'weekly',viewMileage:'mileage',viewTrip:'trip',viewBagrank:'bagrank',viewStyling:'styling',viewReviewCheck:'reviewcheck'};
+  const VIEW_HASH={viewHome:'',viewHr:'hr',viewDiary:'diary',viewLg:'lg',viewNotice:'notice',viewExecVault:'vault',viewCs:'cs',viewMd:'md',viewMarketing:'mkt',viewDesign:'design',viewVendor:'vendor',viewStrategy:'strategy',viewStock:'stock',viewSixA:'sixA',viewCleartype:'cleartype',viewSixStock:'sixstock',viewNamegen:'namegen',viewTopping:'topping',viewBadge:'badge',viewInsta:'insta',viewPromoCalc:'promo',viewBrandReport:'report',viewFixedCosts:'fx',viewCeoCal:'ceocal',viewYearEnd:'yearend',viewStudio:'studio',viewMailer:'mailer',viewModels:'models',viewSns:'sns',viewErp:'erp',viewSeeding:'seeding',viewFeed:'feed',viewIgpost:'igpost',viewAdlib:'adlib',viewSsad:'ssad',viewReview:'review',viewBadreview:'badreview',viewStore:'store',viewCsagent:'csagent',viewMeeting:'meeting',viewWeekly:'weekly',viewMileage:'mileage',viewTrip:'trip',viewBagrank:'bagrank',viewStyling:'styling',viewReviewCheck:'reviewcheck'};
   const HASH_VIEW=Object.fromEntries(Object.entries(VIEW_HASH).map(([k,v])=>[v,k]));
   HASH_VIEW.ably='viewStrategy';  // 옛 에이블리 일일 보고서 주소 (#ably) → 전략팀 플랫폼 탭 · 코페리 에이블리
   if(PAUSED_BRANDS.has('ct')) delete HASH_VIEW.cleartype;  // 잠시 중단 — 옛 주소(#cleartype)로 들어와도 홈으로
@@ -25801,6 +25809,8 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
     erp:{view:'viewErp',path:'erp/',title:'ERP전산팀',keep:true,bridge:false},
     seeding:{view:'viewSeeding',path:'seeding/',title:'시딩 마스터',keep:true,bridge:false},
     feed:{view:'viewFeed',path:'feed/',title:'인스타 피드 시뮬레이터',keep:true,bridge:false},
+    // 인스타 업로드(igpost/, 2026-12-02) — 함수 ig-post (피드 시뮬레이터 연결 열쇠로 브랜드 인스타에 게시, 1분 cron 예약)
+    igpost:{view:'viewIgpost',path:'igpost/',title:'인스타 업로드',keep:true,bridge:false},
     // 주얼리 광고 라이브러리(adlib/, 업무용 툴 카드, 2026-11-25) — 맥미니가 매일 새벽 메타 광고 라이브러리에서 모은 자료(프록시 /adlib/list), 보관 · 메모 = 슈퍼베이스 adlib_marks
     adlib:{view:'viewAdlib',path:'adlib/',title:'주얼리 광고 라이브러리',keep:true,bridge:false},
     // 공홈 스타일링(styling/, 업무용 툴 카드, 2026-12-01) — 오피스 저장소 app_kv 'styling:6a:*' · 파일함 studio/styling, 상품 목록은 프록시 /sx/pro-stock

@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>인스타 업로드 · 비드유니버스</title>
+<script src="../boss-guard.js?v=1201b"></script><script>window.BossGuard||document.write('<script src="../boss-guard.js?r='+Date.now()+'"><\/script>')</script>
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<link rel="icon" type="image/png" sizes="32x32" href="../assets/favicon-32.png?v=2">
+<script>
+  /* 오피스 안 화면(iframe, index.html TOOL_PAGES 'igpost')이면 '← 오피스' 는 그 화면을 닫는다 */
+  (function () {
+    var inOffice = false, home = '';
+    try { inOffice = window.parent !== window && typeof window.parent.bbToolClose === 'function'; } catch (e) { /* 다른 출처 */ }
+    if (inOffice) { try { home = window.parent.location.href.split('#')[0]; } catch (e) { /* noop */ } }
+    if (!home) { try { home = new URL('../', location.href).href; } catch (e) { home = '../'; } }
+    window.__inOffice = inOffice;
+    document.addEventListener('DOMContentLoaded', function () {
+      Array.prototype.forEach.call(document.querySelectorAll('a[href="../"]'), function (a) {
+        a.href = home;
+        if (inOffice) a.addEventListener('click', function (e) {
+          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button) return;
+          e.preventDefault();
+          try { window.parent.bbToolClose(); } catch (err) { location.href = home; }
+        });
+      });
+    });
+  })();
+</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard-dynamic-subset.css">
+<style>
+  /* 인스타 업로드 — 오피스 업무용 툴 (2026-12-02)
+     사장님 "인스타그램 피드/스토리 업로드 에이전트 … 전 브랜드 다 연결하고 자동으로 업로드 가능하게"
+     · 왼쪽 = 올릴 것 만들기 (말로 쓰기 한 줄 · 브랜드 · 피드/스토리/릴스 · 사진/영상 · 글 · 시각)
+     · 오른쪽 = 예약 · 올라감 · 실패 목록 (취소 · 다시)
+     · 서버 = 엣지 함수 ig-post (예약 표 ig_post_queue, 보관함 ig-post, 1분 cron). 열쇠는 피드 시뮬레이터 연결(ig_feed_pages) 것을 같이 쓴다. */
+  :root {
+    --bg: #f3f5f8; --panel: #fff; --line: #e5e7eb; --line2: #d5dae2; --text: #0f172a; --t2: #475569; --t3: #94a3b8;
+    --acc: #4f7fcf; --acc-d: #2f5ea8; --acc-t: rgba(79, 127, 207, .11); --red: #e11d48; --ok: #16a34a;
+    --font: Pretendard, -apple-system, BlinkMacSystemFont, 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+  }
+  * { box-sizing: border-box }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 var(--font); -webkit-font-smoothing: antialiased }
+  button, input, textarea, select { font-family: inherit; font-size: inherit; color: inherit }
+  a { color: var(--acc-d) }
+  [hidden] { display: none !important }
+  .top { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: #fff; border-bottom: 1px solid var(--line) }
+  .back { color: var(--t2); text-decoration: none; font-weight: 600; font-size: 13px; padding: 6px 8px; border-radius: 8px }
+  .back:hover { background: var(--bg) }
+  .ttl { font-weight: 800; font-size: 15px }
+  .muted { color: var(--t3) }
+  .wrap { display: grid; grid-template-columns: minmax(340px, 520px) 1fr; gap: 16px; padding: 16px; max-width: 1500px; margin: 0 auto }
+  @media (max-width: 900px) { .wrap { grid-template-columns: 1fr; padding: 10px } }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px }
+  .card h3 { margin: 0 0 10px; font-size: 14px }
+  .fld { margin-top: 12px }
+  .fld > span { display: block; font-size: 12px; font-weight: 700; color: var(--t2); margin-bottom: 6px }
+  .btn { height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line); background: #fff; font-weight: 600; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; justify-content: center }
+  .btn:hover { border-color: var(--line2); background: #fafbfc }
+  .btn.pri { background: var(--acc); border-color: var(--acc); color: #fff }
+  .btn.pri:hover { background: var(--acc-d) }
+  .btn.sm { height: 26px; padding: 0 9px; font-size: 12px }
+  .btn.danger { color: var(--red) }
+  .btn:disabled { opacity: .45; cursor: default }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px }
+  .chip { height: 30px; padding: 0 11px; border-radius: 15px; border: 1px solid var(--line); background: #fff; font-weight: 600; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px }
+  .chip.on { border-color: var(--acc); background: var(--acc-t); color: var(--acc-d) }
+  .chip .d { width: 7px; height: 7px; border-radius: 50%; background: var(--t3) }
+  .chip .d.ok { background: var(--ok) } .chip .d.bad { background: var(--red) }
+  .seg { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden }
+  .seg button { flex: 1; height: 34px; border: 0; background: #fff; font-weight: 700; font-size: 13px; color: var(--t2); cursor: pointer }
+  .seg button + button { border-left: 1px solid var(--line) }
+  .seg button.on { background: var(--acc-t); color: var(--acc-d) }
+  textarea, input[type=text], input[type=datetime-local], input[type=password] { width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: #fff }
+  textarea { min-height: 120px; resize: vertical }
+  .drop { border: 1.5px dashed var(--line2); border-radius: 10px; padding: 14px; text-align: center; color: var(--t2); cursor: pointer; font-size: 13px }
+  .drop.over { border-color: var(--acc); background: var(--acc-t) }
+  .thumbs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px }
+  .th { position: relative; width: 84px; height: 105px; border-radius: 8px; overflow: hidden; background: #e9edf2; border: 1px solid var(--line) }
+  .th.story { height: 150px }
+  .th img, .th video { width: 100%; height: 100%; object-fit: cover; display: block }
+  .th .n { position: absolute; left: 4px; top: 4px; background: rgba(15,23,42,.7); color: #fff; font-size: 11px; font-weight: 700; border-radius: 9px; padding: 0 6px }
+  .th .x { position: absolute; right: 3px; top: 3px; width: 20px; height: 20px; border-radius: 50%; border: 0; background: rgba(15,23,42,.7); color: #fff; cursor: pointer; font-size: 12px; line-height: 20px; padding: 0 }
+  .th .mv { position: absolute; bottom: 3px; left: 0; right: 0; display: flex; justify-content: space-between; padding: 0 3px }
+  .th .mv button { width: 20px; height: 20px; border-radius: 50%; border: 0; background: rgba(255,255,255,.9); cursor: pointer; font-size: 11px; padding: 0 }
+  .th .up { position: absolute; inset: 0; background: rgba(255,255,255,.7); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: var(--t2) }
+  .th .bad { position: absolute; inset: 0; background: rgba(225,29,72,.12); color: var(--red); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; text-align: center; padding: 4px }
+  .cnt { font-size: 11.5px; color: var(--t3); text-align: right; margin-top: 3px }
+  .cnt.over { color: var(--red); font-weight: 700 }
+  .row { display: flex; gap: 8px; align-items: center }
+  .msg { font-size: 13px; margin-top: 8px; min-height: 18px }
+  .msg.err { color: var(--red) } .msg.ok { color: var(--ok) }
+  .say { display: flex; gap: 6px }
+  .say input { flex: 1 }
+  .banner { border: 1px solid var(--line); border-left: 3px solid var(--red); background: #fff; border-radius: 10px; padding: 12px 14px; margin: 16px 16px 0; font-size: 13px; max-width: 1468px }
+  @media (min-width: 1532px) { .banner { margin: 16px auto 0 } }
+  .banner ol { margin: 6px 0 0; padding-left: 20px }
+  .banner code { background: var(--bg); padding: 1px 5px; border-radius: 4px }
+  .tabs { display: flex; gap: 4px; margin-bottom: 10px }
+  .tabs button { height: 30px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; font-weight: 700; color: var(--t2); cursor: pointer }
+  .tabs button.on { background: var(--bg); color: var(--text) }
+  .list { display: flex; flex-direction: column; gap: 8px }
+  .it { display: grid; grid-template-columns: 56px 1fr auto; gap: 10px; align-items: center; border: 1px solid var(--line); border-radius: 10px; padding: 8px }
+  .it .pic { width: 56px; height: 70px; border-radius: 6px; overflow: hidden; background: #e9edf2 }
+  .it .pic img, .it .pic video { width: 100%; height: 100%; object-fit: cover }
+  .it .h { font-weight: 700; font-size: 13px }
+  .it .s { font-size: 12px; color: var(--t2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100% }
+  .it .e { font-size: 12px; color: var(--red) }
+  .it .acts { display: flex; flex-direction: column; gap: 4px; align-items: flex-end }
+  .st { font-size: 11.5px; font-weight: 700; color: var(--t2) }
+  .st.bad { color: var(--red) } .st.ok { color: var(--ok) }
+  .empty { color: var(--t3); font-size: 13px; padding: 20px 0; text-align: center }
+  .lock { position: fixed; inset: 0; background: var(--bg); display: flex; align-items: center; justify-content: center; z-index: 50 }
+  .lock-box { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 22px; width: 300px; display: flex; flex-direction: column; gap: 10px }
+  .lock .err { color: var(--red); font-size: 12px; min-height: 16px }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #0f172a; color: #fff; padding: 9px 16px; border-radius: 10px; font-size: 13px; z-index: 60; max-width: 90vw }
+  .toast.err { background: var(--red) }
+</style>
+</head>
+<body>
+<div class="top">
+  <a class="back" href="../">← 오피스</a>
+  <span class="ttl">인스타 업로드</span>
+  <span class="muted" style="font-size:12px">피드 · 스토리 · 릴스를 바로 또는 예약으로 · 예약 시각이 되면 맥미니가 저절로 올려요</span>
+  <span style="flex:1"></span>
+  <button class="btn sm" type="button" id="meBtn"></button>
+</div>
+<div class="banner" id="banner" hidden></div>
+<div class="wrap" id="app" hidden>
+  <div class="card">
+    <h3>올릴 것 만들기</h3>
+    <div class="fld" style="margin-top:0"><span>말로 쓰기 (에이전트)</span>
+      <div class="say"><input type="text" id="say" placeholder="예) 내일 저녁 7시 코페리 스토리 · 금요일 12시 아페티 피드" autocomplete="off"><button class="btn" type="button" id="sayGo">채우기</button></div>
+      <div class="msg" id="sayMsg"></div>
+    </div>
+    <div class="fld"><span>브랜드</span><div class="chips" id="brands"></div></div>
+    <div class="fld"><span>종류</span>
+      <div class="seg" id="kinds"><button type="button" data-k="feed">피드</button><button type="button" data-k="story">스토리</button><button type="button" data-k="reel">릴스</button></div>
+      <div class="muted" style="font-size:12px;margin-top:5px" id="kindHint"></div>
+    </div>
+    <div class="fld"><span>사진 · 영상</span>
+      <div class="drop" id="drop">여기에 끌어 놓기 · 붙여넣기 · <u>눌러서 고르기</u></div>
+      <input type="file" id="fileIn" accept="image/*,video/mp4,video/quicktime" multiple hidden>
+      <div class="thumbs" id="thumbs"></div>
+    </div>
+    <div class="fld" id="capFld"><span>글 (해시태그 포함)</span>
+      <textarea id="cap" placeholder="게시물 글"></textarea>
+      <div class="cnt" id="capCnt"></div>
+    </div>
+    <div class="fld"><span>올릴 시각</span>
+      <div class="chips" id="whenChips"></div>
+      <input type="datetime-local" id="when" style="margin-top:8px">
+    </div>
+    <div class="row" style="margin-top:14px">
+      <span class="muted" style="font-size:12px;flex:1" id="sumLine"></span>
+      <button class="btn pri" type="button" id="go" style="height:38px;padding:0 18px">예약하기</button>
+    </div>
+    <div class="msg" id="goMsg"></div>
+  </div>
+  <div class="card">
+    <div class="tabs" id="tabs"><button type="button" data-t="todo" class="on">예약</button><button type="button" data-t="done">올라감</button><button type="button" data-t="bad">실패 · 취소</button></div>
+    <div class="list" id="list"></div>
+  </div>
+</div>
+<div class="lock" id="lock" hidden>
+  <form class="lock-box" id="lockForm" autocomplete="off">
+    <b style="font-size:16px">인스타 업로드</b>
+    <span class="muted" style="font-size:13px">오피스 접속 코드를 넣어 주세요 (이 기기에 기억해요)</span>
+    <input id="lockPin" type="password" inputmode="numeric" aria-label="접속 코드">
+    <div class="err" id="lockErr"></div>
+    <button class="btn pri" type="submit" style="height:40px">열기</button>
+  </form>
+</div>
+<div class="toast" id="toast" hidden></div>
+<script>
+(function () {
+  'use strict';
+  const FN = 'https://db.beaduniverse.kr/functions/v1/ig-post';
+  const BRANDS = [
+    {k: '6a', name: '식스에이', re: /식스에이|6a|6에이/i},
+    {k: 'yar', name: '야르', re: /야르|yar/i},
+    {k: 'pp', name: '프로덕트피알', re: /프로덕트피알|프피|produkt/i},
+    {k: 'akoi', name: '아코이하우스', re: /아코이|akoi/i},
+    {k: 'kop', name: '코페리', re: /코페리|coferry/i},
+    {k: 'apt', name: '아페티', re: /아페티|apeti/i},
+    {k: 'koz', name: '코즈미', re: /코즈미|cosmi/i},
+  ];
+  const BMAP = Object.fromEntries(BRANDS.map(b => [b.k, b]));
+  const KIND = {feed: '피드', story: '스토리', reel: '릴스'};
+  const LS_PIN = 'igpost_pin_v1', LS_ME = 'feed_me_v1', LS_BRAND = 'igpost_brand_v1';
+  const MAX_VIDEO = 50 * 1024 * 1024;
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+  const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* 꽉 참 */ } };
+  const pad = n => String(n).padStart(2, '0');
+  const S = {pin: lsGet(LS_PIN) || '', brand: lsGet(LS_BRAND) || '', kind: 'feed', media: [], when: '', brands: [], rows: [], tab: 'todo', busy: false};
+
+  function toast(t, bad) { const e = $('toast'); e.textContent = t; e.className = 'toast' + (bad ? ' err' : ''); e.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { e.hidden = true; }, 3500); }
+  async function api(path, body) {
+    const r = await fetch(FN + path, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({...(body || {}), pin: S.pin})});
+    const j = await r.json().catch(() => ({ok: false, error: `서버 응답 ${r.status}`}));
+    if (r.status === 401) { lockOpen('접속 코드가 바뀌었어요. 다시 넣어 주세요'); throw new Error(j.error); }
+    if (!j.ok) throw new Error(j.error || '실패');
+    return j;
+  }
+  const ME = () => (lsGet(LS_ME) || '').trim();
+  function paintMe() { const n = ME(); $('meBtn').textContent = n ? `${n} ✎` : '이름 정하기 ✎'; }
+  $('meBtn').onclick = () => { const v = prompt('누가 올리는지 적어 둘 이름', ME()); if (v !== null) { lsSet(LS_ME, v.trim()); paintMe(); } };
+
+  /* ── 브랜드 · 종류 ── */
+  function paintBrands() {
+    $('brands').innerHTML = BRANDS.map(b => {
+      const st = S.brands.find(x => x.brand === b.k);
+      const cls = !st ? '' : st.can_publish ? 'ok' : 'bad';
+      const tip = !st ? '' : st.can_publish ? `@${st.ig_username} · 올릴 수 있어요` : st.connected ? `@${st.ig_username} · 게시 권한 필요` : (st.error || '연결 안 됨');
+      return `<button type="button" class="chip${S.brand === b.k ? ' on' : ''}" data-b="${b.k}" title="${esc(tip)}"><span class="d ${cls}"></span>${esc(b.name)}</button>`;
+    }).join('');
+  }
+  $('brands').onclick = e => { const b = e.target.closest('[data-b]'); if (!b) return; S.brand = b.dataset.b; lsSet(LS_BRAND, S.brand); paintBrands(); summary(); };
+  function paintKind() {
+    [...$('kinds').children].forEach(b => b.classList.toggle('on', b.dataset.k === S.kind));
+    $('kindHint').textContent = S.kind === 'feed' ? '사진 1장 · 여러 장(최대 10, 영상 섞기 가능) · 영상 1개는 릴스로 피드에 올라가요. 사진은 4:5 ~ 1.91:1 로 자동 맞춤'
+      : S.kind === 'story' ? '사진 · 영상 하나마다 스토리 한 개씩, 넣은 순서대로 올라가요. 링크 · 투표 스티커는 공식 연결로 못 붙여요'
+      : '영상 1개 (세로 9:16 · 3초 ~ 15분 · 50MB 까지). 피드에도 보여요';
+    $('capFld').hidden = S.kind === 'story';
+    paintThumbs(); summary();
+  }
+  $('kinds').onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; S.kind = b.dataset.k; reprocess(); paintKind(); };
+
+  /* ── 사진 · 영상 ── */
+  let seq = 0;
+  async function addFiles(files) {
+    for (const f of files) {
+      if (S.media.length >= 10) { toast('한 번에 10개까지예요', true); break; }
+      const isVid = /^video\//.test(f.type) || /\.(mp4|mov)$/i.test(f.name);
+      const isImg = /^image\//.test(f.type);
+      if (!isVid && !isImg) { toast(`${f.name} — 사진 · 영상만 넣을 수 있어요`, true); continue; }
+      if (isVid && f.size > MAX_VIDEO) { toast(`${f.name} — 영상은 50MB 까지예요 (${Math.round(f.size / 1048576)}MB)`, true); continue; }
+      const m = {id: ++seq, file: f, type: isVid ? 'video' : 'image', preview: URL.createObjectURL(f), path: '', up: true, err: ''};
+      S.media.push(m);
+      paintThumbs();
+      upload(m);
+    }
+    summary();
+  }
+  // 사진은 인스타가 받는 JPEG 로, 피드는 4:5 ~ 1.91:1 안으로 가운데 맞춰 자르기
+  async function toJpeg(file, kind) {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('사진을 못 읽었어요')); i.src = URL.createObjectURL(file); });
+    let sw = img.naturalWidth, sh = img.naturalHeight, sx = 0, sy = 0;
+    if (kind !== 'story') {
+      const r = sw / sh;
+      if (r < 0.8) { const nh = Math.round(sw / 0.8); sy = Math.round((sh - nh) / 2); sh = nh; }
+      else if (r > 1.91) { const nw = Math.round(sh * 1.91); sx = Math.round((sw - nw) / 2); sw = nw; }
+    }
+    const maxW = kind === 'story' ? 1080 : 1440;
+    const scale = Math.min(1, maxW / sw);
+    const cv = document.createElement('canvas');
+    cv.width = Math.round(sw * scale); cv.height = Math.round(sh * scale);
+    const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height);
+    x.drawImage(img, sx, sy, sw, sh, 0, 0, cv.width, cv.height);
+    return await new Promise((res, rej) => cv.toBlob(b => b ? res(b) : rej(new Error('JPEG 변환 실패')), 'image/jpeg', 0.92));
+  }
+  async function upload(m) {
+    m.up = true; m.err = ''; m.path = ''; m.kindAt = S.kind; paintThumbs();
+    try {
+      const blob = m.type === 'image' ? await toJpeg(m.file, S.kind) : m.file;
+      const ext = m.type === 'image' ? 'jpg' : (/\.mov$/i.test(m.file.name) || m.file.type === 'video/quicktime' ? 'mov' : 'mp4');
+      const u = await api('/upload-url', {ext});
+      const r = await fetch(u.url, {method: 'PUT', headers: {'Content-Type': m.type === 'image' ? 'image/jpeg' : (ext === 'mov' ? 'video/quicktime' : 'video/mp4'), 'x-upsert': 'false'}, body: blob});
+      if (!r.ok) throw new Error(`올리기 실패 (${r.status})`);
+      if (m.kindAt !== S.kind) return upload(m); // 그사이 종류가 바뀌면 다시 자르기
+      m.path = u.path;
+    } catch (e) { m.err = e.message || String(e); }
+    m.up = false; paintThumbs(); summary();
+  }
+  function reprocess() { S.media.filter(m => m.type === 'image').forEach(m => { if (m.kindAt !== S.kind && (m.kindAt === 'story' || S.kind === 'story')) upload(m); }); }
+  function paintThumbs() {
+    $('thumbs').innerHTML = S.media.map((m, i) => `<div class="th${S.kind === 'story' ? ' story' : ''}" data-id="${m.id}">
+      ${m.type === 'video' ? `<video src="${esc(m.preview)}" muted playsinline></video>` : `<img src="${esc(m.preview)}" alt="">`}
+      <span class="n">${i + 1}${m.type === 'video' ? ' ▶' : ''}</span><button type="button" class="x" data-act="rm">✕</button>
+      ${S.media.length > 1 ? `<div class="mv"><button type="button" data-act="l">◀</button><button type="button" data-act="r">▶</button></div>` : ''}
+      ${m.up ? '<div class="up">올리는 중…</div>' : ''}${m.err ? `<div class="bad">${esc(m.err)}</div>` : ''}</div>`).join('');
+  }
+  $('thumbs').onclick = e => {
+    const b = e.target.closest('[data-act]'); if (!b) return;
+    const id = Number(b.closest('[data-id]').dataset.id), i = S.media.findIndex(m => m.id === id);
+    if (b.dataset.act === 'rm') S.media.splice(i, 1);
+    else { const j = b.dataset.act === 'l' ? i - 1 : i + 1; if (j < 0 || j >= S.media.length) return; [S.media[i], S.media[j]] = [S.media[j], S.media[i]]; }
+    paintThumbs(); summary();
+  };
+  const drop = $('drop');
+  drop.onclick = () => $('fileIn').click();
+  $('fileIn').onchange = e => { addFiles([...e.target.files]); e.target.value = ''; };
+  ['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('over'); }));
+  drop.addEventListener('drop', e => addFiles([...(e.dataTransfer?.files || [])]));
+  document.addEventListener('paste', e => { const fs = [...(e.clipboardData?.files || [])]; if (fs.length && !$('app').hidden) { e.preventDefault(); addFiles(fs); } });
+
+  /* ── 글 ── */
+  $('cap').oninput = () => { const v = $('cap').value, tags = (v.match(/#[^\s#]+/g) || []).length; const c = $('capCnt'); c.textContent = `${v.length} / 2,200자 · 해시태그 ${tags} / 30`; c.className = 'cnt' + (v.length > 2200 || tags > 30 ? ' over' : ''); };
+
+  /* ── 시각 ── */
+  const toLocalInput = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  function at(dayOffset, h, mi = 0) { const d = new Date(); d.setDate(d.getDate() + dayOffset); d.setHours(h, mi, 0, 0); return d; }
+  function whenChips() {
+    const now = new Date();
+    const list = [['now', '지금 바로']];
+    if (now.getHours() < 18) list.push([toLocalInput(at(0, 19)), '오늘 저녁 7시']);
+    list.push([toLocalInput(at(1, 12)), '내일 낮 12시'], [toLocalInput(at(1, 19)), '내일 저녁 7시'], ['pick', '직접 고르기']);
+    $('whenChips').innerHTML = list.map(([v, l]) => `<button type="button" class="chip${(S.when === v || (v === 'pick' && S.when && S.when !== 'now' && !list.some(x => x[0] === S.when))) ? ' on' : ''}" data-w="${v}">${l}</button>`).join('');
+    $('when').hidden = !(S.when && S.when !== 'now');
+    if (S.when && S.when !== 'now') $('when').value = S.when;
+    $('go').textContent = S.when === 'now' ? '지금 올리기' : '예약하기';
+  }
+  $('whenChips').onclick = e => { const b = e.target.closest('[data-w]'); if (!b) return; const v = b.dataset.w; S.when = v === 'pick' ? toLocalInput(at(1, 10)) : v; whenChips(); summary(); if (v === 'pick') $('when').focus(); };
+  $('when').onchange = () => { S.when = $('when').value; whenChips(); summary(); };
+  function whenText(d) { const t = new Date(); const dd = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(t.getFullYear(), t.getMonth(), t.getDate())) / 86400000);
+    const day = dd === 0 ? '오늘' : dd === 1 ? '내일' : dd === -1 ? '어제' : `${d.getMonth() + 1}/${d.getDate()}(${'일월화수목금토'[d.getDay()]})`; return `${day} ${pad(d.getHours())}:${pad(d.getMinutes())}`; }
+  function summary() {
+    const b = BMAP[S.brand], ready = S.media.filter(m => m.path).length;
+    $('sumLine').textContent = [b ? b.name : '브랜드?', KIND[S.kind], S.media.length ? `${S.media.length}개${ready < S.media.length ? ` (올리는 중 ${S.media.length - ready})` : ''}` : '사진 없음',
+      S.when === 'now' ? '지금' : S.when ? whenText(new Date(S.when)) : '시각?'].join(' · ');
+  }
+
+  /* ── 말로 쓰기 (에이전트) — 브랜드 · 종류 · 시각을 한 줄에서 찾아 칸을 채운다 ── */
+  function parseSay(t) {
+    const out = {}; const s = t.replace(/\s+/g, ' ');
+    const b = BRANDS.find(x => x.re.test(s)); if (b) out.brand = b.k;
+    if (/스토리|story/i.test(s)) out.kind = 'story'; else if (/릴스|reel/i.test(s)) out.kind = 'reel'; else if (/피드|게시물|feed/i.test(s)) out.kind = 'feed';
+    if (/지금|바로|당장/.test(s)) { out.when = 'now'; return out; }
+    const now = new Date(); let day = null;
+    if (/모레/.test(s)) day = 2; else if (/내일/.test(s)) day = 1; else if (/오늘/.test(s)) day = 0;
+    const md = s.match(/(\d{1,2})\s*[\/.월]\s*(\d{1,2})\s*일?/);
+    const wd = s.match(/(다음\s*주\s*)?([월화수목금토일])요일/);
+    let base = null;
+    if (md) { base = new Date(now.getFullYear(), Number(md[1]) - 1, Number(md[2])); if (base < new Date(now.getFullYear(), now.getMonth(), now.getDate())) base.setFullYear(base.getFullYear() + 1); }
+    else if (wd) { const target = '일월화수목금토'.indexOf(wd[2]); let add = (target - now.getDay() + 7) % 7; if (wd[1]) add += add === 0 ? 7 : 7; base = new Date(now.getFullYear(), now.getMonth(), now.getDate() + add); }
+    else if (day !== null) base = new Date(now.getFullYear(), now.getMonth(), now.getDate() + day);
+    const tm = s.match(/(오전|오후|아침|낮|점심|저녁|밤|새벽)?\s*(\d{1,2})\s*(?:시|:)\s*(?:(\d{1,2})\s*분?|반)?/);
+    let h = null, mi = 0;
+    if (tm) { h = Number(tm[2]); mi = /반/.test(tm[0]) ? 30 : Number(tm[3] || 0); const ap = tm[1] || '';
+      if (/오후|저녁|밤/.test(ap) && h < 12) h += 12; else if (/낮|점심/.test(ap) && h < 6) h += 12; else if (!ap && h >= 1 && h <= 7) h += 12; }
+    else if (/점심/.test(s)) h = 12; else if (/저녁/.test(s)) h = 19; else if (/아침/.test(s)) h = 9;
+    if (h !== null || base) { const d = base || new Date(now.getFullYear(), now.getMonth(), now.getDate()); d.setHours(h ?? 10, mi, 0, 0); if (!base && d < now) d.setDate(d.getDate() + 1); out.when = toLocalInput(d); }
+    return out;
+  }
+  function doSay() {
+    const t = $('say').value.trim(); if (!t) return;
+    const r = parseSay(t), m = $('sayMsg'), got = [];
+    if (r.brand) { S.brand = r.brand; lsSet(LS_BRAND, S.brand); got.push(BMAP[r.brand].name); }
+    if (r.kind) { S.kind = r.kind; got.push(KIND[r.kind]); reprocess(); }
+    if (r.when) { S.when = r.when; got.push(r.when === 'now' ? '지금 바로' : whenText(new Date(r.when))); }
+    paintBrands(); paintKind(); whenChips(); summary();
+    const miss = [!S.brand && '브랜드', !S.when && '시각', !S.media.length && '사진 · 영상'].filter(Boolean);
+    m.className = 'msg ' + (got.length ? 'ok' : 'err');
+    m.textContent = got.length ? `알아들었어요: ${got.join(' · ')}${miss.length ? ` — 남은 것: ${miss.join(', ')}` : ' — [예약하기]만 누르면 돼요'}` : '브랜드 · 종류 · 시각을 못 찾았어요. 예) 내일 저녁 7시 코페리 스토리';
+  }
+  $('sayGo').onclick = doSay;
+  $('say').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); doSay(); } };
+
+  /* ── 보내기 ── */
+  $('go').onclick = async () => {
+    const m = $('goMsg'); m.className = 'msg err';
+    if (!S.brand) return void (m.textContent = '브랜드를 골라 주세요');
+    const st = S.brands.find(x => x.brand === S.brand);
+    if (st && !st.can_publish) return void (m.textContent = st.connected ? `@${st.ig_username} 게시 권한이 아직 없어요 — 위 안내대로 연결을 한 번 다시 해 주세요` : (st.error || '이 브랜드는 아직 연결 전이에요'));
+    if (!S.media.length) return void (m.textContent = '사진이나 영상을 넣어 주세요');
+    if (S.media.some(x => x.up)) return void (m.textContent = '아직 올리는 중이에요. 잠깐만요');
+    if (S.media.some(x => x.err)) return void (m.textContent = '빨간 칸(올리기 실패)을 빼고 다시 해 주세요');
+    if (S.kind === 'reel' && (S.media.length !== 1 || S.media[0].type !== 'video')) return void (m.textContent = '릴스는 영상 1개만이에요');
+    if (!S.when) return void (m.textContent = '올릴 시각을 골라 주세요');
+    const when = S.when === 'now' ? 'now' : new Date(S.when).toISOString();
+    const b = $('go'); b.disabled = true; m.className = 'msg'; m.textContent = '보내는 중…';
+    try {
+      await api('/queue', {brand: S.brand, kind: S.kind, media: S.media.map(x => ({path: x.path, type: x.type})), caption: $('cap').value, when, by: ME()});
+      m.className = 'msg ok';
+      m.textContent = S.when === 'now' ? `${BMAP[S.brand].name} ${KIND[S.kind]} 올리는 중이에요 — 오른쪽 목록에서 결과가 떠요` : `${BMAP[S.brand].name} ${KIND[S.kind]} · ${whenText(new Date(S.when))} 예약했어요`;
+      S.media.forEach(x => URL.revokeObjectURL(x.preview)); S.media = []; $('cap').value = ''; $('cap').oninput(); $('say').value = ''; $('sayMsg').textContent = '';
+      paintThumbs(); summary(); S.tab = S.when === 'now' ? 'done' : 'todo'; await load();
+    } catch (e) { m.className = 'msg err'; m.textContent = e.message; }
+    b.disabled = false;
+  };
+
+  /* ── 목록 ── */
+  const STATUS = {scheduled: ['예약됨', ''], processing: ['올리는 중', ''], published: ['올라감', 'ok'], partial: ['일부만 올라감', 'bad'], failed: ['실패', 'bad'], canceled: ['취소함', '']};
+  function paintList() {
+    [...$('tabs').children].forEach(b => b.classList.toggle('on', b.dataset.t === S.tab));
+    const pick = S.tab === 'todo' ? ['scheduled', 'processing'] : S.tab === 'done' ? ['published', 'partial'] : ['failed', 'canceled'];
+    let rows = S.rows.filter(r => pick.includes(r.status));
+    if (S.tab === 'todo') rows = rows.slice().sort((a, b) => a.scheduled_at.localeCompare(b.scheduled_at));
+    $('list').innerHTML = rows.length ? rows.map(r => {
+      const m0 = (r.media || [])[0] || {}, [stt, stc] = STATUS[r.status] || [r.status, ''];
+      const pic = m0.type === 'video' ? `<video src="${esc(m0.url)}#t=0.5" muted preload="metadata"></video>` : m0.url ? `<img src="${esc(m0.url)}" alt="" loading="lazy">` : '';
+      const links = (r.permalinks || []).map((u, i) => `<a href="${esc(u)}" target="_blank" rel="noopener">보기${r.permalinks.length > 1 ? ' ' + (i + 1) : ''}</a>`).join(' · ');
+      return `<div class="it"><div class="pic">${pic}</div><div style="min-width:0">
+        <div class="h">${esc((BMAP[r.brand] || {}).name || r.brand)} · ${KIND[r.kind]}${(r.media || []).length > 1 ? ` ${r.media.length}개` : ''} <span class="st ${stc}">${stt}</span></div>
+        <div class="s">${esc(whenText(new Date(r.scheduled_at)))}${r.by_name ? ' · ' + esc(r.by_name) : ''}${r.caption ? ' · ' + esc(r.caption.split('\n')[0]) : ''}</div>
+        ${r.error ? `<div class="e">${esc(r.error)}</div>` : ''}${links ? `<div class="s">${links}</div>` : ''}</div>
+        <div class="acts">${r.status === 'scheduled' ? `<button class="btn sm danger" type="button" data-cancel="${r.id}">취소</button>` : ''}${r.status === 'failed' ? `<button class="btn sm" type="button" data-retry="${r.id}">다시</button>` : ''}</div></div>`;
+    }).join('') : `<div class="empty">${S.tab === 'todo' ? '예약된 게 없어요' : S.tab === 'done' ? '아직 올라간 게 없어요' : '실패 · 취소한 게 없어요'}</div>`;
+  }
+  $('tabs').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; S.tab = b.dataset.t; paintList(); };
+  $('list').onclick = async e => {
+    const c = e.target.closest('[data-cancel]'), r = e.target.closest('[data-retry]');
+    try {
+      if (c) { if (!confirm('이 예약을 취소할까요?')) return; await api('/cancel', {id: Number(c.dataset.cancel)}); toast('취소했어요'); }
+      else if (r) { await api('/retry', {id: Number(r.dataset.retry)}); toast('다시 올리는 중이에요'); S.tab = 'todo'; }
+      else return;
+      await load();
+    } catch (err) { toast(err.message, true); }
+  };
+
+  function paintBanner() {
+    const need = S.brands.filter(b => !b.can_publish);
+    const ban = $('banner');
+    if (!need.length) { ban.hidden = true; return; }
+    const names = need.map(b => b.name).join(' · ');
+    ban.hidden = false;
+    ban.innerHTML = `<b>아직 올릴 수 없는 브랜드: ${esc(names)}</b> — 페이스북 연결에 <code>instagram_content_publish</code>(게시) 권한이 없어요. 관리자가 한 번만 하면 전 브랜드가 같이 열려요.
+      <ol><li>오피스 업무용 툴 <b>인스타 피드 시뮬레이터</b> → 오른쪽 위 <b>인스타 연결</b> (관리자 접속 코드)</li>
+      <li>안내대로 Graph API 탐색기에서 토큰을 만들 때 권한에 <code>instagram_content_publish</code> 도 체크 → 페이스북 창에서 브랜드 페이지 · 인스타 계정 <b>모두</b> 고르기</li>
+      <li>연장한 토큰을 붙여넣고 [연결] → 이 화면을 새로고침하면 브랜드 점이 초록으로 바뀌어요</li></ol>`;
+  }
+
+  async function load() {
+    const j = await api('/status');
+    S.brands = j.brands || []; S.rows = j.rows || [];
+    paintBrands(); paintBanner(); paintList();
+  }
+
+  /* ── 잠금 · 시작 ── */
+  async function sha(s) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); }
+  const PIN_OK = new Set(['1ca028f07214879e7a13ac5fddab2db2f66149572a62e814e97e7ad4ba286f4c', '61bac9d4e564d8096a969a0af7ec131066991620a2807be2b6b889cf8b24193e']);
+  function lockOpen(msg) { $('app').hidden = true; $('lock').hidden = false; $('lockErr').textContent = msg || ''; setTimeout(() => $('lockPin').focus(), 50); }
+  $('lockForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const v = $('lockPin').value.trim();
+    if (!PIN_OK.has(await sha(v))) { $('lockErr').textContent = '접속 코드가 올바르지 않아요'; $('lockPin').value = ''; return; }
+    S.pin = v; lsSet(LS_PIN, v); $('lock').hidden = true; start();
+  });
+  let timer = 0;
+  async function start() {
+    $('app').hidden = false; paintMe(); paintBrands(); paintKind(); whenChips(); summary(); $('cap').oninput();
+    try { await load(); } catch (e) { toast('불러오지 못했어요: ' + e.message, true); }
+    clearInterval(timer);
+    timer = setInterval(() => { if (!document.hidden) load().catch(() => {}); }, 20000);
+  }
+  if (S.pin) start(); else lockOpen();
+})();
+</script>
+</body>
+</html>
