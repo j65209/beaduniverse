@@ -438,6 +438,21 @@ async function run(dry: boolean, opt: { goLive?: string } = {}) {
     bump(`kind:${L.kind}`); bump(`how:${L.how}`); if (L.brand) bump(`brand:${L.brand}`);
   }
 
+  // 프피(케이블) 상품의 1688 링크 · 사진 — 다른 브랜드 탭엔 안 넣는다 (2026-12-02 사장님 "케이블은 프피에서만 매칭해야지":
+  // 11-27 콰이디 신청서에 반지 3줄이 케이블 링크 · 사진으로 먼저 적혔다가 고쳐졌는데 아페티 발주리스트엔 케이블 사진이 남음)
+  const CABLE_RE = /数据线|充电线|cable|케이블/i;
+  const ppOffer = new Set<string>(), ppImg = new Set<string>();
+  for (const L of lines.values()) {
+    const sure = L.brand === 'pp' && (L.how === 'fix' || L.how === 'tag' || L.how === 'sheet');
+    if (!sure && !(CABLE_RE.test(`${L.cn} ${L.en}`) && L.brand !== null && !TABS[L.brand])) continue;
+    if (L.feat.offer) ppOffer.add(L.feat.offer);
+    if (L.feat.img) ppImg.add(L.feat.img);
+  }
+  const ppGoods = (link: string, img: string) => {
+    const o = offerOf(link) || offerOf(img), i = imgOf(img) || imgOf(link);
+    return !!((o && ppOffer.has(o)) || (i && ppImg.has(i)));
+  };
+
   // 시트에 쓸 것
   const goLive = dry && /^\d{4}-\d{2}-\d{2}$/.test(String(opt.goLive || '')) ? String(opt.goLive) : String(cfg.go_live);   // 미리보기만 날짜 바꿔 보기
   const plan: Record<string, { cells: any[]; news: { key: string; v: string[]; line: Line }[]; matched: number; skipped: string }> = {};
@@ -488,6 +503,13 @@ async function run(dry: boolean, opt: { goLive?: string } = {}) {
         const junk = !/[A-Za-z가-힣]{3,}/.test(cell) || /【\s*】|（\s*\d*\s*）|에어\s*\d*번|\d+월\s*\d+일/.test(cell) || ls.some((x) => clean(x.memo.replace(/[一-鿿]+/g, ' ')).slice(0, 40) === cell);
         const want = e ? clean(`${e.erp!.n} ${e.erp!.o}`) : '';
         if (want && junk && want !== cell) P.cells.push({ r, p: t.cols.name, v: want });
+        // 우리가 넣은 줄에 프피(케이블) 링크 · 사진이 들어가 있으면 지금 콰이디 값으로 (그것도 프피면 비움)
+        const rv = (ti.rows.find((x) => x.r === r) || { v: [] as string[] }).v, g2 = (i: number) => (i >= 0 ? rv[i] || '' : '');
+        if (ppGoods(g2(t.cols.link), g2(t.cols.img))) {
+          const okNew = !ppGoods(use.link, use.img);
+          if (t.cols.link >= 0) P.cells.push({ r, p: t.cols.link, v: okNew ? use.link : '' });
+          if (t.cols.img >= 0) P.cells.push({ r, p: t.cols.img, v: okNew ? use.img : '' });
+        }
       }
       for (const L of ls) mdOf.set(L.sn, { tk: t.tk, r, how: prev.get(L.sn)?.md_how === 'added' && prev.get(L.sn)?.md_r === r ? 'added' : 'matched' });
       P.matched++;
@@ -502,8 +524,7 @@ async function run(dry: boolean, opt: { goLive?: string } = {}) {
       const c = t.cols, set = (i: number, x: string) => { if (i >= 0) v[i] = x; };
       set(c.cat, catOf(L.en, L.cn, L.name));
       set(c.name, L.name);
-      set(c.link, L.link);
-      set(c.img, L.img);
+      if (b === 'pp' || !ppGoods(L.link, L.img)) { set(c.link, L.link); set(c.img, L.img); }
       set(c.cny, L.priceTxt);
       set(c.opt, L.cs);
       set(c.memo, shipless(L.memo));
