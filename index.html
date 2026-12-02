@@ -12763,6 +12763,46 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
     /* 펼친 카드는 메모 전체 */
     .kd-table tr.kd-row.kd-open .kd-memo-text{-webkit-line-clamp:unset;line-clamp:unset;display:block}
   }
+  /* PC 도 2열 카드 (2026-12-02 사장님 "데스크탑에서도 2열로") — 넓은 화면이라 사진은 왼쪽 작게, 오른쪽에 단가 · 수량 · 메모.
+     누르면 한 줄 전체로 펴져 신청서 · 상태 · ERP · 열기 링크 · 전체 메모 */
+  @media (min-width:721px){
+    .kd-table{display:block;border-collapse:separate;table-layout:auto}
+    .kd-table thead{display:none}
+    .kd-table tbody{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:10px 14px 16px;align-items:start}
+    .kd-table tr.kd-row{
+      display:grid;grid-template-columns:120px minmax(0,1fr) auto;grid-template-rows:auto 1fr;
+      gap:6px 14px;padding:10px;border:1px solid var(--line);border-radius:10px;background:#fff !important;cursor:pointer
+    }
+    .kd-table tr.kd-row:hover{border-color:color-mix(in srgb,var(--neon) 45%,var(--line))}
+    .kd-table tr.kd-row td,#viewLg .kd-table tr.kd-row td{
+      background:transparent !important;border:none !important;padding:0;text-align:left;
+      white-space:normal;overflow:visible;font-size:13px;line-height:1.4;width:auto;vertical-align:top
+    }
+    .kd-table tr.kd-row .col-img{grid-column:1;grid-row:1 / -1}
+    .kd-table tr.kd-row .kd-thumb{width:120px;height:120px}
+    .kd-table tr.kd-row .col-price{grid-column:2;grid-row:1;font-family:var(--sans);font-size:17px;font-weight:800;color:var(--text-0);white-space:nowrap}
+    .kd-table tr.kd-row .col-qty{grid-column:3;grid-row:1;font-family:var(--sans);font-size:17px;font-weight:800;color:var(--neon);white-space:nowrap;text-align:right}
+    body:not(.secret-ok) .kd-table tr.kd-row .col-qty{grid-column:2 / -1;text-align:left}
+    .kd-table tr.kd-row .col-qty .qty-unit{font-size:.7em;margin-left:2px}
+    .kd-table tr.kd-row .col-memo{grid-column:2 / -1;grid-row:2;font-size:12px;color:var(--text-2);line-height:1.45}
+    .kd-table tr.kd-row:not(.kd-open) .kd-memo-text{-webkit-line-clamp:3;line-clamp:3}
+    .kd-table tr.kd-row:not(.kd-open) .col-ord,
+    .kd-table tr.kd-row:not(.kd-open) .col-link,
+    .kd-table tr.kd-row:not(.kd-open) .kd-erp-slot,
+    .kd-table tr.kd-row:not(.kd-open) .kd-bpick-slot{display:none}
+    .kd-table tr.kd-row:not(.kd-open):has(.kd-erp.warn,.kd-bpick){border-color:var(--danger);box-shadow:inset 0 0 0 1px var(--danger)}
+    /* 펼친 카드 */
+    .kd-table tr.kd-row.kd-open{grid-column:1 / -1;grid-template-columns:160px minmax(0,1fr) auto;grid-template-rows:auto auto auto auto;cursor:default;box-shadow:0 4px 16px rgba(0,0,0,.08)}
+    .kd-table tr.kd-row.kd-open .kd-thumb{width:160px;height:160px}
+    .kd-table tr.kd-row.kd-open td.col-ord{grid-column:2 / -1;grid-row:1;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
+    .kd-table tr.kd-row.kd-open td.kd-ord-rep > *{display:revert}
+    .kd-table tr.kd-row.kd-open .col-ord .kd-ord-meta,.kd-table tr.kd-row.kd-open .col-ord .kd-status{margin-top:0}
+    .kd-table tr.kd-row.kd-open .col-price{grid-row:2}
+    .kd-table tr.kd-row.kd-open .col-qty{grid-row:2}
+    .kd-table tr.kd-row.kd-open .col-memo{grid-row:3;font-size:12.5px;color:var(--text-1)}
+    .kd-table tr.kd-row.kd-open .kd-memo-text{-webkit-line-clamp:unset;line-clamp:unset;display:block}
+    .kd-table tr.kd-row.kd-open .col-link{grid-column:2 / -1;grid-row:4;text-align:right}
+  }
   @media (pointer:coarse), (max-width:600px){
     /* ③ 글자 버튼 · 입력칸 */
     .btn-back{min-height:36px;padding:7px 12px;font-size:12.5px}
@@ -37847,10 +37887,9 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
     tbody.innerHTML=renderedHTML;
     if(openKeys.size) tbody.querySelectorAll('tr.kd-row').forEach(tr=>{ if(openKeys.has(tr.dataset.ord+'|'+tr.dataset.purl+'|'+tr.dataset.sn)) tr.classList.add('kd-open'); });
     if(!tbody._kdTap){
-      // 모바일(≤720px) 카드 누르면 펼침/접기 — 링크 · 버튼 · 매핑 딱지 누른 건 그대로 둔다
+      // 카드(PC · 모바일 2열) 누르면 펼침/접기 — 링크 · 버튼 · 매핑 딱지 누른 건 그대로 둔다
       tbody._kdTap=true;
       tbody.addEventListener('click',e=>{
-        if(!window.matchMedia('(max-width:720px)').matches) return;
         if(e.target.closest('a,button,input,select,[data-pmap],[role="button"]')) return;
         const tr=e.target.closest('tr.kd-row');
         if(!tr) return;
