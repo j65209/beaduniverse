@@ -352,7 +352,7 @@
           return '<td class="c-' + k + '">' + esc(c[k]) + '</td>';
         }).join('') + '<td class="rs-act rs-act3"><div class="rs-btns">'
           + chkBtn(r)
-          + '<button type="button" class="rs-go rs-cj" data-id="' + esc(r.id) + '"' + (m.bk || !chkOk(r) ? ' disabled' : '') + ' title="' + (m.bk ? 'CJ 접수가 끝난 건이에요' : !chkOk(r) ? '고객 확인 답장을 받은 뒤에 눌러요' : 'CJ 건별 접수(물류 발송)로 바로 넣어요 — 출력하면 고객께 송장 안내') + '">재배송</button>' + lostBtn(r) + accBtn(r)
+          + '<button type="button" class="rs-go rs-cj" data-id="' + esc(r.id) + '"' + (m.bk || !chkOk(r) || (r.book && r.book.state !== 'stop') ? ' disabled' : '') + ' title="' + (m.bk ? 'CJ 접수가 끝난 건이에요' : !chkOk(r) ? '고객 확인 답장을 받은 뒤에 눌러요' : 'CJ 건별 접수(물류 발송)로 바로 넣어요 — 출력하면 고객께 송장 안내') + '">재배송</button>' + lostBtn(r) + accBtn(r)
           + (r.status === '발송함' ? '' : '<button type="button" class="rs-go rs-sent" data-chk="1" data-id="' + esc(r.id) + '"' + (chkOk(r) ? '' : ' disabled title="고객 확인 답장을 받은 뒤에 눌러요"') + '>발송함</button>')
           + (r.status === '발송함' ? '' : '<button type="button" class="rs-go rs-refund" data-id="' + esc(r.id) + '" title="재배송 대신 환불 — 표에서 빼요">반품처리</button>')
           + (meName() === HAND_BY ? '<button type="button" class="rs-go rs-hand" data-id="' + esc(r.id) + '" title="표에서 빼고 희선님 PC에 알림">희선님께</button>' : '')
@@ -513,7 +513,17 @@
      확답 전에는 [재배송](CJ 접수) · [발송함]이 안 눌림. cfm 이 없는 줄(기능 전 · 손으로 넣은 줄)은 그대로. */
   function chkOk(r) { var c = r && r.cfm; return !c || !!c.ok; }
   function cfmWait(r) { var c = r && r.cfm; return c && !c.ok && r.status !== '발송함' && r.status !== '반품처리' ? (c.say ? '고객 답 확인' : '고객 확인 대기') : ''; }
+  /* 자동 접수 (12-03 사장님 "더블체크를 했기때문에 자동 접수까지") — 맥미니 kakao-agent 가 고객이 확인한 분실 · 불량을 대한통운에 바로 넣음(장부 book).
+     아페티 · 코페리 · 코즈미는 분실 말고는 회수해서 확인한 뒤 직원이 [재배송] (사장님 "직접 반품 수거 후 재배송") */
+  var RECALL = {apt: 1, kop: 1, koz: 1};
+  function bookBadge(r) {
+    var k = r.book; if (!k || r.status === '발송함' || r.status === '반품처리') return '';
+    if (k.state === 'stop') return '<button type="button" class="rs-go" disabled title="' + esc(k.why || '') + ' — [재배송]으로 직접 넣어 주세요">자동 접수 멈춤</button>';
+    return '<button type="button" class="rs-go" disabled title="고객 확인 뒤 대한통운에 자동으로 넣었어요' + (k.invc ? ' · 송장 ' + esc(k.invc) : '') + ' — 출력하면 고객께 송장 안내">자동 접수됨</button>';
+  }
   function chkBtn(r) {
+    var bb = bookBadge(r); if (bb) return bb;
+    if (r.cfm && r.cfm.ok && RECALL[r.brand] && r.kind !== '재발송' && r.status !== '발송함' && r.status !== '반품처리') return '<button type="button" class="rs-go" disabled title="아페티 · 코페리 · 코즈미는 보내 주신 제품을 회수해 확인한 뒤 재배송(또는 환불)해요">회수 확인 뒤</button>';
     var w = cfmWait(r); if (!w) return '';
     var c = r.cfm;
     var t = !c.at ? '에이전트가 고객에게 받는 분 · 주소 · 연락처 · 제품명 및 옵션을 물을 차례예요' : c.say ? '고객이 확인 말고 다른 답을 했어요 — 대화를 보고 정보가 맞는지 확인해 주세요' : '고객에게 정보를 보여 주고 확인 답장을 기다려요 (' + new Date(c.at).toLocaleString('ko-KR') + (c.n > 1 ? ' · ' + c.n + '번째' : '') + ')';
