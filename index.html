@@ -15135,6 +15135,14 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
           <button type="button" class="cjb-btn" onclick="cjbSeeAll('single')" title="지금 고른 곳(오피스 · 물류)의 건별 접수를 처음부터 전부">건별 접수 내역 전부 보기</button>
         </div>
         <div class="cjb-out" id="cjbOneOut" style="margin-top:10px"></div>
+        <!-- 건별 접수 내역 — 늘 떠 있음, 실시간 (2026-12-03 사장님 "건별접수 내역은 자동으로 바로 실시간으로 계속 떠있게").
+             cj_bookings 가 바뀌면 트리거 zz_office_live → OfficeLive 로 바로 다시 읽음 (끊겨도 1분마다). 오피스 · 물류 모두, 줄에 곳 표시 -->
+        <div class="cjb-live" id="cjbOneLive">
+          <div class="cjb-row" style="margin-top:16px;align-items:center"><b style="font-size:14px">건별 접수 내역</b> <span class="cjb-sum" id="cjbOLMeta">불러오는 중…</span>
+            <span class="cjb-seg" id="cjbOLPl" role="group" aria-label="접수한 곳" style="margin-left:auto"><button type="button" data-v="" aria-pressed="true" onclick="cjbOneListPl('')">전체</button><button type="button" data-v="office" aria-pressed="false" onclick="cjbOneListPl('office')">오피스</button><button type="button" data-v="lg" aria-pressed="false" onclick="cjbOneListPl('lg')">물류</button></span>
+            <button type="button" class="cjb-btn" onclick="cjbSeeAll('single')">전부 보기</button></div>
+          <div class="cjb-tbl-wrap" id="cjbOLWrap" hidden><table class="cjb-tbl" id="cjbOLTbl"></table></div>
+        </div>
       </div>
 
       <!-- 파일접수 — 기존 CJ 파일접수 엑셀 레이아웃 그대로 -->
@@ -20054,6 +20062,7 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
     });
     cjbInit();
     if(t==='list') cjbList();
+    if(t==='one') cjbOneList();
     if(t==='set') cjbPrintPreview();
   }
   function cjbSetPrt(id,v){ const g=document.getElementById(id); if(!g) return; g.dataset.v=v; g.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===v))); }
@@ -20174,6 +20183,7 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
         // 재배송 장부 줄에서 온 접수 — 그 줄에 송장번호를 바로 적음 (11-26)
         if(rsId && j.invc_no && window.Reship && Reship.booked) Reship.booked(rsId, j);
         if(j.invc_no && j.id && _cjbPrint().auto) cjbPrintIds([j.id],'cjbOneOut');
+        cjbOneList();
       }else out.innerHTML=`<div class="cjb-msg err">${_cjbEsc(j.detail || j.error || '접수 실패')}</div>`;
     }catch(e){ out.innerHTML=`<div class="cjb-msg err">${_cjbEsc((e && e.message) || String(e))} — 접수됐는지 '접수 내역'에서 확인해 주세요</div>`; }
     finally{ _cjb.busy=false; btn.disabled=false; }
@@ -20535,6 +20545,44 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
     document.querySelectorAll('#cjbLPer button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v==='all')));
     document.querySelectorAll('#cjbLDv button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v==='')));
     csTool('list',true);
+  }
+  // ---- 건별 접수 내역 (늘 떠 있음 · 실시간, 12-03) — 최근 30일 건별 100줄 ----
+  let _cjbOLT=0, _cjbOLHooked=false, _cjbOLBusy=false;
+  function cjbOneListPl(v){ _cjb.olpl=v; document.querySelectorAll('#cjbOLPl button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===v))); cjbOneList(); }
+  function _cjbOLSeen(){ const p=document.getElementById('cjbPaneOne'); return !!(p && !p.hidden && p.getClientRects().length && document.visibilityState!=='hidden'); }
+  async function cjbOneList(){
+    if(!_cjbOLHooked){
+      _cjbOLHooked=true;
+      try{ if(window.OfficeLive) window.OfficeLive.on(['cj_bookings'],()=>{ if(_cjbOLSeen()) cjbOneList(); }); }catch(e){}
+      setInterval(()=>{ if(_cjbOLSeen()) cjbOneList(); },60000);   // 알림선이 끊겨도 1분마다
+      document.addEventListener('visibilitychange',()=>{ if(_cjbOLSeen()) cjbOneList(); });
+    }
+    if(_cjbOLBusy) return; _cjbOLBusy=true;
+    const meta=document.getElementById('cjbOLMeta'), wrap=document.getElementById('cjbOLWrap'), tbl=document.getElementById('cjbOLTbl');
+    try{
+      const now=new Date();
+      const j=await _cjbCall({action:'list',limit:100,kind:'single',place:_cjb.olpl||'',from:_cjbYmd(new Date(now.getTime()-29*864e5)),to:_cjbYmd(now)});
+      if(!j.ok) throw new Error(j.error||'못 불러왔어요');
+      const rows=j.rows||[];
+      const md=t=>{ const d=new Date(t); if(isNaN(d)) return ''; const k=new Date(d.getTime()+9*3600e3); return `${k.getUTCMonth()+1}/${k.getUTCDate()} ${String(k.getUTCHours()).padStart(2,'0')}:${String(k.getUTCMinutes()).padStart(2,'0')}`; };
+      const k=new Date(now.getTime()+9*3600e3);
+      if(meta) meta.textContent=`최근 30일 ${rows.length}건${rows.length>=100 ? '(최근 100건)' : ''} · 출력 전 ${rows.filter(r=>r.invc_no && !r.print_count && (r.status==='booked' || r.status==='unknown')).length} · ${String(k.getUTCHours()).padStart(2,'0')}:${String(k.getUTCMinutes()).padStart(2,'0')} 기준 실시간`;
+      wrap.hidden=!rows.length;
+      if(!rows.length){ if(meta) meta.textContent+=' — 아직 건별 접수가 없어요'; tbl.innerHTML=''; return; }
+      tbl.innerHTML=`<thead><tr><th>접수 시각</th><th>곳</th><th>구분</th><th>받는 분</th><th>상품</th><th>운송장</th><th>상태</th><th>담당</th><th></th></tr></thead><tbody>`
+        + rows.map(r=>{
+          const st=CJB_ST[r.status]||[r.status,''];
+          const live=r.status==='booked' || r.status==='unknown';
+          const btns=(r.invc_no && live ? `<button type="button" class="kko-trk-btn" onclick="cjbPrintIds([${Number(r.id)}],'cjbOneOut')">출력</button>` : '')
+            + (r.invc_no ? `<button type="button" class="kko-trk-btn" aria-expanded="false" onclick="cjbTrk(this,'${_cjbEsc(r.invc_no)}')">단계</button>` : '')
+            + (live && r.prt_st!=='02' ? `<button type="button" class="kko-trk-btn" onclick="cjbCancel(${Number(r.id)},this).then(cjbOneList)">취소</button>` : '');
+          return `<tr><td class="n">${md(r.created_at)}${r.env==='dev' ? ' <span class="cjb-st dev">시험</span>' : ''}</td><td>${r.place==='lg' ? '물류' : '오피스'}</td><td>${r.rcpt_dv==='02' ? '반품 회수' : '발송'}</td><td>${_cjbEsc(r.rcvr_nm)}</td><td class="w">${_cjbEsc(r.gds_nm)}</td>`
+            + `<td class="n">${r.invc_no ? _cjbEsc(r.invc_no) : '<span style="color:var(--text-3)">출력 때</span>'}</td>`
+            + `<td class="w"><span class="cjb-st ${st[1]}" title="${_cjbEsc(r.result_detail)}">${_cjbEsc(st[0])}</span>${r.trk_name ? ` <span class="cjb-st ${r.trk_code==='91' ? 'ok' : ''}">${_cjbEsc(r.trk_name)}</span>` : ''}${r.print_count ? ` <span class="cjb-st gray">출력 ${Number(r.print_count)}</span>` : (r.invc_no && live ? ' <span class="cjb-st wait">출력 전</span>' : '')}</td>`
+            + `<td>${_cjbEsc(r.created_by)}</td><td style="white-space:nowrap">${btns}</td></tr>`;
+        }).join('') + '</tbody>';
+    }catch(e){ if(meta) meta.textContent=(e && e.message) || String(e); }
+    finally{ _cjbOLBusy=false; }
   }
   function cjbListDv(v){ _cjb.ldv=v; document.querySelectorAll('#cjbLDv button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===v))); cjbList(); }
   function cjbPrintSel(){
