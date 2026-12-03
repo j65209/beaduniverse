@@ -14,6 +14,9 @@
 //   POST /retry    {pin, id}                               실패한 것 지금 다시
 //   POST /check    {pin, brand}                            시험 — 사진 한 장으로 '올리기 직전'(컨테이너)까지만, 게시 안 함
 //   POST /due      (pg_cron 'ig-post-due-1m', x-ggul-cron) 예약 시각이 된 것 올리기 · 영상 처리 끝난 것 마무리
+//   POST /regram-scan (pg_cron 'ig-regram-5m')             자동 리그램 — 피드 사진 태그 · 스토리 @언급을 모아 켠 뒤 생긴 것만 스토리로 (15분 간격, 하루 25개)
+//   POST /regram   {pin}                                    리그램 켜기 상태 · 모은 목록     POST /regram-set {pin, brand, on}  브랜드별 켜고 끄기
+//   표: ig_regram(모은 것 · 상태 seen|queued|skipped|failed) · ig_regram_brand(on_, started_at — 켠 시각 전 것은 안 올림)
 //
 // 종류: feed = 사진 1장(또는 영상 1개 → 릴스로 피드 공유) · 2~10장이면 여러 장(캐러셀, 사진 · 영상 섞기 가능)
 //       story = 사진 · 영상마다 스토리 한 개씩 (스티커 · 링크는 공식 연결로 못 붙임)
@@ -97,7 +100,7 @@ async function isCron(req: Request) {
 }
 
 // ── 페이스북 그래프 ──
-async function fb(method: 'GET' | 'POST', path: string, token: string, params: Record<string, string> = {}) {
+async function fb(method: 'GET' | 'POST', path: string, token: string, params: Record<string, string> = {}, timeoutMs = 60_000) {
   const u = new URL(`${FB}/${path}`);
   let init: RequestInit = { method };
   if (method === 'GET') {
@@ -107,7 +110,7 @@ async function fb(method: 'GET' | 'POST', path: string, token: string, params: R
     const f = new URLSearchParams({ ...params, access_token: token });
     init = { method, body: f, headers: { 'Content-Type': 'application/x-www-form-urlencoded' } };
   }
-  const r = await fetch(u, init);
+  const r = await fetch(u, { ...init, signal: AbortSignal.timeout(timeoutMs) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok || j?.error) {
     const e = j?.error ?? {};
@@ -301,6 +304,165 @@ async function due(req: Request) {
   return reply(req, 200, { ok: true, ran: ids.length });
 }
 
+// ── 자동 리그램 (12-03 사장님 "태그된 걸 모아서 스토리 업로드") ──
+// 피드 사진 태그(/tags)와 스토리 @언급(DM 속 story.mention)을 5분마다 모아, 켠 뒤에 생긴 것만 우리 스토리로 다시 올린다.
+// 원본 파일은 받아서 우리 보관함에 두고(링크가 금방 만료됨) 기존 예약 줄(ig_post_queue, source='regram')로 넘긴다.
+const REGRAM_GAP_MS = 15 * 60_000;   // 같은 브랜드 리그램 스토리 사이 간격
+const REGRAM_DAY_MAX = 25;           // 브랜드당 하루 최대 (인스타 하루 게시 한도 안쪽)
+const REGRAM_MAX_BYTES = 50 * 1024 * 1024;
+const DM_BLOCKED = '스토리 언급: DM 이 너무 많아 메타가 읽기를 막아요 (instagram_manage_messages 고급 액세스 필요) — 피드 태그만 모아요';
+
+type Found = { src: 'tag' | 'mention'; src_id: string; username: string | null; link: string | null; taken_at: string | null; media_url: string | null };
+
+async function regramCollect(acc: Acc, pageId: string, skipDm = false): Promise<{ items: Found[]; errors: string[] }> {
+  const items: Found[] = [];
+  const errors: string[] = [];
+  try {
+    const j = await fb('GET', `${acc.ig_id}/tags`, acc.token, { fields: 'id,media_type,media_url,permalink,username,timestamp,children{media_type,media_url}', limit: '25' });
+    for (const m of j.data ?? []) {
+      let url: string | null = m.media_url ?? null;
+      if (m.media_type === 'CAROUSEL_ALBUM') url = m.children?.data?.[0]?.media_url ?? url;
+      items.push({ src: 'tag', src_id: String(m.id), username: m.username ?? null, link: m.permalink ?? null, taken_at: m.timestamp ?? null, media_url: url });
+    }
+  } catch (e) { errors.push(`태그: ${errMsg(e)}`); }
+  if (skipDm) errors.push(DM_BLOCKED);
+  for (const lim of skipDm ? [] : ['10', '4']) {
+    try {
+      const j = await fb('GET', `${pageId}/conversations`, acc.token, { platform: 'instagram', fields: 'messages.limit(5){id,created_time,story,from}', limit: lim }, 30_000);
+      for (const c of j.data ?? []) {
+        for (const m of c.messages?.data ?? []) {
+          const s = m.story?.mention;
+          if (!s) continue;
+          items.push({ src: 'mention', src_id: String(m.id), username: m.from?.username ?? null, link: null, taken_at: m.created_time ?? null, media_url: s.link || null });
+        }
+      }
+      break;
+    } catch (e) {
+      if (lim === '4') errors.push(/reduce the amount|timeout|timed out|aborted|초과/i.test(errMsg(e))
+        ? DM_BLOCKED
+        : `스토리 언급: ${errMsg(e)}`);
+    }
+  }
+  return { items, errors };
+}
+
+async function regramSave(url: string): Promise<Media> {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`원본을 못 받았어요 (HTTP ${r.status}) — 24시간 지나 지워졌을 수 있어요`);
+  const ct = (r.headers.get('content-type') ?? '').toLowerCase();
+  const ext = ct.includes('jpeg') || ct.includes('jpg') ? 'jpg' : ct.includes('mp4') ? 'mp4' : ct.includes('quicktime') ? 'mov' : '';
+  if (!ext) throw new Error(`스토리에 못 올리는 파일 형식이에요 (${ct || '모름'})`);
+  const buf = new Uint8Array(await r.arrayBuffer());
+  if (buf.byteLength > REGRAM_MAX_BYTES) throw new Error('파일이 50MB 보다 커요');
+  const d = new Date();
+  const path = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}/${crypto.randomUUID()}.${ext}`;
+  const { error } = await sb.storage.from(BUCKET).upload(path, buf, { contentType: ext === 'jpg' ? 'image/jpeg' : ext === 'mp4' ? 'video/mp4' : 'video/quicktime' });
+  if (error) throw new Error(`보관함에 못 넣었어요: ${error.message}`);
+  return { path, type: ext === 'jpg' ? 'image' : 'video' };
+}
+
+async function regramBrand(conf: any, deadline: number) {
+  const brand = String(conf.brand);
+  const rep = { found: 0, queued: 0, seen: 0, skipped: 0, errors: [] as string[] };
+  let acc: Acc;
+  let pageId = '';
+  try {
+    acc = await account(brand);
+    const { data: p } = await sb.from('ig_feed_pages').select('page_id').eq('ig_username', acc.ig_username).limit(1).maybeSingle();
+    pageId = String(p?.page_id ?? '');
+  } catch (e) { rep.errors.push(errMsg(e)); return rep; }
+  // DM 이 막힌 브랜드는 한 시간에 한 번만 다시 시도 (매번 60초씩 기다리지 않게)
+  const skipDm = String(conf.last_error ?? '').includes('고급 액세스') && new Date().getMinutes() >= 5;
+  const { items, errors } = await regramCollect(acc, pageId, skipDm);
+  rep.errors.push(...errors);
+  rep.found = items.length;
+  if (items.length) {
+    const { data: known } = await sb.from('ig_regram').select('src, src_id').eq('brand', brand).in('src_id', items.map((i) => i.src_id));
+    const seen = new Set((known ?? []).map((k: any) => `${k.src}:${k.src_id}`));
+    const fresh = items.filter((i, n) => !seen.has(`${i.src}:${i.src_id}`) && items.findIndex((x) => x.src === i.src && x.src_id === i.src_id) === n);
+    const startedAt = Date.parse(conf.started_at);
+    const base = (it: Found) => ({ brand, src: it.src, src_id: it.src_id, username: it.username, src_link: it.link, taken_at: it.taken_at });
+    // 우리 계정 · 켜기 전 것은 '본 것'으로만 (한꺼번에)
+    const skipRows: any[] = [];
+    const todo: Found[] = [];
+    for (const it of fresh) {
+      const own = (it.username ?? '').toLowerCase() === acc.ig_username;
+      const old = !it.taken_at || Date.parse(it.taken_at) < startedAt;
+      if (own || old) skipRows.push({ ...base(it), status: 'seen', note: own ? '우리 계정' : '켜기 전 것' });
+      else todo.push(it);
+    }
+    if (skipRows.length) { await sb.from('ig_regram').upsert(skipRows, { onConflict: 'brand,src,src_id', ignoreDuplicates: true }); rep.seen = skipRows.length; }
+    const dayAgo = new Date(Date.now() - 86_400_000).toISOString();
+    const { count: today } = await sb.from('ig_regram').select('id', { count: 'exact', head: true }).eq('brand', brand).eq('status', 'queued').gte('created_at', dayAgo);
+    let used = today ?? 0;
+    const { data: last } = await sb.from('ig_post_queue').select('scheduled_at').eq('brand', brand).eq('source', 'regram').order('scheduled_at', { ascending: false }).limit(1).maybeSingle();
+    let slot = Math.max(Date.now(), last ? Date.parse(last.scheduled_at) + REGRAM_GAP_MS : 0);
+    todo.sort((x, y) => Date.parse(x.taken_at ?? '') - Date.parse(y.taken_at ?? ''));   // 오래된 것부터
+    for (const it of todo) {
+      if (used >= REGRAM_DAY_MAX) { rep.errors.push(`하루 ${REGRAM_DAY_MAX}개 다 채움 — 나머지는 다음에`); break; }
+      if (Date.now() + 15_000 > deadline) break;
+      if (!it.media_url) {
+        await sb.from('ig_regram').insert({ ...base(it), status: 'skipped', note: '원본 파일 주소가 없어요 (저작권 음악 등)' });
+        rep.skipped++;
+        continue;
+      }
+      let media: Media;
+      try { media = await regramSave(it.media_url); } catch (e) {
+        await sb.from('ig_regram').insert({ ...base(it), status: 'skipped', note: errMsg(e) });
+        rep.skipped++;
+        continue;
+      }
+      const { data: q, error } = await sb.from('ig_post_queue').insert({
+        brand, kind: 'story', media: [media], caption: null, scheduled_at: new Date(slot).toISOString(), status: 'scheduled',
+        by_name: `리그램 @${it.username ?? '?'}`.slice(0, 40), source: 'regram',
+      }).select('id').single();
+      if (error) {
+        await sb.from('ig_regram').insert({ ...base(it), status: 'failed', media_path: media.path, media_type: media.type, note: error.message });
+        continue;
+      }
+      await sb.from('ig_regram').insert({ ...base(it), status: 'queued', media_path: media.path, media_type: media.type, queue_id: q.id });
+      rep.queued++;
+      used++;
+      slot += REGRAM_GAP_MS;
+    }
+  }
+  await sb.from('ig_regram_brand').update({ last_scan: new Date().toISOString(), last_error: rep.errors.join(' / ') || null }).eq('brand', brand);
+  return rep;
+}
+
+async function regramScan(req: Request) {
+  const deadline = Date.now() + INLINE_BUDGET_MS;
+  const { data: confs } = await sb.from('ig_regram_brand').select('brand, on_, started_at, last_error');
+  const on = (confs ?? []).filter((c: any) => BRANDS[c.brand] && c.on_);
+  const reps = await Promise.all(on.map((c: any) => regramBrand(c, deadline).catch((e) => ({ errors: [errMsg(e)] }))));
+  const report: Record<string, any> = {};
+  on.forEach((c: any, i: number) => { report[c.brand] = reps[i]; });
+  return reply(req, 200, { ok: true, report });
+}
+
+async function regramList(req: Request) {
+  const { data: confs } = await sb.from('ig_regram_brand').select('brand, on_, started_at, last_scan, last_error');
+  const { data: rows } = await sb.from('ig_regram').select('id, created_at, brand, src, username, src_link, taken_at, media_path, media_type, status, queue_id, note')
+    .neq('status', 'seen').order('created_at', { ascending: false }).limit(80);
+  return reply(req, 200, {
+    ok: true,
+    brands: (confs ?? []).map((c: any) => ({ brand: c.brand, name: BRANDS[c.brand] ?? c.brand, on: !!c.on_, started_at: c.started_at, last_scan: c.last_scan, last_error: c.last_error })),
+    rows: (rows ?? []).map((r: any) => ({ ...r, url: r.media_path ? publicUrl(r.media_path) : null })),
+  });
+}
+
+async function regramSet(req: Request, body: any) {
+  const brand = String(body?.brand ?? '');
+  if (!BRANDS[brand]) return reply(req, 400, { ok: false, error: '브랜드를 골라 주세요.' });
+  const on = !!body?.on;
+  // 다시 켤 때는 그 시각부터 생긴 것만 (꺼 둔 사이 쌓인 것을 한꺼번에 올리지 않게)
+  const patch: any = { on_: on, updated_at: new Date().toISOString() };
+  if (on) patch.started_at = new Date().toISOString();
+  const { error } = await sb.from('ig_regram_brand').update(patch).eq('brand', brand);
+  if (error) return reply(req, 500, { ok: false, error: error.message });
+  return reply(req, 200, { ok: true });
+}
+
 // ── 화면 경로 ──
 async function status(req: Request) {
   const out: any[] = [];
@@ -423,6 +585,10 @@ Deno.serve(async (req) => {
       if (!(await isCron(req))) return reply(req, 403, { ok: false, error: 'cron 전용이에요.' });
       return await due(req);
     }
+    if (route === 'regram-scan') {
+      if (!(await isCron(req))) return reply(req, 403, { ok: false, error: 'cron 전용이에요.' });
+      return await regramScan(req);
+    }
     const body = await req.json().catch(() => ({}));
     if (!(await pinOk(body))) return reply(req, 401, { ok: false, error: '오피스 접속 코드가 맞지 않아요.' });
     if (route === 'status') return await status(req);
@@ -431,6 +597,8 @@ Deno.serve(async (req) => {
     if (route === 'cancel') return await cancel(req, body);
     if (route === 'retry') return await retry(req, body, bg);
     if (route === 'check') return await check(req, body);
+    if (route === 'regram') return await regramList(req);
+    if (route === 'regram-set') return await regramSet(req, body);
     return reply(req, 404, { ok: false, error: '없는 경로예요.' });
   } catch (e) {
     console.error('ig-post', route, errMsg(e));

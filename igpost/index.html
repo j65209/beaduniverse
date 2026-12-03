@@ -116,6 +116,8 @@
   .lock .err { color: var(--red); font-size: 12px; min-height: 16px }
   .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #0f172a; color: #fff; padding: 9px 16px; border-radius: 10px; font-size: 13px; z-index: 60; max-width: 90vw }
   .toast.err { background: var(--red) }
+  .rg-note { font-size: 12px; color: var(--t2); margin: 0 0 10px; line-height: 1.5 }
+  .rg-sw { margin-bottom: 12px }
 </style>
 </head>
 <body>
@@ -159,7 +161,7 @@
     <div class="msg" id="goMsg"></div>
   </div>
   <div class="card">
-    <div class="tabs" id="tabs"><button type="button" data-t="todo" class="on">예약</button><button type="button" data-t="done">올라감</button><button type="button" data-t="bad">실패 · 취소</button></div>
+    <div class="tabs" id="tabs"><button type="button" data-t="todo" class="on">예약</button><button type="button" data-t="done">올라감</button><button type="button" data-t="bad">실패 · 취소</button><button type="button" data-t="rg">자동 리그램</button></div>
     <div class="list" id="list"></div>
   </div>
 </div>
@@ -385,8 +387,31 @@
 
   /* ── 목록 ── */
   const STATUS = {scheduled: ['예약됨', ''], processing: ['올리는 중', ''], published: ['올라감', 'ok'], partial: ['일부만 올라감', 'bad'], failed: ['실패', 'bad'], canceled: ['취소함', '']};
+  /* ── 자동 리그램 (12-03) — 우리를 태그한 피드 사진 · 스토리 @언급을 모아 스토리로 다시 올림 ── */
+  const RG_ST = {queued: ['스토리로 넣음', 'ok'], skipped: ['건너뜀', ''], failed: ['실패', 'bad']};
+  async function loadRg() { const j = await api('/regram'); S.rg = j; if (S.tab === 'rg') paintList(); }
+  function paintRg() {
+    const j = S.rg;
+    if (!j) { $('list').innerHTML = '<div class="empty">불러오는 중…</div>'; return; }
+    const q = new Map(S.rows.map(r => [r.id, r]));
+    const sw = (j.brands || []).map(b => `<button type="button" class="chip ${b.on ? 'on' : ''}" data-rg="${esc(b.brand)}" data-on="${b.on ? 1 : 0}"><span class="d ${b.on ? 'ok' : ''}"></span>${esc(b.name)} ${b.on ? '켜짐' : '꺼짐'}</button>`).join('');
+    const rows = (j.rows || []).map(r => {
+      const [stt, stc] = RG_ST[r.status] || [r.status, ''];
+      const qr = r.queue_id ? q.get(r.queue_id) : null;
+      const qs = qr ? (STATUS[qr.status] || [qr.status])[0] + (qr.status === 'scheduled' ? ' · ' + whenText(new Date(qr.scheduled_at)) : '') : '';
+      const pic = r.media_type === 'video' ? `<video src="${esc(r.url)}#t=0.5" muted preload="metadata"></video>` : r.url ? `<img src="${esc(r.url)}" alt="" loading="lazy">` : '';
+      const who = r.username ? `<a href="https://www.instagram.com/${encodeURIComponent(r.username)}/" target="_blank" rel="noopener">@${esc(r.username)}</a>` : '?';
+      return `<div class="it"><div class="pic">${pic}</div><div style="min-width:0">
+        <div class="h">${esc((BMAP[r.brand] || {}).name || r.brand)} · ${r.src === 'tag' ? '피드 태그' : '스토리 언급'} <span class="st ${stc}">${stt}</span></div>
+        <div class="s">${who}${r.src_link ? ` · <a href="${esc(r.src_link)}" target="_blank" rel="noopener">원본</a>` : ''} · ${esc(whenText(new Date(r.taken_at || r.created_at)))}${qs ? ' · ' + esc(qs) : ''}</div>
+        ${r.note ? `<div class="e">${esc(r.note)}</div>` : ''}</div><div class="acts"></div></div>`;
+    }).join('');
+    $('list').innerHTML = `<p class="rg-note">브랜드를 태그한 <b>피드 사진</b>과 브랜드를 @언급한 <b>스토리</b>를 5분마다 모아, 그 브랜드 스토리로 다시 올려요. 켠 뒤에 생긴 것만 · 15분 간격 · 하루 25개까지. 묶음 글은 첫 장만, 비공개 계정은 못 가져와요. 올라갈 스토리는 '예약' 칸에서 취소할 수 있어요.</p>
+      <div class="chips rg-sw">${sw}</div>${(j.brands || []).filter(b => b.on && b.last_error).map(b => `<div class="e" style="font-size:12px;margin:-6px 0 8px">${esc(b.name)}: ${esc(b.last_error)}</div>`).join('')}${rows || '<div class="empty">아직 모은 게 없어요 — 켠 뒤 새로 태그되면 여기 보여요</div>'}`;
+  }
   function paintList() {
     [...$('tabs').children].forEach(b => b.classList.toggle('on', b.dataset.t === S.tab));
+    if (S.tab === 'rg') return paintRg();
     const pick = S.tab === 'todo' ? ['scheduled', 'processing'] : S.tab === 'done' ? ['published', 'partial'] : ['failed', 'canceled'];
     let rows = S.rows.filter(r => pick.includes(r.status));
     if (S.tab === 'todo') rows = rows.slice().sort((a, b) => a.scheduled_at.localeCompare(b.scheduled_at));
@@ -401,10 +426,15 @@
         <div class="acts">${r.status === 'scheduled' ? `<button class="btn sm danger" type="button" data-cancel="${r.id}">취소</button>` : ''}${r.status === 'failed' ? `<button class="btn sm" type="button" data-retry="${r.id}">다시</button>` : ''}</div></div>`;
     }).join('') : `<div class="empty">${S.tab === 'todo' ? '예약된 게 없어요' : S.tab === 'done' ? '아직 올라간 게 없어요' : '실패 · 취소한 게 없어요'}</div>`;
   }
-  $('tabs').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; S.tab = b.dataset.t; paintList(); };
+  $('tabs').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; S.tab = b.dataset.t; paintList(); if (S.tab === 'rg') loadRg().catch(err => toast(err.message, true)); };
   $('list').onclick = async e => {
-    const c = e.target.closest('[data-cancel]'), r = e.target.closest('[data-retry]');
+    const c = e.target.closest('[data-cancel]'), r = e.target.closest('[data-retry]'), g = e.target.closest('[data-rg]');
     try {
+      if (g) {
+        const on = g.dataset.on !== '1', nm = (BMAP[g.dataset.rg] || {}).name || g.dataset.rg;
+        if (!confirm(on ? `${nm} 자동 리그램을 켤까요? 지금부터 새로 태그된 것만 올려요.` : `${nm} 자동 리그램을 끌까요?`)) return;
+        await api('/regram-set', {brand: g.dataset.rg, on}); toast(on ? '켰어요' : '껐어요'); await loadRg(); return;
+      }
       if (c) { if (!confirm('이 예약을 취소할까요?')) return; await api('/cancel', {id: Number(c.dataset.cancel)}); toast('취소했어요'); }
       else if (r) { await api('/retry', {id: Number(r.dataset.retry)}); toast('다시 올리는 중이에요'); S.tab = 'todo'; }
       else return;
@@ -445,7 +475,7 @@
     $('app').hidden = false; paintMe(); paintBrands(); paintKind(); whenChips(); summary(); $('cap').oninput();
     try { await load(); } catch (e) { toast('불러오지 못했어요: ' + e.message, true); }
     clearInterval(timer);
-    timer = setInterval(() => { if (!document.hidden) load().catch(() => {}); }, 20000);
+    timer = setInterval(() => { if (!document.hidden) { load().catch(() => {}); if (S.tab === 'rg') loadRg().catch(() => {}); } }, 20000);
   }
   if (S.pin) start(); else lockOpen();
 })();
