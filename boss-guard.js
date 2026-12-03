@@ -22,6 +22,9 @@
   var why = '1', srv = '';   // srv = 서버가 지금 내놓은 로그인 표
   function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function del(k) { try { localStorage.removeItem(k); } catch (e) { /* noop */ } }
+  /* 잘못 적힌 이름 바로잡기 (2026-12-03 사장님 "임서엉으로된거 다 임서영으로") — PC 에 남은 옛 이름을 화면 열 때 고친다 */
+  var RENAME = { '임서엉': '임서영' };
+  try { var cur = (get(ME) || '').trim(); if (RENAME[cur]) localStorage.setItem(ME, RENAME[cur]); } catch (e) { /* noop */ }
   function isBoss(n) { return BOSS.indexOf(String(n == null ? '' : n).trim()) >= 0; }
   function put(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* noop */ } }
   function oldViewer() { return get(KEY) === '1' && get(ROLE) !== 'master' && get(VVER) !== VIEWER_PIN_VER; }
