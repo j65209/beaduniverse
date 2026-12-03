@@ -54,7 +54,7 @@
       + '.rs-tag{background:#f3f4f6;color:#6b7280}.rs-tag.ok{background:#f3f4f6;color:#374151}.rs-tag.dev{background:#fff1f0;color:#c0392b}'
       + '.rs-tbl td.rs-act{position:sticky;right:0;background:#fff;box-shadow:-6px 0 8px -8px rgba(20,30,50,.25);display:table-cell;white-space:nowrap}.rs-tbl tr.rs-row:hover td.rs-act{background:#fafbfc}.rs-tbl th:last-child{position:sticky;right:0;background:#fafbfc}'
       + 'a.rs-direct{display:inline-block;text-decoration:none;color:#374151;text-align:center;white-space:nowrap}.rs-act .rs-go{margin:0 0 4px 4px}.rs-go{border-color:#e3e6eb;color:#374151;padding:3px 9px;font-weight:600}.rs-go:hover{background:#f6f8fb}.rs-cj,.rs-sent{background:#1f2a37;border-color:#1f2a37;color:#fff}.rs-cj:hover,.rs-sent:hover{background:#374151}.rs-refund{color:#b42318;border-color:#f5c2bd}.rs-refund:hover{background:#fff1f0}.rs-acc.on{background:#fff1f0;border-color:#f5c2bd;color:#b42318}.rs-lost{background:#b42318;border-color:#b42318;color:#fff}.rs-lost:hover{background:#912018}.rs-list .rs-row{grid-template-columns:72px 60px minmax(0,1fr) 44px 150px auto}.rs-list .rs-st{justify-self:end}.rs-list .rs-act{display:grid;grid-template-columns:78px 86px 122px 70px 84px 60px;gap:4px}'
-      + '.rs-tbl .rs-btns{display:grid;grid-template-columns:64px 64px 118px 78px 64px;gap:4px}.rs-btns .rs-go,.rs-list .rs-act .rs-go{display:block;width:100%!important;margin:0!important;padding:4px 2px;white-space:nowrap;text-align:center}.rs-go:disabled{opacity:.45;cursor:default}.rs-tbl td.rs-act.rs-act3{width:auto!important;min-width:0!important}'
+      + '.rs-tbl .rs-btns{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;width:100%;min-width:320px}.rs-tbl .rs-btns .rs-go{min-height:30px;padding:4px 3px;overflow:hidden;text-overflow:ellipsis}.rs-btns .rs-go,.rs-list .rs-act .rs-go{display:block;width:100%!important;margin:0!important;padding:4px 2px;white-space:nowrap;text-align:center}.rs-go:disabled{opacity:.45;cursor:default}.rs-tbl td.rs-act.rs-act3{width:auto!important;min-width:0!important}'
       + '@media (max-width:700px){.rs-list .rs-row{grid-template-columns:auto auto minmax(0,1fr)}.rs-list .rs-pd{grid-column:1/-1;grid-row:2;white-space:normal}.rs-list .rs-st{justify-self:start}.rs-list .rs-act{grid-column:1/-1;grid-template-columns:repeat(3,minmax(0,1fr))}.rs-tbl .rs-btns{width:100%;grid-template-columns:repeat(3,minmax(0,1fr))}}'
       + '.rs-sub{margin:18px 0 8px;padding-top:12px;border-top:1px dashed #e3e6eb;font-size:13.5px;color:#1f2a37}.rs-list{gap:6px}.rs-list .rs-row{padding:8px 10px;border-color:#eceef2}.rs-list .rs-row:hover{background:#fafbfc}'
       + '.rs-warn{background:#fafbfc;color:#4b5563;border:1px solid #eceef2}.rs-hand-box{background:#fff;border-color:#f5c2bd}'
@@ -272,9 +272,9 @@
      + 받는 곳을 알면 CJ 건별 접수 칸 채움. 고객에게 따로 안 나감(송장 안내는 CJ 출력 뒤 원래대로). CS 처리 요청 카드(cs-inbox)에서도 부름. */
   function lostOk(r) { if (!r || r.kind === '불량' || r.kind === '교환' || r.status === '발송함' || r.status === '반품처리') return false; var m = (S.marks || {})[r.id] || {}; return !(m.accident && m.notYet); }
   /** 모든 줄에 같은 자리 (12-03 사장님 "분실 접수 및 재배송은 다 버튼 만들어줘. 버튼 흐트러지잖아") — 끝난 줄은 흐리게 */
-  function lostBtn(r) {
+  function lostBtn(r, short) {   // short = 재배송 표 안 (12-03 사장님 "밸런스 맞추고 칸에 꽉차게" — 4칸 같은 폭)
     var m = (S.marks || {})[r.id] || {}, done = m.accident && m.notYet;
-    return '<button type="button" class="rs-go rs-lost" data-id="' + esc(r.id) + '"' + (done ? ' disabled' : '') + ' title="택배 분실 — 사고접수 내역에 올리고 재배송 표로 넘겨요 (사고신고 + 재배송 한 번에)">' + (done ? '분실 접수됨' : '분실 접수 · 재배송') + '</button>';
+    return '<button type="button" class="rs-go rs-lost" data-id="' + esc(r.id) + '"' + (done ? ' disabled' : '') + ' title="택배 분실 — 사고접수 내역에 올리고 재배송 표로 넘겨요 (사고신고 + 재배송 한 번에)">' + (done ? '분실 접수됨' : short ? '분실 접수' : '분실 접수 · 재배송') + '</button>';
   }
   function lostRowOf(key) {
     return checkRows().map(function (x) { return x.r; }).concat(fullRows()).filter(function (r) { return r.key === key && lostOk(r); }).sort(function (a, b) { return (b.at || 0) - (a.at || 0); })[0] || null;
@@ -402,7 +402,7 @@
           return '<td class="c-' + k + '">' + esc(c[k]) + '</td>';
         }).join('') + '<td class="rs-act rs-act3"><div class="rs-btns">'
           + chkBtn(r)
-          + '<button type="button" class="rs-go rs-cj" data-id="' + esc(r.id) + '"' + (m.bk || !chkOk(r) || (r.book && r.book.state !== 'stop') ? ' disabled' : '') + ' title="' + (m.bk ? 'CJ 접수가 끝난 건이에요' : !chkOk(r) ? '고객 확인 답장을 받은 뒤에 눌러요' : 'CJ 건별 접수(물류 발송)로 바로 넣어요 — 출력하면 고객께 송장 안내') + '">재배송</button>' + lostBtn(r) + accBtn(r)
+          + '<button type="button" class="rs-go rs-cj" data-id="' + esc(r.id) + '"' + (m.bk || !chkOk(r) || (r.book && r.book.state !== 'stop') ? ' disabled' : '') + ' title="' + (m.bk ? 'CJ 접수가 끝난 건이에요' : !chkOk(r) ? '고객 확인 답장을 받은 뒤에 눌러요' : 'CJ 건별 접수(물류 발송)로 바로 넣어요 — 출력하면 고객께 송장 안내') + '">재배송</button>' + lostBtn(r, true) + accBtn(r)
           + (r.status === '발송함' ? '' : '<button type="button" class="rs-go rs-sent" data-chk="1" data-id="' + esc(r.id) + '"' + (chkOk(r) ? '' : ' disabled title="고객 확인 답장을 받은 뒤에 눌러요"') + '>발송함</button>')
           + (r.status === '발송함' ? '' : '<button type="button" class="rs-go rs-refund" data-id="' + esc(r.id) + '" title="재배송 대신 환불 — 표에서 빼요">반품처리</button>')
           + (meName() === HAND_BY ? '<button type="button" class="rs-go rs-hand" data-id="' + esc(r.id) + '" title="표에서 빼고 희선님 PC에 알림">희선님께</button>' : '')
