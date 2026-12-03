@@ -989,9 +989,9 @@
       ? `<div style="display:flex;flex-direction:column;gap:3px">
           <div><b style="font-size:13px">${fmt.money(bs.remaining)}</b> <span style="color:var(--muted);font-size:11px">남음 · ${usedPct.toFixed(0)}% 소진</span></div>
           <div class="budget-bar"><div class="budget-bar-fill ${barCls}" style="width:${usedPct}%"></div></div>
-          <div style="color:var(--muted);font-size:10.5px;margin-top:2px">${bs.active_campaign_count}개 캠페인${budgetTopCamp?` · ${budgetTopCamp}`:''}</div>
+          <div style="color:var(--muted);font-size:10.5px;margin-top:2px">${bs.active_campaign_count}개 캠페인${bs.lifetime_only_count?` · 총예산 ${bs.lifetime_only_count}개는 빠짐`:''}${bs.adsets_missing?' · 광고세트 예산 못 읽음':''}${budgetTopCamp?` · ${budgetTopCamp}`:''}</div>
         </div>`
-      : `<span style="color:var(--muted)">예산 데이터 없음</span>`;
+      : `<span style="color:var(--muted)">${bs.account_stopped ? `광고 계정 ${escapeHtml((data.account||{}).status_label||'정지')} — 광고 멈춤` : bs.active_campaign_count === 0 ? '집행 중인 캠페인 없음' : '예산 데이터 없음'}</span>`;
 
     html.push(`<div class="kpi-grid hero">
       <div class="kpi hero spend-today">
