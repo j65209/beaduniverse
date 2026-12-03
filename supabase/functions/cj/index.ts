@@ -138,10 +138,54 @@ async function uniqueUseNo(base: string): Promise<string> {
   for (let k = 2; k < 200; k++) if (!used.has(`${base}-${k}`)) return `${base}-${k}`;
   return `${base}-${Date.now() % 100000}`;
 }
+/**
+ * 주소 → 우편번호 (2026-12-03 사장님 대량출고(26년) 양식 — 받는분성명 · 전화 · 주소(전체) · 품목명 · 박스수량, 우편번호 칸이 없음).
+ * CJ 주소정제(ReqAddrRfnSm)는 우편번호를 안 줘서 주소 검색 API 를 쓴다. 열쇠 = cj_config.zip_key (32자리 영숫자 = 카카오 REST, 그 밖 = 도로명주소 juso 승인키).
+ * 답이 하나의 우편번호로 모일 때만 돌려준다 (여러 곳이 나오면 '' — 사람이 고름). 이름 · 전화는 보내지 않는다.
+ */
+const _zipMemo = new Map<string, string>();
+function addrQ(a: string) {
+  return String(a ?? '').replace(/\([^)]*\)/g, ' ').replace(/,/g, ' ').replace(/\s+/g, ' ').trim()
+    .replace(/\s+\d+\s*동\s*\d+\s*호.*$/, '').replace(/\s+\d+\s*호.*$/, '').replace(/\s+\d+\s*층.*$/, '').slice(0, 80);
+}
+async function zipOne(key: string, a: string): Promise<string> {
+  const full = String(a ?? '').trim(); if (!full) return '';
+  if (_zipMemo.has(full)) return _zipMemo.get(full)!;
+  const tries = [...new Set([addrQ(full), addrQ(full).split(' ').slice(0, 5).join(' '), addrQ(full).split(' ').slice(0, 4).join(' ')])].filter((x) => x.length >= 4);
+  let out = '';
+  for (const q of tries) {
+    let zs: string[] = [];
+    try {
+      if (/^[0-9a-f]{32}$/i.test(key)) {
+        const r = await fetch(`https://dapi.kakao.com/v2/local/search/address.json?size=10&query=${encodeURIComponent(q)}`, { headers: { Authorization: `KakaoAK ${key}` }, signal: AbortSignal.timeout(8000) });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Oops('주소 검색(카카오) ' + r.status + ' ' + String(j?.message || j?.msg || ''));
+        zs = (j.documents || []).map((d: any) => String(d?.road_address?.zone_no || '')).filter(Boolean);
+      } else {
+        const r = await fetch(`https://business.juso.go.kr/addrlink/addrLinkApi.do?confmKey=${encodeURIComponent(key)}&currentPage=1&countPerPage=10&resultType=json&keyword=${encodeURIComponent(q)}`, { signal: AbortSignal.timeout(8000) });
+        const j = await r.json().catch(() => ({}));
+        const c = j?.results?.common;
+        if (c && c.errorCode !== '0') throw new Oops('주소 검색(도로명주소) ' + c.errorCode + ' ' + String(c.errorMessage || ''));
+        zs = (j?.results?.juso || []).map((d: any) => String(d?.zipNo || '')).filter(Boolean);
+      }
+    } catch (e) { if (e instanceof Oops) throw e; continue; }
+    const u = [...new Set(zs)];
+    if (u.length === 1) { out = u[0]; break; }
+    if (u.length > 1) break;   // 여러 곳 — 더 줄여 찾으면 더 넓어질 뿐
+  }
+  _zipMemo.set(full, out);
+  return out;
+}
+async function zipFill(cfg: Cfg, p: Party | undefined) {
+  const key = String((cfg as Record<string, unknown>).zip_key || '').trim();
+  if (!p || !key || zip(p.zip).length >= 5 || !String(p.addr ?? '').trim()) return;
+  try { const z = await zipOne(key, `${p.addr ?? ''} ${p.detail ?? ''}`); if (z) p.zip = z; } catch { /* 못 찾으면 party() 가 우편번호 빈칸으로 알려 줌 */ }
+}
 async function book(cfg: Cfg, item: Item, meta: { kind?: string; batch_id?: string; by?: string }) {
   const rcptDv = item.rcpt_dv === '02' ? '02' : '01';
   // 반품은 가이드상 PRT_ST=01. 발송은 자체 출력이 기본 (2026-11-24 사장님 "건별접수,파일접수 오피스앱에서 출력하는거 자체출력이야") — '01' 을 꼭 집어 보낼 때만 CJ 출력
   const prtSt = rcptDv === '02' ? '01' : item.prt_st === '01' ? '01' : '02';
+  await zipFill(cfg, item.rcvr); await zipFill(cfg, item.sender);   // 우편번호 없는 양식 (12-03)
   const s = party(item.sender, rcptDv === '02' ? '회수할 곳(보내는 분)' : '보내는 분');
   const r = party(item.rcvr, rcptDv === '02' ? '회수지(받는 분)' : '받는 분');
   const goods = (item.goods || []).map((g) => ({ ...g, nm: cut([g.nm, g.opt].filter((x) => String(x ?? '').trim()).join(' / '), 500) })).filter((g) => g.nm);
@@ -405,7 +449,7 @@ Deno.serve(async (req) => {
     const cfg = await loadCfg();
     switch (body.action) {
       case 'status':
-        return json({ ok: true, env: cfg.env, configured: !!(cfg.cust_id && cfg.biz_reg_num), cust: cfg.cust_id.replace(/^(\d{4})\d+/, '$1****'), sender: cfg.sender || {}, print: cleanPrint(cfg.print || {}), synced_at: (cfg as Record<string, unknown>).synced_at ?? null });
+        return json({ ok: true, env: cfg.env, configured: !!(cfg.cust_id && cfg.biz_reg_num), cust: cfg.cust_id.replace(/^(\d{4})\d+/, '$1****'), sender: cfg.sender || {}, print: cleanPrint(cfg.print || {}), zip_ok: !!String((cfg as Record<string, unknown>).zip_key || '').trim(), synced_at: (cfg as Record<string, unknown>).synced_at ?? null });
       case 'sync':
         return json(await sync(cfg));
       case 'print_save': {
@@ -431,6 +475,15 @@ Deno.serve(async (req) => {
         return json(await track(cfg, body.invc_no));
       case 'list':
         return json({ ok: true, env: cfg.env, rows: await list(Number(body.limit), String(body.q || ''), String(body.dv || ''), String(body.from || ''), String(body.to || '')) });
+      case 'zip': {
+        // 12-03 파일접수 대량출고 양식 — 주소만 보내 우편번호를 받음 (50개까지). 열쇠가 없으면 nokey
+        const key = String((cfg as Record<string, unknown>).zip_key || '').trim();
+        if (!key) return json({ ok: false, nokey: true, error: '주소로 우편번호를 찾을 열쇠가 아직 없어요' });
+        const addrs = [...new Set((Array.isArray(body.addrs) ? body.addrs : []).map((a: unknown) => String(a ?? '').trim().slice(0, 200)).filter(Boolean))].slice(0, 50);
+        const zips: Record<string, string> = {};
+        for (const a of addrs) zips[a as string] = await zipOne(key, a as string);
+        return json({ ok: true, zips });
+      }
       case 'refine': {
         // 11-26 파일접수 시험 출력 — 접수 없이 주소만 CJ 주소정제(분류코드 · 집배점 · 구역)에 물어봄. 이름 · 전화는 보내지 않음, 30개까지
         const addrs = [...new Set((Array.isArray(body.addrs) ? body.addrs : []).map((a: unknown) => cut(String(a ?? '').trim(), 100)).filter(Boolean))].slice(0, 30);

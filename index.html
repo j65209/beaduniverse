@@ -5363,6 +5363,11 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
   #viewCs:not(.cs-acc) #acBoxCs{display:none!important}
   #viewCs.cs-acc #csReqBox,#viewCs.cs-acc #pkBoxCs,#viewCs.cs-acc #rsBoxCs,#viewCs.cs-acc #csDesk,#viewCs.cs-acc #vocEmbed{display:none!important}
   #csVtabAcc small.hot{color:#c0392b;font-weight:800}
+  /* 대한통운 탭 (12-03) — CS 도구를 넓게. 주문 찾기 단추는 이 탭에선 숨김 */
+  #viewCs:not(.cs-cj) #cjTabBox{display:none!important}
+  #viewCs.cs-cj #csReqBox,#viewCs.cs-cj #pkBoxCs,#viewCs.cs-cj #rsBoxCs,#viewCs.cs-cj #csDesk,#viewCs.cs-cj #vocEmbed,#viewCs.cs-cj #acBoxCs,#viewCs.cs-cj .cs-todo-empty{display:none!important}
+  #cjTabBox .cs-tools{display:flex!important;margin:0 0 28px;padding:6px 20px 20px}
+  #cjTabBox .cs-tools-tabs button[data-t="order"]{display:none}
   @media (max-width:720px){ .cs-vtabs button small{display:none} }
   /* 휴대폰 탭 (12-03) — 채팅 | 처리할 일 | CS 도구 | VOC | 사고접수. 옆으로 밀지 않게 다섯 칸 고르게. PC(901px~)는 예전 그대로 */
   .cs-vt-m{display:none}
@@ -5371,13 +5376,13 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
   @media (max-width:900px){
     .cs-vt-pc{display:none}
     .cs-vtabs .cs-vt-m,.cs-vtabs button .cs-vt-m{display:inline}
-    .cs-vtabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px}
+    .cs-vtabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px}
     .cs-vtabs button{padding:10px 2px;font-size:13px;text-align:center;white-space:nowrap;border-radius:0}
     /* 채팅 탭 = 채팅만 (CS 도구 · 처리 요청 · 재배송 표는 각자 탭으로) */
-    #viewCs:not(.cs-todo):not(.cs-tool):not(.cs-voc):not(.cs-acc) #csReqBox,
-    #viewCs:not(.cs-todo):not(.cs-tool):not(.cs-voc):not(.cs-acc) #pkBoxCs,
-    #viewCs:not(.cs-todo):not(.cs-tool):not(.cs-voc):not(.cs-acc) #rsBoxCs,
-    #viewCs:not(.cs-todo):not(.cs-tool):not(.cs-voc):not(.cs-acc) #csTools{display:none!important}
+    #viewCs:not(.cs-todo):not(.cs-tool):not(.cs-voc):not(.cs-acc):not(.cs-cj) #csReqBox,
+    #viewCs:not(.cs-todo):not(.cs-tool):not(.cs-voc):not(.cs-acc):not(.cs-cj) #pkBoxCs,
+    #viewCs:not(.cs-todo):not(.cs-tool):not(.cs-voc):not(.cs-acc):not(.cs-cj) #rsBoxCs,
+    #viewCs:not(.cs-todo):not(.cs-tool):not(.cs-voc):not(.cs-acc):not(.cs-cj) #csTools{display:none!important}
     #viewCs.cs-todo #csDesk,#viewCs.cs-todo #vocEmbed{display:none!important}
     #viewCs.cs-tool #csReqBox,#viewCs.cs-tool #pkBoxCs,#viewCs.cs-tool #rsBoxCs,#viewCs.cs-tool #kkoBox,#viewCs.cs-tool #vocEmbed{display:none!important}
     #viewCs.cs-tool #csTools{margin-top:0}
@@ -14993,10 +14998,14 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
       <button type="button" role="tab" id="csVtabVoc" aria-selected="false" tabindex="-1" onclick="csVTab('voc')">VOC<span class="cs-vt-pc"> 전산</span><small>반품 · 교환 · 문의 · 리뷰 · 개선 요청</small></button>
       <!-- 사고접수 내역 (2026-11-30 사장님 "사고접수내역 탭을 voc 전산 옆에 넣어주고 … 탭 만들어서 이중배송을 막으려고") — accident.js 보드(#acBoxCs)를 이 탭으로 옮김 -->
       <button type="button" role="tab" id="csVtabAcc" aria-selected="false" tabindex="-1" onclick="csVTab('acc')">사고접수<span class="cs-vt-pc"> 내역</span><small id="csVtabAccSub">분실 · 재배송 · 이중 배송</small></button>
+      <!-- 대한통운 (2026-12-03 사장님 "사고접수 내역 우측에 대한통운 기능 전부를 다 쓸 수 있는 탭 하나 … 파일접수를 대부분 많이해") —
+           CS 도구(#csTools)를 이 탭으로 옮겨 넓게 씀. 처음은 파일 접수. 다른 탭으로 가면 CS 도구는 제자리(카카오톡 상담 오른쪽)로 -->
+      <button type="button" role="tab" id="csVtabCj" aria-selected="false" tabindex="-1" onclick="csVTab('cj')">대한통운<small>파일 · 건별 접수 · 조회 · 출력</small></button>
     </div>
     <!-- 처리 요청 (2026-12-02 사장님 "하단 대화창 저거 지우고 그냥 요청건을 다 띄워서 완료되면 지우면서 해결하게 하자") — cs-inbox.js. 직원 호출 · 반품 완료 처리 · 카톡 처리할 일 · 수거, 희선님 · 대표 두 분만 -->
     <section id="csReqBox" aria-label="처리 요청" hidden></section>
     <section class="rs-card" id="acBoxCs" aria-label="택배 사고접수" hidden></section>
+    <section id="cjTabBox" aria-label="대한통운"></section>
     <!-- 자동수거 필요 — 재배송 표에서 따로 뺌, 사고접수 밑 (2026-11-27 사장님) — reship.js pickView. 건이 없으면 숨김 -->
     <section class="rs-card" id="pkBoxCs" aria-label="자동수거 필요" hidden></section>
     <section class="rs-card" id="rsBoxCs" aria-label="오늘 나갈 재배송 · 교환 · 불량"></section>
@@ -15127,7 +15136,7 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
 
       <!-- 파일접수 — 기존 CJ 파일접수 엑셀 레이아웃 그대로 -->
       <div class="cjb-pane" id="cjbPaneFile" role="tabpanel" aria-labelledby="cjbTabFile" hidden>
-        <p class="cjb-note">CJ 프로그램에서 쓰던 <b>파일접수 엑셀 머리글 그대로</b>(받는분 · 받는분전화번호 · 받는분우편번호 · 받는분주소 · 상품명 · 고객주문번호 · 배송메시지 …) 올리면 돼요. 식스샵 프로 <b>'주문_상품별' 내보내기</b>도 그대로 읽어요. 보내는 분은 건별접수의 기본값을 써요.</p>
+        <p class="cjb-note"><b>대량출고 양식</b>(받는분성명 · 받는분전화번호 · 받는분주소 · 품목명 · 박스수량) 그대로 올리면 돼요. 우편번호는 주소로 저절로 찾아요. [양식 받기]로 빈 양식을 받을 수 있어요. CJ 파일접수 엑셀 · 식스샵 프로 '주문_상품별' 내보내기도 읽어요. 보내는 분은 건별접수의 기본값을 써요.</p>
         <div class="cjb-row">
           <span class="cjb-lab" id="cjbFPrt" title="접수하면 운송장번호가 바로 붙고, 오피스에서 운송장을 인쇄해요">🖨 운송장 <b>자체 출력</b> (오피스에서 인쇄)</span>
           <label class="cjb-lab">브랜드 <select class="cjb-in" id="cjbFBrand" style="width:auto;min-height:32px"></select></label>
@@ -20248,9 +20257,25 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
       if(!rows.length) throw new Error('접수할 줄이 없어요');
       if(rows.length>1000) throw new Error(`줄이 너무 많아요 (${rows.length}줄) — 1,000줄씩 나눠 올려 주세요`);
       _cjb.raw=rows; _cjb.found=Object.keys(map);
+      await _cjbZipFill(rows, sum);
       cjbFileRender();
     }catch(e){ sum.innerHTML=`<div class="cjb-msg err">${_cjbEsc((e && e.message) || String(e))}</div>`; document.getElementById('cjbFWrap').hidden=true; document.getElementById('cjbFAct').hidden=true; }
     const inp=document.getElementById('cjbFile'); if(inp) inp.value='';
+  }
+  // 우편번호 칸이 없는 양식(대량출고, 12-03) — 주소만 서버(cj action zip)에 보내 우편번호를 받음. 한 곳으로 모일 때만 채움
+  async function _cjbZipFill(rows, sum){
+    const need=[...new Set(rows.filter(r=>String(r.zip||'').length<5 && r.addr).map(r=>`${r.addr} ${r.detail||''}`.trim()))];
+    if(!need.length) return;
+    const got={};
+    for(let i=0;i<need.length;i+=50){
+      if(sum) sum.innerHTML=`<div class="cjb-msg">우편번호 찾는 중… ${Math.min(i+50,need.length)}/${need.length}</div>`;
+      try{
+        const j=await _cjbCall({action:'zip',addrs:need.slice(i,i+50)});
+        if(!j || !j.ok){ _cjb.zipWhy=(j && j.error) || '우편번호를 못 찾았어요'; break; }
+        Object.assign(got,j.zips||{}); _cjb.zipWhy='';
+      }catch(e){ _cjb.zipWhy=(e && e.message) || String(e); break; }
+    }
+    rows.forEach(r=>{ if(String(r.zip||'').length<5){ const z=got[`${r.addr} ${r.detail||''}`.trim()]; if(z){ r.zip=z; r.zipAuto=true; } } });
   }
   // 줄 → 접수 건 (같은 주문번호 · 같은 받는 분이면 한 상자, 상품은 여러 줄로)
   function cjbFileRender(){
@@ -20355,6 +20380,7 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
     const found=(_cjb.found||[]).length;
     document.getElementById('cjbFSum').innerHTML=`<div class="cjb-sum"><b>${items.length}건</b> (엑셀 ${(_cjb.raw||[]).length}줄)`
       + (done ? ` · 접수 <b>${done}</b>` : '') + (bad ? ` · 빈 칸 있음 <b>${bad}</b>` : '') + (skip ? ` · 이미 처리 · 취소로 뺌 <b>${skip}</b>` : '')
+      + (_cjb.zipWhy && items.some(x=>x.zipMiss) ? ` · <b style="color:#b91c1c">우편번호 자동 찾기 안 됨</b> (${_cjbEsc(_cjb.zipWhy)}) — 줄마다 [우편번호 찾기]` : '')
       + ` · 알아본 칸 ${found}개${_cjb.sender && _cjb.sender.nm ? ` · 보내는 분 <b>${_cjbEsc(_cjb.sender.nm)}</b>` : ' · <b style="color:#b91c1c">보내는 분 기본값 없음</b> (건별접수 탭에서 저장)'}</div>`;
     const go=document.getElementById('cjbFGo'); if(go){ go.textContent=`선택한 ${n}건 접수`; go.disabled=!n || _cjb.busy; }
   }
@@ -20396,11 +20422,12 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
   }
   function cjbTemplate(){
     if(!window.XLSX){ alert('엑셀 도구를 못 불러왔어요'); return; }
-    const head=['고객주문번호','받는분','받는분전화번호','받는분기타연락처','받는분우편번호','받는분주소','받는분상세주소','상품명','단품명','내품수량','박스타입','배송메시지'];
+    // 12-03 사장님 양식 = 대량출고(26년) — 다섯 칸. 우편번호는 주소로 저절로 찾음
+    const head=['받는분성명','받는분전화번호','받는분주소(전체, 분할)','품목명','박스수량'];
     const ws=XLSX.utils.aoa_to_sheet([head]);
-    ws['!cols']=head.map(h=>({wch:/주소/.test(h) ? 36 : /상품|단품|메시지/.test(h) ? 24 : 14}));
-    const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'파일접수');
-    XLSX.writeFile(wb,'CJ_파일접수_양식.xlsx');
+    ws['!cols']=[{wch:12},{wch:16},{wch:48},{wch:24},{wch:9}];
+    const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'Sheet1');
+    XLSX.writeFile(wb,'대량출고_양식.xlsx');
   }
 
   // ---- 접수 내역 ----
@@ -25272,16 +25299,28 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
     ['csReqBox','pkBoxCs','rsBoxCs'].forEach(id=>{ const el=document.getElementById(id); if(el) mo.observe(el,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']}); }); }catch(e){ }
   if(_csMobQ){ const f=()=>{ if(!csIsMob() && (_csTab==='todo' || _csTab==='tool')) csVTab('kko'); }; try{ _csMobQ.addEventListener('change',f); }catch(e){ try{ _csMobQ.addListener(f); }catch(_){ } } }
   function csVTab(t){
-    const _prev=_csTab; _csTab=['voc','acc','todo','tool'].includes(t) ? t : 'kko';
+    const _prev=_csTab; _csTab=['voc','acc','todo','tool','cj'].includes(t) ? t : 'kko';
     if((_csTab==='todo' || _csTab==='tool') && !csIsMob()) _csTab='kko';
-    const v=document.getElementById('viewCs'); if(v){ ['voc','acc','todo','tool'].forEach(k=>v.classList.toggle('cs-'+k, _csTab===k)); }
+    const v=document.getElementById('viewCs'); if(v){ ['voc','acc','todo','tool','cj'].forEach(k=>v.classList.toggle('cs-'+k, _csTab===k)); }
+    csCjMove(_csTab==='cj', _prev!=='cj');
     if(_csTab==='acc' && window.Accident) window.Accident.load(true);
     if(_csTab==='todo') csTodoCount();
     if(csIsMob() && _prev!==_csTab) try{ const tb=document.querySelector('#viewCs .cs-vtabs'); if(tb && tb.getBoundingClientRect().top<0) tb.scrollIntoView({block:'start'}); }catch(e){ }
-    [['csVtabKko','kko'],['csVtabTodo','todo'],['csVtabTool','tool'],['csVtabVoc','voc'],['csVtabAcc','acc']].forEach(([id,k])=>{ const b=document.getElementById(id); if(b){ b.setAttribute('aria-selected', String(_csTab===k)); b.tabIndex=_csTab===k ? 0 : -1; } });
+    [['csVtabKko','kko'],['csVtabTodo','todo'],['csVtabTool','tool'],['csVtabVoc','voc'],['csVtabAcc','acc'],['csVtabCj','cj']].forEach(([id,k])=>{ const b=document.getElementById(id); if(b){ b.setAttribute('aria-selected', String(_csTab===k)); b.tabIndex=_csTab===k ? 0 : -1; } });
     if(_csTab==='voc') csVocEnter();
   }
   window.csVTab=csVTab;
+  // 대한통운 탭 (12-03) — CS 도구 칸을 통째로 옮겨 씀 (같은 칸 하나라 입력 · 올린 파일이 그대로 이어짐). 나가면 카카오톡 상담 옆 제자리로
+  function csCjMove(on, first){
+    const tools=document.getElementById('csTools'), box=document.getElementById('cjTabBox'), desk=document.getElementById('csDesk');
+    if(!tools || !box || !desk) return;
+    if(on){
+      if(tools.parentNode!==box){ box.appendChild(tools); }
+      if(first){ const cur=document.querySelector('#csTools .cs-tools-tabs button[aria-selected="true"]'); const t=cur && cur.dataset.t; csTool(t && t!=='order' ? t : 'file', true); }
+    }else if(tools.parentNode!==desk){
+      desk.appendChild(tools);
+    }
+  }
   function triggerMd(){ showView('viewMd'); }
   function triggerVendor(){ showView('viewVendor'); }
   /* 마케팅팀 진입 — 광고 전광판 우선 렌더, 판매순위는 지연 로드.
