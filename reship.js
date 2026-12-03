@@ -88,10 +88,43 @@
   function pkwLoad() { try { return JSON.parse(localStorage.getItem('bb_pk_wbl_v1') || '{}') || {}; } catch (e) { return {}; } }
   function pkwSave() { try { localStorage.setItem('bb_pk_wbl_v1', JSON.stringify(S.pkw)); } catch (e) { /* 꽉 참 */ } }
   function md(d) { return Number(d.slice(5, 7)) + '/' + Number(d.slice(8, 10)); }
+  /* 확인 필요 짧은 요약 (2026-12-03 사장님 "확인필요 내용을 더 간단하게") — 무엇 · 상품 · 고객 말 · 우리 답 · 사진 한 줄씩. 긴 원문은 접어 둠 */
+  function cut(s, n) { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; }
+  var NOISE = /^(관리자 호출|감사합니다\.?|네 ?알겠습니다\.?|주문 ?& ?배송에 관한 문의)$/;
+  function clean(x) { return x.replace(/-?\s*주문자 (성함|연락처)\s*:\s*(○○|\(전화번호\))/g, '').replace(/-?\s*○○ 내용\s*:/g, '').replace(/○○|\((전화번호|번호)\)/g, '').replace(/\s+/g, ' ').replace(/^[\s\/.-]+|[\s\/-]+$/g, ''); }
+  function shortSum(s) {
+    var L = String(s || '').split('\n'), head = '', o = {};
+    L.forEach(function (l, i) {
+      var m;
+      if ((m = l.match(/^\[출고 확인 필요\] (\S+?)에/))) { head = m[1] + ' 재발송 약속 — 보낸 기록 없음'; return; }
+      if (!head && (m = l.match(/^\[([^\]]+)\]\s*확인 필요/))) { head = m[1] + ' — 할지 아직 안 정함'; return; }
+      if (!head && i === 0 && (m = l.match(/^\[([^\]]+)\]/))) { head = m[1]; return; }
+      if ((m = l.match(/^(?:다시 보낼 )?상품: ?(.*)$/))) { o.p = o.p || m[1]; return; }
+      if ((m = l.match(/^고객: ?(.*)$/))) {
+        var seg = m[1].replace(/…$/, '').split(/ \/ /).map(clean).filter(function (x) { return x.length > 3 && !NOISE.test(x); });
+        o.c = seg.slice(-2).join(' / '); return;
+      }
+      if ((m = l.match(/^증상: ?(.+)$/))) { o.s = m[1]; return; }
+      if ((m = l.match(/^우리가 한 말: ?(.*)$/))) {
+        var t = m[1].replace(/^안녕하세요[^,.]*[,.]\s*/, '').replace(/^[^,.]{0,12}고객님,\s*/, '');
+        var ss = t.split(/(?<=[.?!])\s/), k = ss.filter(function (x) { return !/죄송|불편을 드려|걱정되셨/.test(x); });
+        o.w = k[0] || ss[0] || t; return;
+      }
+      if ((m = l.match(/^받은 사진 · 영상: ?(.+)$/))) { o.ph = m[1]; return; }
+    });
+    var out = [head || cut(L[0], 60)];
+    if (o.p) out.push('상품 · ' + cut(o.p, 50));
+    if (o.c) out.push('고객 · ' + cut(o.c, 60));
+    if (o.s) out.push('증상 · ' + cut(o.s, 50));
+    if (o.w) out.push('우리 답 · ' + cut(o.w, 60));
+    if (o.ph) out.push('사진 · ' + o.ph);
+    return out.join('\n');
+  }
   function checkRows() {
     var t = today();
     var old = fullRows().filter(stale).map(function (r) { return {stale: 1, r: Object.assign({}, r, {summary: '[출고 확인 필요] ' + md(r.day) + '에 재발송하겠다고 답했지만, 보냈다는 글(출고 · 송장)이 대화에 없어요\n' + (r.summary || '')})}; });
-    return old.concat(rowsOf(t).filter(function (x) { return x.r.status === '확인 필요'; }).map(function (x) { var m = (S.marks || {})[x.r.id]; return m && (m.sent || m.refund || m.notYet || m.hand) ? null : x; }).filter(Boolean));
+    var all = old.concat(rowsOf(t).filter(function (x) { return x.r.status === '확인 필요'; }).map(function (x) { var m = (S.marks || {})[x.r.id]; return m && (m.sent || m.refund || m.notYet || m.hand) ? null : x; }).filter(Boolean));
+    return all.map(function (x) { return {stale: x.stale, src: x.src, r: Object.assign({}, x.r, {short: shortSum(x.r.summary)})}; });
   }
   /* 수거 접수 필요 (2026-11-27 사장님 "어제부터 자동수거 필요한것도 상단에 띄워줘. 나가야하는거랑 같이")
      = 반품 현황(/cs/returns, 식스샵프로 반품 · 교환)의 할 일 '수거 접수' + 카톡 자동 수거(/cs/kakao-pickup)의 접수 대기 · 확인 필요.
@@ -141,7 +174,7 @@
     // 송장번호 · 메모를 쓰는 중이면 다시 그리지 않음 (글자가 날아가지 않게)
     var ae = document.activeElement; if (ae && ae.classList && ae.classList.contains('rs-in')) return;
     var t = listView(), chk = checkRows(), n0 = t.rows.length;
-    var chkHtml = chk.length ? '<div class="rs-sub">확인 필요 ' + chk.length + '<small>보냈는지 대화로 확인 안 된 지난 약속 · 재배송을 아직 안 정한 문의</small></div><div class="rs-list">' + chk.map(function (x, i) {
+    var chkHtml = chk.length ? '<div class="rs-sub">확인 필요 ' + chk.length + '<small>보낸 기록 없는 약속 · 아직 안 정한 재배송 — 마우스를 올리면 요약</small></div><div class="rs-list">' + chk.map(function (x, i) {
       var r = x.r, p = (r.products || []);
       return '<div class="rs-row" tabindex="0" data-i="' + (n0 + i) + '"><span class="rs-br">' + esc(r.label || '') + '</span><span class="rs-kd">' + esc(r.kind) + '</span>'
         + '<span class="rs-pd">' + esc(p.length ? p.join(' / ') : '상품 확인 필요') + '</span><span class="rs-ph">' + (r.photos ? '📷 ' + r.photos : '') + '</span>'
@@ -704,7 +737,7 @@
     hideTip(); tipFor = row;
     tip = document.createElement('div'); tip.className = 'rs-tip'; tip.setAttribute('role', 'tooltip');
     var imgs = photosOf(r);
-    tip.innerHTML = '<pre>' + esc(r.summary || '') + '</pre>' + (r.doneAt ? '<div class="rs-note">발송함 ' + esc(new Date(r.doneAt).toLocaleString('ko-KR')) + (r.doneBy ? ' · ' + esc(r.doneBy) : '') + '</div>' : '')
+    tip.innerHTML = (r.short ? '<pre>' + esc(r.short) + '</pre><details class="rs-full"><summary>원문 보기</summary><pre>' + esc(r.summary || '') + '</pre></details>' : '<pre>' + esc(r.summary || '') + '</pre>') + (r.doneAt ? '<div class="rs-note">발송함 ' + esc(new Date(r.doneAt).toLocaleString('ko-KR')) + (r.doneBy ? ' · ' + esc(r.doneBy) : '') + '</div>' : '')
       + (imgs.length ? '<div class="rs-imgs">' + imgs.map(function (m, i) { return '<img alt="고객이 보낸 사진 ' + (i + 1) + '" data-u="' + esc(m.full || m.thumb) + '">'; }).join('') + '</div>'
         : '<div class="rs-note">' + (r.photos ? '사진은 대화창에서 (보관 사진이 없거나 사무실 인터넷이 아님)' : '받은 사진 없음') + '</div>');
     document.body.appendChild(tip);
