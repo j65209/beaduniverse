@@ -51,8 +51,9 @@
       + '.rs-st{font-weight:700;border-radius:999px;padding:3px 9px;white-space:nowrap}.rs-st.todo{background:#1f2a37;color:#fff}.rs-st.wait,.rs-st.check{background:#f3f4f6;color:#4b5563}.rs-st.done{background:#f3f4f6;color:#9aa3ad}'
       + '.rs-tag{background:#f3f4f6;color:#6b7280}.rs-tag.ok{background:#f3f4f6;color:#374151}.rs-tag.dev{background:#fff1f0;color:#c0392b}'
       + '.rs-tbl td.rs-act{position:sticky;right:0;background:#fff;box-shadow:-6px 0 8px -8px rgba(20,30,50,.25);display:table-cell;white-space:nowrap}.rs-tbl tr.rs-row:hover td.rs-act{background:#fafbfc}.rs-tbl th:last-child{position:sticky;right:0;background:#fafbfc}'
-      + '.rs-act .rs-go{margin:0 0 4px 4px}.rs-go{border-color:#e3e6eb;color:#374151;padding:3px 9px;font-weight:600}.rs-go:hover{background:#f6f8fb}.rs-cj,.rs-sent{background:#1f2a37;border-color:#1f2a37;color:#fff}.rs-cj:hover,.rs-sent:hover{background:#374151}.rs-refund{color:#b42318;border-color:#f5c2bd}.rs-refund:hover{background:#fff1f0}.rs-acc.on{background:#fff1f0;border-color:#f5c2bd;color:#b42318}.rs-lost{background:#b42318;border-color:#b42318;color:#fff}.rs-lost:hover{background:#912018}.rs-list .rs-act{display:flex;flex-wrap:wrap;gap:0 4px;justify-content:flex-end}.rs-list .rs-act .rs-go{width:auto!important}'
-      + '@media (max-width:700px){.rs-list .rs-row{grid-template-columns:auto auto minmax(0,1fr)}.rs-list .rs-pd{grid-column:1/-1;grid-row:2;white-space:normal}.rs-list .rs-act{grid-column:1/-1;justify-content:flex-start}}'
+      + '.rs-act .rs-go{margin:0 0 4px 4px}.rs-go{border-color:#e3e6eb;color:#374151;padding:3px 9px;font-weight:600}.rs-go:hover{background:#f6f8fb}.rs-cj,.rs-sent{background:#1f2a37;border-color:#1f2a37;color:#fff}.rs-cj:hover,.rs-sent:hover{background:#374151}.rs-refund{color:#b42318;border-color:#f5c2bd}.rs-refund:hover{background:#fff1f0}.rs-acc.on{background:#fff1f0;border-color:#f5c2bd;color:#b42318}.rs-lost{background:#b42318;border-color:#b42318;color:#fff}.rs-lost:hover{background:#912018}.rs-list .rs-row{grid-template-columns:72px 60px minmax(0,1fr) 44px 150px auto}.rs-list .rs-st{justify-self:end}.rs-list .rs-act{display:grid;grid-template-columns:78px 86px 122px 70px 84px 60px;gap:4px}'
+      + '.rs-tbl .rs-btns{display:grid;grid-template-columns:64px 118px 78px 64px;gap:4px}.rs-btns .rs-go,.rs-list .rs-act .rs-go{display:block;width:100%!important;margin:0!important;padding:4px 2px;white-space:nowrap;text-align:center}.rs-go:disabled{opacity:.45;cursor:default}.rs-tbl td.rs-act.rs-act3{width:auto!important;min-width:0!important}'
+      + '@media (max-width:700px){.rs-list .rs-row{grid-template-columns:auto auto minmax(0,1fr)}.rs-list .rs-pd{grid-column:1/-1;grid-row:2;white-space:normal}.rs-list .rs-st{justify-self:start}.rs-list .rs-act{grid-column:1/-1;grid-template-columns:repeat(3,minmax(0,1fr))}.rs-tbl .rs-btns{width:100%;grid-template-columns:repeat(3,minmax(0,1fr))}}'
       + '.rs-sub{margin:18px 0 8px;padding-top:12px;border-top:1px dashed #e3e6eb;font-size:13.5px;color:#1f2a37}.rs-list{gap:6px}.rs-list .rs-row{padding:8px 10px;border-color:#eceef2}.rs-list .rs-row:hover{background:#fafbfc}'
       + '.rs-warn{background:#fafbfc;color:#4b5563;border:1px solid #eceef2}.rs-hand-box{background:#fff;border-color:#f5c2bd}'
       + '.ac-ref.need{background:#fff1f0;color:#c0392b}.ac-ref.ok,.ac-ref.re{background:#f3f4f6;color:#374151}'
@@ -134,7 +135,7 @@
         + '<span class="rs-pd">' + esc(p.length ? p.join(' / ') : '상품 확인 필요') + '</span><span class="rs-ph">' + (r.photos ? '📷 ' + r.photos : '') + '</span>'
         + (x.stale ? '<span class="rs-st check">출고 확인 · ' + esc(md(r.day)) + ' 약속</span>' : '<span class="rs-st check">확인 필요</span>')
         + '<span class="rs-act"><button type="button" class="rs-go rs-sent" data-id="' + esc(r.id) + '">보냈어요</button><button type="button" class="rs-go rs-notyet" data-id="' + esc(r.id) + '" title="위 표(발송 대기)로 옮겨요">아직 안 보냄</button>'
-        + (lostOk(r) ? '<button type="button" class="rs-go rs-lost" data-id="' + esc(r.id) + '" title="택배 분실 — 사고접수 내역에 올리고 재배송 표로 넘겨요 (사고신고 + 재배송 한 번에)">분실 접수 · 재배송</button>' : '')
+        + lostBtn(r)
         + '<button type="button" class="rs-go rs-re" data-id="' + esc(r.id) + '" title="위 표(발송 대기)로 옮기고, 받는 곳을 알면 CJ 접수 칸을 채워요">재배송</button>' + accBtn(r)
         + '<button type="button" class="rs-go" data-k="' + esc(r.key) + '" title="카카오 채널 대화창 열기">대화</button></span></div>';
     }).join('') + '</div>' : '';
@@ -201,13 +202,18 @@
     markSave(r.id, {notYet: Date.now(), snap: snapOf(r)}).then(function () {
       S.mkErr = ''; draw();
       var f = cj && findRow(r.id);
-      if (f && f.ship && f.ship.nm && !(f.mark || {}).bk && typeof window.cjbFromReship === 'function') cjFill(r.id);
+      if (f && !(f.mark || {}).bk) cjFill(r.id);
     }).catch(function (x) { saveMsg(x); draw(); });
   }
   /* [분실 접수 · 재배송] (2026-12-03 사장님 아페티 김지민 "기사님이랑 통화해서 분실로 합의 · 재배송 진행 — 희선님이 확인하고 분실신고 접수 및 재배송 요청될 수 있게 버튼")
      = [사고신고] + [재배송] 한 번에: marks.accident(맥미니 cs-accident 10분 → 🚨 사고접수 내역 · 주문 캡처) + notYet · snap(위 재배송 표 = 발송 대기)
      + 받는 곳을 알면 CJ 건별 접수 칸 채움. 고객에게 따로 안 나감(송장 안내는 CJ 출력 뒤 원래대로). CS 처리 요청 카드(cs-inbox)에서도 부름. */
   function lostOk(r) { if (!r || r.kind === '불량' || r.kind === '교환' || r.status === '발송함' || r.status === '반품처리') return false; var m = (S.marks || {})[r.id] || {}; return !(m.accident && m.notYet); }
+  /** 모든 줄에 같은 자리 (12-03 사장님 "분실 접수 및 재배송은 다 버튼 만들어줘. 버튼 흐트러지잖아") — 끝난 줄은 흐리게 */
+  function lostBtn(r) {
+    var m = (S.marks || {})[r.id] || {}, done = m.accident && m.notYet;
+    return '<button type="button" class="rs-go rs-lost" data-id="' + esc(r.id) + '"' + (done ? ' disabled' : '') + ' title="택배 분실 — 사고접수 내역에 올리고 재배송 표로 넘겨요 (사고신고 + 재배송 한 번에)">' + (done ? '분실 접수됨' : '분실 접수 · 재배송') + '</button>';
+  }
   function lostRowOf(key) {
     return checkRows().map(function (x) { return x.r; }).concat(fullRows()).filter(function (r) { return r.key === key && lostOk(r); }).sort(function (a, b) { return (b.at || 0) - (a.at || 0); })[0] || null;
   }
@@ -220,7 +226,7 @@
     S.mkErr = ''; draw();
     try { if (window.CsInbox && CsInbox.settle) CsInbox.settle({chat: r.key}, '분실 접수 · 재배송 요청'); } catch (x) { /* noop */ }
     var f = findRow(r.id);
-    if (f && f.ship && f.ship.nm && !(f.mark || {}).bk && typeof window.cjbFromReship === 'function') cjFill(r.id);
+    if (f && !(f.mark || {}).bk) cjFill(r.id);
     return true;
   }
   /** 사유 한 줄 (2026-11-26 사장님 "사유는 대화내용을 보고 간략하게") — 고객 글 · 우리 약속에서 증상과 처리만 뽑음. 긴 대화는 마우스 올리면 */
@@ -331,13 +337,12 @@
           if (k === 'ship') return shipHtml(c.nm, c.tel, c.zip, c.addr);
           if (k === 'why') return '<td class="c-why"><div class="rs-clamp">' + esc(c.why) + '</div></td>';
           return '<td class="c-' + k + '">' + esc(c[k]) + '</td>';
-        }).join('') + '<td class="rs-act">'
-          + (r.ship && r.ship.nm && !m.bk && typeof window.cjbFromReship === 'function' ? '<button type="button" class="rs-go rs-cj" data-id="' + esc(r.id) + '" title="CS 도구 건별 접수 칸에 받는 분 · 주소 · 상품을 채워요 — 접수 · 출력하면 송장번호가 여기 저절로 적혀요">CJ 접수</button>' : '')
+        }).join('') + '<td class="rs-act rs-act3"><div class="rs-btns">'
+          + '<button type="button" class="rs-go rs-cj" data-id="' + esc(r.id) + '"' + (m.bk ? ' disabled' : '') + ' title="' + (m.bk ? 'CJ 접수가 끝난 건이에요' : 'CJ 건별 접수 칸에 받는 분 · 주소 · 상품을 채워요 — 접수 · 출력하면 송장번호가 여기 저절로 적혀요') + '">재배송</button>' + lostBtn(r) + accBtn(r)
           + (r.status === '발송함' ? '' : '<button type="button" class="rs-go rs-sent" data-id="' + esc(r.id) + '">발송함</button>')
           + (r.status === '발송함' ? '' : '<button type="button" class="rs-go rs-refund" data-id="' + esc(r.id) + '" title="재배송 대신 환불 — 표에서 빼요">반품처리</button>')
-          + accBtn(r)
           + (meName() === HAND_BY ? '<button type="button" class="rs-go rs-hand" data-id="' + esc(r.id) + '" title="표에서 빼고 희선님 PC에 알림">희선님께</button>' : '')
-          + '<button type="button" class="rs-go" data-k="' + esc(r.key) + '" title="카카오 채널 대화창 열기">대화</button></td></tr>';
+          + '<button type="button" class="rs-go" data-k="' + esc(r.key) + '" title="카카오 채널 대화창 열기">대화</button></div></td></tr>';
   }
   /* 수거 줄 (11-27 사장님 "송장번호에 자동수거해야하는 송장번호 넣어주고 자동수거 요청 배지 우측에 · 연락처 주소 우편번호는 기본적으로 다 문의한 사람들") —
      받는 분 · 연락처 · 우편번호 · 주소 = 식스샵프로 주문 상세(프록시 /cs/label, 사무실 인터넷만, 화면 메모리에만 — 저장 안 함).
@@ -564,9 +569,9 @@
     draw();
   }
   function cjFill(id) {
-    var r = findRow(id); if (!r || !r.ship) return;
-    var c = cols(r), s = r.ship, it = c.items;
-    window.cjbFromReship({id: r.id, label: r.label, kind: r.kind, brand: r.brand, nm: s.nm, tel: s.tel, zip: s.zip, addr: s.addr, detail: s.detail,
+    var r = findRow(id); if (!r || typeof window.cjbFromReship !== 'function') return;
+    var c = cols(r), s = r.ship || {}, it = c.items;
+    window.cjbFromReship({id: r.id, label: r.label, kind: r.kind, brand: r.brand, nm: s.nm || '', tel: s.tel || '', zip: s.zip || '', addr: s.addr || '', detail: s.detail || '',
       goods: it.map(function (i) { return i.name; }).join(' / ').slice(0, 100), opt: it.map(function (i) { return optShow(i.option); }).filter(Boolean).join(' / ').slice(0, 100),
       qty: it.reduce(function (a, i) { return a + (Number(i.qty) || 1); }, 0) || 1});
   }
