@@ -443,7 +443,8 @@ async function regramScan(req: Request) {
 async function regramList(req: Request) {
   const { data: confs } = await sb.from('ig_regram_brand').select('brand, on_, started_at, last_scan, last_error');
   const { data: rows } = await sb.from('ig_regram').select('id, created_at, brand, src, username, src_link, taken_at, media_path, media_type, status, queue_id, note')
-    .neq('status', 'seen').order('created_at', { ascending: false }).limit(200);
+    .or(`status.neq.seen,and(note.eq.켜기 전 것,taken_at.gte.${new Date(Date.now() - 14 * 86_400_000).toISOString()})`)
+    .order('taken_at', { ascending: false, nullsFirst: false }).limit(200);   // 켜기 전 2주 것도 '건너뜀'에 보여 줌
   // 예약 줄 상태(올라감 · 대기 · 실패)와 올라간 스토리 주소를 같이
   const qids = (rows ?? []).map((r: any) => r.queue_id).filter(Boolean);
   const qmap = new Map<number, any>();

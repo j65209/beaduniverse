@@ -397,14 +397,15 @@
       if (r.q_status === 'canceled') return ['skip', '취소함', ''];
       return ['skip', '실패', 'bad'];
     }
+    if (r.status === 'seen') return ['skip', '켜기 전 태그 · 안 올림', ''];
     return ['skip', r.status === 'failed' ? '실패' : '건너뜀', r.status === 'failed' ? 'bad' : ''];
   }
   function paintRg() {
     const j = S.rg;
     if (!j) { $('list').innerHTML = '<div class="empty">불러오는 중…</div>'; return; }
-    S.rgf = S.rgf || 'done';
     const rowsAll = (j.rows || []).map(r => ({r, st: rgState(r)}));
     const cnt = k => rowsAll.filter(x => x.st[0] === k).length;
+    if (!S.rgf) S.rgf = cnt('done') ? 'done' : cnt('wait') ? 'wait' : cnt('skip') ? 'skip' : 'done';   // 처음엔 내용 있는 칸
     const sw = (j.brands || []).map(b => `<button type="button" class="chip ${b.on ? 'on' : ''}" data-rg="${esc(b.brand)}" data-on="${b.on ? 1 : 0}"><span class="d ${b.on ? 'ok' : ''}"></span>${esc(b.name)} ${b.on ? '켜짐' : '꺼짐'}</button>`).join('');
     const errs = (j.brands || []).filter(b => b.on && b.last_error).map(b => `<div class="e" style="font-size:12px;margin:-6px 0 8px">${esc(b.name)}: ${esc(b.last_error)}</div>`).join('');
     const sub = [['done', '올라감'], ['wait', '대기'], ['skip', '건너뜀 · 실패']].map(([k, t]) => `<button type="button" data-rgf="${k}" class="${S.rgf === k ? 'on' : ''}">${t} ${cnt(k)}</button>`).join('');
@@ -413,7 +414,7 @@
       const who = r.username ? `<a href="https://www.instagram.com/${encodeURIComponent(r.username)}/" target="_blank" rel="noopener">@${esc(r.username)}</a>` : '?';
       const when = st[0] === 'wait' && r.q_at ? ' · ' + esc(whenText(new Date(r.q_at))) + ' 예정' : '';
       const links = (r.q_links || []).map(u => `<a href="${esc(u)}" target="_blank" rel="noopener">올라간 스토리</a>`).join(' · ');
-      const note = r.note || (st[2] === 'bad' ? r.q_error : '');
+      const note = r.status === 'seen' ? '' : r.note || (st[2] === 'bad' ? r.q_error : '');
       return `<div class="it"><div class="pic">${pic}</div><div style="min-width:0">
         <div class="h">${esc((BMAP[r.brand] || {}).name || r.brand)} · ${r.src === 'tag' ? '피드 태그' : '스토리 언급'} <span class="st ${st[2]}">${st[1]}</span></div>
         <div class="s">${who}${r.src_link ? ` · <a href="${esc(r.src_link)}" target="_blank" rel="noopener">원본</a>` : ''} · 태그 ${esc(whenText(new Date(r.taken_at || r.created_at)))}${when}</div>
