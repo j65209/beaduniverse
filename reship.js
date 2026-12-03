@@ -51,7 +51,8 @@
       + '.rs-st{font-weight:700;border-radius:999px;padding:3px 9px;white-space:nowrap}.rs-st.todo{background:#1f2a37;color:#fff}.rs-st.wait,.rs-st.check{background:#f3f4f6;color:#4b5563}.rs-st.done{background:#f3f4f6;color:#9aa3ad}'
       + '.rs-tag{background:#f3f4f6;color:#6b7280}.rs-tag.ok{background:#f3f4f6;color:#374151}.rs-tag.dev{background:#fff1f0;color:#c0392b}'
       + '.rs-tbl td.rs-act{position:sticky;right:0;background:#fff;box-shadow:-6px 0 8px -8px rgba(20,30,50,.25);display:table-cell;white-space:nowrap}.rs-tbl tr.rs-row:hover td.rs-act{background:#fafbfc}.rs-tbl th:last-child{position:sticky;right:0;background:#fafbfc}'
-      + '.rs-act .rs-go{margin:0 0 4px 4px}.rs-go{border-color:#e3e6eb;color:#374151;padding:3px 9px;font-weight:600}.rs-go:hover{background:#f6f8fb}.rs-cj,.rs-sent{background:#1f2a37;border-color:#1f2a37;color:#fff}.rs-cj:hover,.rs-sent:hover{background:#374151}.rs-refund{color:#b42318;border-color:#f5c2bd}.rs-refund:hover{background:#fff1f0}'
+      + '.rs-act .rs-go{margin:0 0 4px 4px}.rs-go{border-color:#e3e6eb;color:#374151;padding:3px 9px;font-weight:600}.rs-go:hover{background:#f6f8fb}.rs-cj,.rs-sent{background:#1f2a37;border-color:#1f2a37;color:#fff}.rs-cj:hover,.rs-sent:hover{background:#374151}.rs-refund{color:#b42318;border-color:#f5c2bd}.rs-refund:hover{background:#fff1f0}.rs-acc.on{background:#fff1f0;border-color:#f5c2bd;color:#b42318}.rs-list .rs-act{display:flex;flex-wrap:wrap;gap:0 4px;justify-content:flex-end}.rs-list .rs-act .rs-go{width:auto!important}'
+      + '@media (max-width:700px){.rs-list .rs-row{grid-template-columns:auto auto minmax(0,1fr)}.rs-list .rs-pd{grid-column:1/-1;grid-row:2;white-space:normal}.rs-list .rs-act{grid-column:1/-1;justify-content:flex-start}}'
       + '.rs-sub{margin:18px 0 8px;padding-top:12px;border-top:1px dashed #e3e6eb;font-size:13.5px;color:#1f2a37}.rs-list{gap:6px}.rs-list .rs-row{padding:8px 10px;border-color:#eceef2}.rs-list .rs-row:hover{background:#fafbfc}'
       + '.rs-warn{background:#fafbfc;color:#4b5563;border:1px solid #eceef2}.rs-hand-box{background:#fff;border-color:#f5c2bd}'
       + '.ac-ref.need{background:#fff1f0;color:#c0392b}.ac-ref.ok,.ac-ref.re{background:#f3f4f6;color:#374151}'
@@ -70,7 +71,7 @@
       var k = d.pid + ':' + d.chatId;
       if (d.date !== day || seen[k]) return;
       seen[k] = 1;
-      rows.push({src: 'def', r: {key: k, pid: d.pid, chatId: d.chatId, label: d.label, kind: '불량', status: '확인 필요', products: d.product ? [d.product] : [], photos: (d.photos || 0) + (d.videos || 0), day: day,
+      rows.push({src: 'def', r: {id: 'def:' + k + ':' + day, key: k, pid: d.pid, chatId: d.chatId, label: d.label, kind: '불량', status: '확인 필요', products: d.product ? [d.product] : [], photos: (d.photos || 0) + (d.videos || 0), day: day,
         summary: '[불량] 확인 필요 (카톡 불량 사진 — 에이전트 장부 밖)\n고객: ' + (d.text || '(사무실 밖이라 가림)') + '\n증상: ' + (d.symptom || '') + '\n상품: ' + (d.product || (d.needsCheck ? '확인 필요' : '')) }});
     });
     var ord = {'발송 대기': 0, '정보 대기': 1, '확인 필요': 2, '발송함': 3};
@@ -89,7 +90,7 @@
   function checkRows() {
     var t = today();
     var old = fullRows().filter(stale).map(function (r) { return {stale: 1, r: Object.assign({}, r, {summary: '[출고 확인 필요] ' + md(r.day) + '에 재발송하겠다고 답했지만, 보냈다는 글(출고 · 송장)이 대화에 없어요\n' + (r.summary || '')})}; });
-    return old.concat(rowsOf(t).filter(function (x) { return x.r.status === '확인 필요'; }).map(function (x) { var m = (S.marks || {})[x.r.id]; return m && (m.sent || m.refund) ? null : x; }).filter(Boolean));
+    return old.concat(rowsOf(t).filter(function (x) { return x.r.status === '확인 필요'; }).map(function (x) { var m = (S.marks || {})[x.r.id]; return m && (m.sent || m.refund || m.notYet || m.hand) ? null : x; }).filter(Boolean));
   }
   /* 수거 접수 필요 (2026-11-27 사장님 "어제부터 자동수거 필요한것도 상단에 띄워줘. 나가야하는거랑 같이")
      = 반품 현황(/cs/returns, 식스샵프로 반품 · 교환)의 할 일 '수거 접수' + 카톡 자동 수거(/cs/kakao-pickup)의 접수 대기 · 확인 필요.
@@ -131,7 +132,9 @@
       var r = x.r, p = (r.products || []);
       return '<div class="rs-row" tabindex="0" data-i="' + (n0 + i) + '"><span class="rs-br">' + esc(r.label || '') + '</span><span class="rs-kd">' + esc(r.kind) + '</span>'
         + '<span class="rs-pd">' + esc(p.length ? p.join(' / ') : '상품 확인 필요') + '</span><span class="rs-ph">' + (r.photos ? '📷 ' + r.photos : '') + '</span>'
-        + (x.stale ? '<span class="rs-st check">출고 확인 · ' + esc(md(r.day)) + ' 약속</span><span class="rs-act"><button type="button" class="rs-go rs-sent" data-id="' + esc(r.id) + '">보냈어요</button><button type="button" class="rs-go rs-notyet" data-id="' + esc(r.id) + '">아직 안 보냄</button>' : '<span class="rs-st check">확인 필요</span><span class="rs-act">')
+        + (x.stale ? '<span class="rs-st check">출고 확인 · ' + esc(md(r.day)) + ' 약속</span>' : '<span class="rs-st check">확인 필요</span>')
+        + '<span class="rs-act"><button type="button" class="rs-go rs-sent" data-id="' + esc(r.id) + '">보냈어요</button><button type="button" class="rs-go rs-notyet" data-id="' + esc(r.id) + '" title="위 표(발송 대기)로 옮겨요">아직 안 보냄</button>'
+        + '<button type="button" class="rs-go rs-re" data-id="' + esc(r.id) + '" title="위 표(발송 대기)로 옮기고, 받는 곳을 알면 CJ 접수 칸을 채워요">재배송</button>' + accBtn(r)
         + '<button type="button" class="rs-go" data-k="' + esc(r.key) + '" title="카카오 채널 대화창 열기">대화</button></span></div>';
     }).join('') + '</div>' : '';
     BOX.forEach(function (id) {
@@ -161,7 +164,44 @@
   var MK_KEY = 'reship_marks';
   function fullRows() {
     var full = {}; ((S.full || {}).rows || []).forEach(function (r) { full[r.id] = r; });
-    return ((S.drafts || {}).reship || []).map(function (r) { var f = full[r.id] || {}; var m = (S.marks || {})[r.id] || {}; return Object.assign({}, r, {ship: f.ship || null, orderIds: f.orderIds || null, mark: m, status: m.sent ? '발송함' : m.refund ? '반품처리' : r.status}); });
+    return ((S.drafts || {}).reship || []).map(function (r) { var f = full[r.id] || {}; var m = (S.marks || {})[r.id] || {}; return Object.assign({}, r, {ship: f.ship || null, orderIds: f.orderIds || null, mark: m, status: m.sent ? '발송함' : m.refund ? '반품처리' : m.notYet && r.status === '확인 필요' ? '발송 대기' : r.status}); }).concat(snapRows(full));
+  }
+  /** 확인 필요에서 [아직 안 보냄] · [재배송]으로 올린 건 중 에이전트 장부에 없는 것(사진만 있는 불량 · 장부에서 지워진 줄) — 표시에 적어 둔 snap 으로 이어 감 (12-03) */
+  function snapRows(full) {
+    if (!S.drafts) return [];
+    var led = (S.drafts.reship || []).filter(Boolean), ids = {}; led.forEach(function (r) { ids[r.id] = 1; });
+    return Object.keys(S.marks || {}).filter(function (id) {
+      var m = S.marks[id], s = m && m.snap;
+      if (!s || !s.key || !m.notYet || ids[id]) return false;
+      return !(id.indexOf('def:') === 0 && led.some(function (r) { return r.key === s.key && r.day >= s.day; }));   // 그 뒤 에이전트 장부에 올랐으면 장부 줄만
+    }).map(function (id) { var m = S.marks[id], f = full[id] || {}; return Object.assign({}, m.snap, {id: id, ship: f.ship || null, orderIds: f.orderIds || null, mark: m, status: m.sent ? '발송함' : m.refund ? '반품처리' : '발송 대기'}); });
+  }
+  /** 장부 줄 + 확인 필요 줄에서 찾기 */
+  function findRow(id) { return fullRows().concat(checkRows().map(function (x) { return x.r; })).filter(function (x) { return x.id === id; })[0]; }
+  /** 표시에 남길 줄 정보 — 고객 글 · 이름 · 연락처는 넣지 않음 */
+  function snapOf(r) { return {key: r.key, pid: r.pid, chatId: r.chatId || String(r.key || '').split(':')[1], label: r.label || '', brand: r.brand || '', kind: r.kind || '', products: (r.products || []).slice(0, 3), day: r.day, photos: r.photos || 0, todo: r.todo || '', firstAt: r.firstAt || Date.now()}; }
+  function accBtn(r) {
+    var a = ((S.marks || {})[r.id] || {}).accident;
+    return '<button type="button" class="rs-go rs-acc' + (a ? ' on' : '') + '" data-id="' + esc(r.id) + '" title="' + (a ? '누르면 사고신고를 취소해요' : '사고접수 내역에 올려요 (10분 안에 주문 · 운송장 · 캡처)') + '">' + (a ? '사고신고됨' : '사고신고') + '</button>';
+  }
+  function saveMsg(x) { S.mkErr = '저장하지 못했어요 — ' + ((x && x.message) || x); }
+  /* [사고신고] (12-03 사장님 "사고신고 및 재배송 버튼도 만들어줘 전체적으로") — marks.accident → 맥미니 cs-accident(10분)가 사고접수 내역에 올림. 다시 누르면 취소. 줄은 그대로 남음 */
+  function accClick(b) {
+    var r = findRow(b.dataset.id); if (!r) return;
+    var on = ((S.marks || {})[r.id] || {}).accident;
+    if (!window.confirm((r.label || '') + ' ' + r.kind + ' 건' + (on ? '의 사고신고를 취소할까요?' : '을 택배 사고로 신고할까요?\n(사고접수 내역에 10분 안에 올라가요 — 택배사 접수는 따로 해 주세요)'))) return;
+    b.disabled = true;
+    markSave(r.id, {accident: on ? null : {at: Date.now(), by: meName() || '직원', key: r.key}}).then(function () { S.mkErr = ''; }).catch(saveMsg).then(draw);
+  }
+  /** [아직 안 보냄] · [재배송] — 위 표(발송 대기)로. 재배송은 받는 곳을 알면 CJ 건별 접수 칸까지 채움 */
+  function toList(b, cj) {
+    var r = findRow(b.dataset.id); if (!r) return;
+    b.disabled = true;
+    markSave(r.id, {notYet: Date.now(), snap: snapOf(r)}).then(function () {
+      S.mkErr = ''; draw();
+      var f = cj && findRow(r.id);
+      if (f && f.ship && f.ship.nm && !(f.mark || {}).bk && typeof window.cjbFromReship === 'function') cjFill(r.id);
+    }).catch(function (x) { saveMsg(x); draw(); });
   }
   /** 사유 한 줄 (2026-11-26 사장님 "사유는 대화내용을 보고 간략하게") — 고객 글 · 우리 약속에서 증상과 처리만 뽑음. 긴 대화는 마우스 올리면 */
   var SYM = [[/장식|큐빅|알(이)?\s*빠|떨어져|떨어졌|분리/, '장식 떨어짐'], [/부러|끊어|깨졌|깨져|파손|휘어|찌그러/, '파손'], [/변색|녹(이)?\s*(슬|생|났)|검게|까매|까맣/, '변색'],
@@ -275,6 +315,7 @@
           + (r.ship && r.ship.nm && !m.bk && typeof window.cjbFromReship === 'function' ? '<button type="button" class="rs-go rs-cj" data-id="' + esc(r.id) + '" title="CS 도구 건별 접수 칸에 받는 분 · 주소 · 상품을 채워요 — 접수 · 출력하면 송장번호가 여기 저절로 적혀요">CJ 접수</button>' : '')
           + (r.status === '발송함' ? '' : '<button type="button" class="rs-go rs-sent" data-id="' + esc(r.id) + '">발송함</button>')
           + (r.status === '발송함' ? '' : '<button type="button" class="rs-go rs-refund" data-id="' + esc(r.id) + '" title="재배송 대신 환불 — 표에서 빼요">반품처리</button>')
+          + accBtn(r)
           + (meName() === HAND_BY ? '<button type="button" class="rs-go rs-hand" data-id="' + esc(r.id) + '" title="표에서 빼고 희선님 PC에 알림">희선님께</button>' : '')
           + '<button type="button" class="rs-go" data-k="' + esc(r.key) + '" title="카카오 채널 대화창 열기">대화</button></td></tr>';
   }
@@ -388,7 +429,7 @@
     S.marks = all;
   }
   async function sentClick(id) {
-    var r = fullRows().filter(function (x) { return x.id === id; })[0]; if (!r) return;
+    var r = findRow(id); if (!r) return;
     if (!window.confirm((r.label || '') + ' ' + r.kind + ' 건을 발송함으로 적을까요?' + (r.mark && r.mark.inv ? '' : '\n(송장번호가 비어 있어요)'))) return;
     try {
       var base = await loadProxyBase(); if (!base) throw new Error('서버 연결 안 됨');
@@ -503,7 +544,7 @@
     draw();
   }
   function cjFill(id) {
-    var r = fullRows().filter(function (x) { return x.id === id; })[0]; if (!r || !r.ship) return;
+    var r = findRow(id); if (!r || !r.ship) return;
     var c = cols(r), s = r.ship, it = c.items;
     window.cjbFromReship({id: r.id, label: r.label, kind: r.kind, brand: r.brand, nm: s.nm, tel: s.tel, zip: s.zip, addr: s.addr, detail: s.detail,
       goods: it.map(function (i) { return i.name; }).join(' / ').slice(0, 100), opt: it.map(function (i) { return optShow(i.option); }).filter(Boolean).join(' / ').slice(0, 100),
@@ -585,7 +626,9 @@
     }
     if (b.classList.contains('rs-sent')) { hideTip(); sentClick(b.dataset.id); return; }
     if (b.classList.contains('rs-refund')) { hideTip(); refundClick(b.dataset.id); return; }
-    if (b.classList.contains('rs-notyet')) { hideTip(); b.disabled = true; markSave(b.dataset.id, {notYet: Date.now()}).then(function () { S.mkErr = ''; }).catch(function (x) { S.mkErr = '저장하지 못했어요 — ' + ((x && x.message) || x); }).then(draw); return; }
+    if (b.classList.contains('rs-notyet')) { hideTip(); toList(b, false); return; }
+    if (b.classList.contains('rs-re')) { hideTip(); toList(b, true); return; }
+    if (b.classList.contains('rs-acc')) { hideTip(); accClick(b); return; }
     if (b.dataset.rs === 'copy' || b.dataset.rs === 'csv') {
       if (b.dataset.rs === 'copy') { try { navigator.clipboard.writeText(tsv('\t')).then(function () { b.textContent = '복사했어요'; setTimeout(function () { b.textContent = '표 복사'; }, 1500); }); } catch (x) { /* noop */ } return; }
       var blob = new Blob(['﻿' + tsv(',')], {type: 'text/csv;charset=utf-8'}), u = URL.createObjectURL(blob), a2 = document.createElement('a');
