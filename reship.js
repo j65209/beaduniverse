@@ -344,7 +344,7 @@
           var k = h[0];
           if (k === 'inv') return invHtml(r, c);
           if (k === 'goods') return '<td class="c-goods">' + goodsHtml(c) + '</td>';
-          if (k === 'status') return '<td><span class="rs-st ' + (ST[c.status] || 'check') + '">' + esc(c.status) + '</span></td>';
+          if (k === 'status') return '<td><span class="rs-st ' + (ST[c.status] || 'check') + '">' + esc(cfmWait(r) || c.status) + '</span></td>';
           if (k === 'day') return '<td class="c-day">' + esc(dayShow(c.day)) + '</td>';
           if (k === 'kind') return '<td class="c-kind"><span class="rs-kd">' + esc(c.kind) + '</span></td>';
           if (k === 'ship') return shipHtml(c.nm, c.tel, c.zip, c.addr);
@@ -352,8 +352,8 @@
           return '<td class="c-' + k + '">' + esc(c[k]) + '</td>';
         }).join('') + '<td class="rs-act rs-act3"><div class="rs-btns">'
           + chkBtn(r)
-          + '<button type="button" class="rs-go rs-cj" data-id="' + esc(r.id) + '"' + (m.bk || !chkOk(r) ? ' disabled' : '') + ' title="' + (m.bk ? 'CJ 접수가 끝난 건이에요' : !chkOk(r) ? '1차 · 2차 확인을 마친 뒤에 눌러요' : '2차 확인이 끝나면 CJ 건별 접수(물류 발송)로 저절로 들어가요 — 안 들어갔을 때 눌러요. 출력하면 고객께 송장 안내') + '">재배송</button>' + lostBtn(r) + accBtn(r)
-          + (r.status === '발송함' ? '' : '<button type="button" class="rs-go rs-sent" data-chk="1" data-id="' + esc(r.id) + '"' + (chkOk(r) ? '' : ' disabled title="1차 · 2차 확인을 마친 뒤에 눌러요"') + '>발송함</button>')
+          + '<button type="button" class="rs-go rs-cj" data-id="' + esc(r.id) + '"' + (m.bk || !chkOk(r) ? ' disabled' : '') + ' title="' + (m.bk ? 'CJ 접수가 끝난 건이에요' : !chkOk(r) ? '고객 확인 답장을 받은 뒤에 눌러요' : 'CJ 건별 접수(물류 발송)로 바로 넣어요 — 출력하면 고객께 송장 안내') + '">재배송</button>' + lostBtn(r) + accBtn(r)
+          + (r.status === '발송함' ? '' : '<button type="button" class="rs-go rs-sent" data-chk="1" data-id="' + esc(r.id) + '"' + (chkOk(r) ? '' : ' disabled title="고객 확인 답장을 받은 뒤에 눌러요"') + '>발송함</button>')
           + (r.status === '발송함' ? '' : '<button type="button" class="rs-go rs-refund" data-id="' + esc(r.id) + '" title="재배송 대신 환불 — 표에서 빼요">반품처리</button>')
           + (meName() === HAND_BY ? '<button type="button" class="rs-go rs-hand" data-id="' + esc(r.id) + '" title="표에서 빼고 희선님 PC에 알림">희선님께</button>' : '')
           + '<button type="button" class="rs-go" data-k="' + esc(r.key) + '" title="카카오 채널 대화창 열기">대화</button></div></td></tr>';
@@ -508,35 +508,20 @@
     if (!r.ok) throw new Error('저장 HTTP ' + r.status);
     S.marks = all;
   }
-  /* ===== 재배송 더블체크 (2026-12-03 사장님 "재배송건은 1차, 2차 더블체크 후 체크 해야해")
-     marks[id].chk1 · chk2 = {at, by}. 두 번 다 확인해야 [재배송](CJ 접수) · [발송함]이 눌림. 2차는 1차와 다른 사람.
-     (어제 전 '확인 필요' 줄의 [보냈어요]는 이미 나간 건을 적는 것이라 그대로) */
-  function chkOk(r) { var m = (r && r.mark) || ((S.marks || {})[r && r.id]) || {}; return !!(m.chk1 && m.chk2); }
+  /* ===== 재배송 고객 확인 (2026-12-03 사장님 "고객한테 확실하게 물어보는게 좋을듯해 … 확답을 받고 진행하자" — 같은 날 넣은 직원 1차 · 2차 확인을 이것으로 바꿈)
+     맥미니 kakao-agent 가 고객에게 성함 · 주소 · 연락처 · 제품명 및 옵션을 보여 주고 묻고(장부 cfm), 고객이 '맞아요'로 답해야 cfm.ok.
+     확답 전에는 [재배송](CJ 접수) · [발송함]이 안 눌림. cfm 이 없는 줄(기능 전 · 손으로 넣은 줄)은 그대로. */
+  function chkOk(r) { var c = r && r.cfm; return !c || !!c.ok; }
+  function cfmWait(r) { var c = r && r.cfm; return c && !c.ok && r.status !== '발송함' && r.status !== '반품처리' ? (c.say ? '고객 답 확인' : '고객 확인 대기') : ''; }
   function chkBtn(r) {
-    if (r.status === '발송함' || r.status === '반품처리') return '';
-    var m = r.mark || {};
-    if (m.chk1 && m.chk2) return '<button type="button" class="rs-go" disabled title="1차 ' + esc(m.chk1.by || '') + ' · 2차 ' + esc(m.chk2.by || '') + '">확인 끝</button>';
-    var n = m.chk1 ? 2 : 1;
-    return '<button type="button" class="rs-go rs-chk" data-n="' + n + '" data-id="' + esc(r.id) + '" title="' + (n === 2 ? '1차 ' + esc(m.chk1.by || '') + ' 확인함 — 다른 분이 한 번 더 확인' : '보낼 상품 · 옵션 · 수량 · 받는 곳을 확인') + '">' + n + '차 확인</button>';
-  }
-  async function chkClick(b) {
-    var id = b.dataset.id, n = Number(b.dataset.n), r = fullRows().filter(function (x) { return x.id === id; })[0]; if (!r) return;
-    var me = meName(); if (!me) { window.alert('내 이름(PIN)으로 들어온 뒤에 확인해 주세요'); return; }
-    var m = r.mark || {};
-    if (n === 2 && m.chk1 && m.chk1.by === me) { window.alert('2차 확인은 1차(' + me + ')와 다른 분이 해 주세요'); return; }
-    var c = cols(r);
-    if (!window.confirm(n + '차 확인 — 아래가 맞나요?\n\n' + (r.label || '') + ' ' + (r.kind || '') + '\n· 보낼 상품: ' + (c.goods || '확인 필요') + (c.opt ? '\n· 옵션: ' + c.opt : '') + (c.qty ? '\n· 수량: ' + c.qty : '') + '\n· 받는 분: ' + (c.nm || '비어 있음') + ' ' + (c.tel || '') + '\n· 주소: ' + ([c.zip, c.addr].filter(Boolean).join(' ') || '비어 있음') + (n === 1 ? '' : '\n\n1차 확인: ' + (m.chk1 ? m.chk1.by : '')))) return;
-    b.disabled = true;
-    var p = {}; p['chk' + n] = {at: Date.now(), by: me};
-    var saved = false;
-    try { await markSave(id, p); S.mkErr = ''; saved = true; } catch (e) { S.mkErr = n + '차 확인을 저장하지 못했어요 — ' + ((e && e.message) || e); }
-    draw();
-    // 2차까지 끝 → CJ 건별 접수로 바로 (12-03 사장님 "자동으로 건별 접수로")
-    if (saved && n === 2) { var f = findRow(id); if (f && !(f.mark || {}).bk && f.status !== '발송함' && f.status !== '반품처리') cjFill(id); }
+    var w = cfmWait(r); if (!w) return '';
+    var c = r.cfm;
+    var t = !c.at ? '에이전트가 고객에게 받는 분 · 주소 · 연락처 · 제품명 및 옵션을 물을 차례예요' : c.say ? '고객이 확인 말고 다른 답을 했어요 — 대화를 보고 정보가 맞는지 확인해 주세요' : '고객에게 정보를 보여 주고 확인 답장을 기다려요 (' + new Date(c.at).toLocaleString('ko-KR') + (c.n > 1 ? ' · ' + c.n + '번째' : '') + ')';
+    return '<button type="button" class="rs-go" disabled title="' + esc(t) + '">' + w + '</button>';
   }
   async function sentClick(id, need) {
     var r = findRow(id); if (!r) return;
-    if (need && !chkOk(r)) { window.alert('1차 · 2차 확인을 마친 뒤에 발송함으로 적어요'); return; }
+    if (need && !chkOk(r)) { window.alert('고객이 받는 분 정보를 확인해 준 뒤에 발송함으로 적어요'); return; }
     if (!window.confirm((r.label || '') + ' ' + r.kind + ' 건을 발송함으로 적을까요?' + (r.mark && r.mark.inv ? '' : '\n(송장번호가 비어 있어요)'))) return;
     try {
       var base = await loadProxyBase(); if (!base) throw new Error('서버 연결 안 됨');
@@ -651,12 +636,12 @@
     draw();
   }
   /** 재배송 CJ 접수 — 12-03 사장님 "자동접수 · 재배송 접수 이런건 자동으로 건별 접수로 넣어줘야해"
-      1차 · 2차 확인이 끝나면 칸을 채우지 않고 CJ 건별 접수(물류 발송)로 바로 → 접수되면 booked 가 송장번호를 이 줄에.
-      확인 전이면 접수하지 않음(더블체크 규칙). 받는 분 · 주소 · 상품이 비면 예전처럼 칸만 채움. 보낼 것이 애매한 줄은 맥미니 reship-call 이 희선님을 부름 */
+      [재배송]을 누르면 칸을 채우지 않고 CJ 건별 접수(물류 발송)로 바로 → 접수되면 booked 가 송장번호를 이 줄에.
+      고객 확답 전이면 접수하지 않음(12-03 고객 확인 규칙). 받는 분 · 주소 · 상품이 비면 예전처럼 칸만 채움. 보낼 것이 애매한 줄은 맥미니 reship-call 이 희선님을 부름 */
   var CJ_BUSY = {};
   async function cjFill(id) {
     var r = findRow(id); if (!r || (r.mark || {}).bk || CJ_BUSY[id]) return;
-    if (!chkOk(r)) { S.mkErr = '1차 · 2차 확인이 끝나면 CJ 건별 접수로 저절로 들어가요'; draw(); return; }
+    if (!chkOk(r)) { S.mkErr = '고객이 받는 분 정보를 확인해 준 뒤에 접수해요'; draw(); return; }
     var c = cols(r), s = r.ship || {}, it = c.items;
     var o = {id: r.id, label: r.label, kind: r.kind, brand: r.brand, nm: s.nm || '', tel: s.tel || '', zip: s.zip || '', addr: s.addr || '', detail: s.detail || '',
       goods: it.map(function (i) { return i.name; }).join(' / ').slice(0, 100), opt: it.map(function (i) { return optShow(i.option); }).filter(Boolean).join(' / ').slice(0, 100),
@@ -733,7 +718,7 @@
     if (b.classList.contains('rs-pkreq')) { hideTip(); pkFill(b.dataset.id, b); return; }
     if (b.classList.contains('rs-pkdone')) { hideTip(); pkDone(b); return; }
     if (b.classList.contains('rs-pkre')) { hideTip(); pkRebook(b); return; }
-    if (b.classList.contains('rs-cj')) { hideTip(); var cr = fullRows().filter(function (x) { return x.id === b.dataset.id; })[0]; if (cr && !chkOk(cr)) { window.alert('1차 · 2차 확인을 마친 뒤에 재배송 접수해요'); return; } if (cr && !window.confirm((cr.label || '') + ' ' + (cr.kind || '') + ' 재배송을 CJ대한통운 건별 접수(물류 발송)로 바로 넣을까요?')) return; cjFill(b.dataset.id); return; }
+    if (b.classList.contains('rs-cj')) { hideTip(); var cr = fullRows().filter(function (x) { return x.id === b.dataset.id; })[0]; if (cr && !chkOk(cr)) { window.alert('고객이 받는 분 정보를 확인해 준 뒤에 재배송 접수해요'); return; } if (cr && !window.confirm((cr.label || '') + ' ' + (cr.kind || '') + ' 재배송을 CJ대한통운 건별 접수(물류 발송)로 바로 넣을까요?')) return; cjFill(b.dataset.id); return; }
     if (b.classList.contains('rs-hand')) {
       hideTip();
       var hr = fullRows().filter(function (x) { return x.id === b.dataset.id; })[0];
@@ -747,7 +732,6 @@
       b.disabled = true; markSave(b.dataset.id, {hand: Object.assign({}, hm, {done: Date.now()})}).then(function () { S.mkErr = ''; if (hdr) try { if (window.CsInbox && CsInbox.settle) CsInbox.settle({chat: hdr.key}, '희선님 처리 끝'); } catch (x) { /* noop */ } }).catch(function (x) { S.mkErr = '저장하지 못했어요 — ' + ((x && x.message) || x); }).then(draw);
       return;
     }
-    if (b.classList.contains('rs-chk')) { hideTip(); chkClick(b); return; }
     if (b.classList.contains('rs-sent')) { hideTip(); sentClick(b.dataset.id, !!b.dataset.chk); return; }
     if (b.classList.contains('rs-refund')) { hideTip(); refundClick(b.dataset.id); return; }
     if (b.classList.contains('rs-notyet')) { hideTip(); toList(b, false); return; }
