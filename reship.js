@@ -174,7 +174,9 @@
       if (r.orderId && seen[r.orderId]) return;
       seen[r.orderId] = 1;
       var ck = r.chat && /^https:\/\//.test(r.chat.link || '') ? r.chat.link : '';
-      out.push({r: {id: r.key, pick: 1, src: 'ret', brand: r.brand || '', pkind: r.kind === '교환' ? 'exchange' : 'return', wbl: r.sentWbl || S.pkw[r.key] || '', wbls: r.sentWbl ? [r.sentWbl] : [], key: '', link: ck, label: r.brandName || r.brand || '', kind: r.kind || '반품', goods: (r.items || []).join(' / '), nm: r.nm || '', orderId: r.orderId || '', day: d, at: t,
+      // 12-03 — 파트너센터 주소(business.kakao.com/{채널}/chats/{방})에서 열쇠를 뽑아 [대화]도 오피스 안 채팅방으로
+      var cm = /business\.kakao\.com\/(_[A-Za-z0-9]{3,20})\/chats\/(\d{6,25})/.exec(ck), ckey = cm ? cm[1] + ':' + cm[2] : '';
+      out.push({r: {id: r.key, pick: 1, src: 'ret', brand: r.brand || '', pkind: r.kind === '교환' ? 'exchange' : 'return', wbl: r.sentWbl || S.pkw[r.key] || '', wbls: r.sentWbl ? [r.sentWbl] : [], key: ckey, link: ck, label: r.brandName || r.brand || '', kind: r.kind || '반품', goods: (r.items || []).join(' / '), nm: r.nm || '', orderId: r.orderId || '', day: d, at: t,
         stop: false, st: '수거 접수 필요', why: (r.late ? '늦음 · ' : '') + '식스샵프로 ' + (r.claimStatus || '반품') + ' · 회수 운송장 없음',
         summary: '[수거 접수 필요] ' + (r.kind || '반품') + ' · 식스샵프로 ' + (r.claimStatus || '') + '\n' + (r.todoKo || '회수 운송장 없음') + '\n상품: ' + (r.items || []).join(' · ') + '\n주문 ' + (r.orderId || '')}});
     });
@@ -196,7 +198,7 @@
         + '<span class="rs-act rs-ckb"><button type="button" class="rs-go rs-sent" data-id="' + esc(r.id) + '">보냈어요</button>'
         + lostBtn(r)
         + '<button type="button" class="rs-go rs-re" data-id="' + esc(r.id) + '" title="위 표(발송 대기)로 옮기고, 받는 곳을 알면 CJ 접수 칸을 채워요">재배송</button>'
-        + '<button type="button" class="rs-go" data-k="' + esc(r.key) + '" title="카카오 채널 대화창 열기">대화</button>'
+        + '<button type="button" class="rs-go" data-k="' + esc(r.key) + '" title="대화 보기 — 오피스 안 채팅방">대화</button>'
         + '<details class="rs-more"><summary title="더보기">⋯</summary><div class="rs-menu"><button type="button" class="rs-go rs-notyet" data-id="' + esc(r.id) + '" title="위 표(발송 대기)로 옮겨요">아직 안 보냄</button>' + accBtn(r) + '</div></details></span></div>';
     }).join('') + '</div>' : '';
     BOX.forEach(function (id) {
@@ -404,7 +406,7 @@
           + (r.status === '발송함' ? '' : '<button type="button" class="rs-go rs-sent" data-chk="1" data-id="' + esc(r.id) + '"' + (chkOk(r) ? '' : ' disabled title="고객 확인 답장을 받은 뒤에 눌러요"') + '>발송함</button>')
           + (r.status === '발송함' ? '' : '<button type="button" class="rs-go rs-refund" data-id="' + esc(r.id) + '" title="재배송 대신 환불 — 표에서 빼요">반품처리</button>')
           + (meName() === HAND_BY ? '<button type="button" class="rs-go rs-hand" data-id="' + esc(r.id) + '" title="표에서 빼고 희선님 PC에 알림">희선님께</button>' : '')
-          + '<button type="button" class="rs-go" data-k="' + esc(r.key) + '" title="카카오 채널 대화창 열기">대화</button></div></td></tr>';
+          + '<button type="button" class="rs-go" data-k="' + esc(r.key) + '" title="대화 보기 — 오피스 안 채팅방">대화</button></div></td></tr>';
   }
   /* 수거 줄 (11-27 사장님 "송장번호에 자동수거해야하는 송장번호 넣어주고 자동수거 요청 배지 우측에 · 연락처 주소 우편번호는 기본적으로 다 문의한 사람들") —
      받는 분 · 연락처 · 우편번호 · 주소 = 식스샵프로 주문 상세(프록시 /cs/label, 사무실 인터넷만, 화면 메모리에만 — 저장 안 함).
@@ -452,7 +454,7 @@
           + (r.wd === 'now' ? '<button type="button" class="rs-go rs-pkdone" data-id="' + esc(r.id) + '" data-wd="1" title="회수하지 않기로 했거나 따로 처리했으면 표에서 빼요">처리 끝</button>' : '')
           + (r.said ? '<button type="button" class="rs-go rs-pkdone" data-id="' + esc(r.id) + '" title="환불 · 교환까지 끝냈으면 표에서 빼요">처리 끝</button>' : '')
           + (!r.said && (!r.wd || (r.wd === 'now' && !r.canRe)) && typeof window.cjbFromPickup === 'function' ? '<button type="button" class="rs-go rs-cj rs-pkreq" data-id="' + esc(r.id) + '" title="CJ 건별 접수(반품 회수)로 바로 넣어요 — 받는 분 · 주소 · 회수할 송장 · 상품">자동수거 요청</button>' : '')
-          + (r.key ? '<button type="button" class="rs-go" data-k="' + esc(r.key) + '" title="카카오 채널 대화창 열기">대화</button>' : (r.link ? '<a class="rs-go rs-link" href="' + esc(r.link) + '" target="_blank" rel="noopener">카톡 방</a>' : '')) + '</td></tr>';
+          + (r.key ? '<button type="button" class="rs-go" data-k="' + esc(r.key) + '" title="대화 보기 — 오피스 안 채팅방">대화</button>' : (r.link ? '<a class="rs-go rs-link" href="' + esc(r.link) + '" target="_blank" rel="noopener">카톡 방</a>' : '')) + '</td></tr>';
   }
   /** 수거 줄 받는 분 정보 — 주문마다 한 번 (실패 · 사무실 밖이면 다시 묻지 않음) */
   async function labLoad(base) {
@@ -622,7 +624,7 @@
     var hs = handRows(); if (!hs.length) return '';
     return '<div class="rs-hand-box"><b>희선님 처리 요청 ' + hs.length + '건</b> — 재배송 표에서 빼 둔 건이에요' + hs.map(function (r) {
       return '<div><b>' + esc(r.label || '') + ' ' + esc(r.kind) + '</b> ' + esc(shortWhy(r)) + ' <span class="rs-op">' + esc((r.products || []).join(' / ').slice(0, 60)) + '</span>'
-        + '<button type="button" class="rs-go" data-k="' + esc(r.key) + '" title="카카오 채널 대화창 열기">대화</button><button type="button" class="rs-go rs-handdone" data-id="' + esc(r.id) + '">처리 끝</button></div>';
+        + '<button type="button" class="rs-go" data-k="' + esc(r.key) + '" title="대화 보기 — 오피스 안 채팅방">대화</button><button type="button" class="rs-go rs-handdone" data-id="' + esc(r.id) + '">처리 끝</button></div>';
     }).join('') + '</div>';
   }
   var notified = {};
@@ -807,13 +809,8 @@
     if (b.classList.contains('rs-go')) {
       hideTip();
       var key = b.dataset.k;
-      // 11-27 사장님 "대화 누르면 바로 카카오채널 대화장으로 바로 이동" — 파트너센터 채팅방 (PC 새 탭 · 휴대폰은 이 창)
-      var kk = String(key || '').split(':');
-      if (/^_[A-Za-z0-9]+$/.test(kk[0] || '') && /^\d{6,20}$/.test(kk[1] || '')) {
-        var url = 'https://business.kakao.com/' + kk[0] + '/chats/' + kk[1];
-        if (window.matchMedia && window.matchMedia('(max-width: 700px)').matches) location.assign(url); else window.open(url, '_blank', 'noopener');
-        return;
-      }
+      // 12-03 사장님 "카카오채널 대화 내용은 에이전트에서 바로 보이게 · 카카오채널 로그인해서 안 보이게" → 오피스 안 채팅방 창으로
+      //   (11-27 의 파트너센터 바로 가기는 걷어 냄 — 파트너센터는 채팅방 창 아래 [파트너센터 열기]로 그대로 갈 수 있음)
       try { if (typeof triggerCs === 'function' && document.getElementById('viewCs').hidden) triggerCs(); } catch (x) { /* noop */ }
       setTimeout(function () { try { var k = document.getElementById('kkoBox'); if (k) k.scrollIntoView({behavior: 'smooth', block: 'start'}); if (typeof kkoTab === 'function') kkoTab('chat'); kkoOpenChat(key); } catch (x) { console.warn('재배송 장부 대화 열기', x); } }, 400);
       return;
