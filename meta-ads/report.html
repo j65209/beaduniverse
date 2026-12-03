@@ -73,6 +73,17 @@
   .kpi.hero .line { font-size:13px; color:var(--muted); margin-top:4px }
   .kpi.hero .line b { color:var(--text) }
   @media (max-width:520px) { .kpi.hero .value.won { font-size:29px } }
+  /* 오늘 한 칸 — 맨 위 ROAS, 아래 매출 · 지출 원/달러 (2026-12-03 사장님 "한개의 칸에서 강조 · 로아스는 최상단") */
+  .kpi.now-all { grid-column:span 2 }
+  .now-roas { display:flex; align-items:baseline; gap:12px; padding-bottom:10px; margin-bottom:12px; border-bottom:1px solid rgba(251,191,36,.3) }
+  .now-roas-k { font-size:13px; font-weight:700; color:var(--muted) }
+  .now-roas-v { font-size:44px; font-weight:900; letter-spacing:-1px; line-height:1; color:var(--text); font-variant-numeric:tabular-nums }
+  .now-roas-at { font-size:12px; color:var(--muted); margin-left:auto }
+  .now-pair { display:grid; grid-template-columns:1fr 1fr; gap:16px }
+  .now-cell.sales .value { color:#fbbf24 }
+  .now-cell.spend { border-left:1px solid var(--border); padding-left:16px }
+  .now-cell.spend .value { color:#22d3ee }
+  @media (max-width:560px) { .kpi.now-all { grid-column:auto } .now-pair { grid-template-columns:1fr } .now-cell.spend { border-left:0; padding-left:0; border-top:1px solid var(--border); padding-top:10px } }
   .kpi .label-ko { color:var(--muted); font-weight:500; font-size:10.5px; text-transform:none; letter-spacing:0; margin-left:5px }
 
   /* === 공통 날짜 필터 바 === */
@@ -681,18 +692,27 @@
          <div style="color:var(--muted);font-size:10.5px;margin-top:4px">${bs.active_campaign_count}개 캠페인${bs.lifetime_only_count ? ` · 총예산 ${bs.lifetime_only_count}개는 빠짐` : ''}${bs.adsets_missing ? ' · 광고세트 예산 못 읽음' : ''}${top ? ` · ${top}` : ''}</div>`
       : `<div class="line">${bs.account_stopped ? `광고 계정 ${escapeHtml((data.account || {}).status_label || '정지')} — 광고 멈춤` : bs.active_campaign_count === 0 ? '집행 중인 캠페인 없음' : '예산 데이터 없음'}</div>`;
     return `
-      <div class="kpi hero sales-now">
-        <div class="label">오늘 실시간 매출 (공홈)</div>
-        ${fresh ? `<div class="value won">${won(s.today.krw)}</div>
-        <div class="line"><b>${s.today.orders || 0}건</b>${s.today.cancel ? ` · 취소 ${wonTxt(s.today.cancel)} 뺀 금액` : ''}</div>
-        <div class="line">${kstTime(s.at)} 기준</div>`
-        : `<div class="value">—</div><div class="line">오늘 매출을 아직 못 받았어요</div>`}
-      </div>
-      <div class="kpi hero spend-today">
-        <div class="label">오늘 지출</div>
-        <div class="value won">${won((today.spend || 0) * rate)}</div>
-        <div class="usd">${fmt.money(today.spend)}<span>${rateTxt}</span></div>
-        <div class="line">${fresh ? roas(s.today.krw || 0, today.spend) : ''}</div>
+      <div class="kpi hero sales-now now-all">
+        <div class="now-roas">
+          <span class="now-roas-k">오늘 ROAS</span>
+          <span class="now-roas-v"${fresh && today.spend > 0 ? roasStyle((s.today.krw || 0) / 1400 / today.spend) : ''}>${fresh && today.spend > 0 ? fmt.dec((s.today.krw || 0) / 1400 / today.spend) : '—'}</span>
+          <span class="now-roas-at">${fresh ? `${kstTime(s.at)} 기준` : '오늘 매출 아직 못 받음'}</span>
+        </div>
+        <div class="now-pair">
+          <div class="now-cell sales">
+            <div class="label">오늘 매출 (공홈)</div>
+            ${fresh ? `<div class="value won">${won(s.today.krw)}</div>
+            <div class="usd">${fmt.money((s.today.krw || 0) / rate)}</div>
+            <div class="line"><b>${s.today.orders || 0}건</b>${s.today.cancel ? ` · 취소 ${wonTxt(s.today.cancel)} 뺌` : ''}</div>`
+            : `<div class="value">—</div>`}
+          </div>
+          <div class="now-cell spend">
+            <div class="label">오늘 지출 (메타)</div>
+            <div class="value won">${won((today.spend || 0) * rate)}</div>
+            <div class="usd">${fmt.money(today.spend)}</div>
+            <div class="line">${rateTxt}</div>
+          </div>
+        </div>
       </div>
       <div class="kpi hero spend-yesterday">
         <div class="label">어제 지출</div>
