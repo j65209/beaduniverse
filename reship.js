@@ -178,7 +178,7 @@
   var MK_KEY = 'reship_marks';
   function fullRows() {
     var full = {}; ((S.full || {}).rows || []).forEach(function (r) { full[r.id] = r; });
-    return ((S.drafts || {}).reship || []).map(function (r) { var f = full[r.id] || {}; var m = (S.marks || {})[r.id] || {}; return Object.assign({}, r, {ship: f.ship || null, orderIds: f.orderIds || null, mark: m, status: m.sent ? '발송함' : m.refund ? '반품처리' : m.notYet && r.status === '확인 필요' ? '발송 대기' : r.status}); }).concat(snapRows(full));
+    return ((S.drafts || {}).reship || []).map(function (r) { var f = full[r.id] || {}; var m = (S.marks || {})[r.id] || {}; return Object.assign({}, r, {ship: shipOr({ship: f.ship, key: r.key}), orderIds: f.orderIds || null, mark: m, status: m.sent ? '발송함' : m.refund ? '반품처리' : m.notYet && r.status === '확인 필요' ? '발송 대기' : r.status}); }).concat(snapRows(full));
   }
   /** 확인 필요에서 [아직 안 보냄] · [재배송]으로 올린 건 중 에이전트 장부에 없는 것(사진만 있는 불량 · 장부에서 지워진 줄) — 표시에 적어 둔 snap 으로 이어 감 (12-03) */
   function snapRows(full) {
@@ -188,7 +188,7 @@
       var m = S.marks[id], s = m && m.snap;
       if (!s || !s.key || !m.notYet || ids[id]) return false;
       return !(id.indexOf('def:') === 0 && led.some(function (r) { return r.key === s.key && r.day >= s.day; }));   // 그 뒤 에이전트 장부에 올랐으면 장부 줄만
-    }).map(function (id) { var m = S.marks[id], f = full[id] || {}; return Object.assign({}, m.snap, {id: id, ship: f.ship || null, orderIds: f.orderIds || null, mark: m, status: m.sent ? '발송함' : m.refund ? '반품처리' : '발송 대기'}); });
+    }).map(function (id) { var m = S.marks[id], f = full[id] || {}; return Object.assign({}, m.snap, {id: id, ship: shipOr({ship: f.ship, key: m.snap.key}), orderIds: f.orderIds || null, mark: m, status: m.sent ? '발송함' : m.refund ? '반품처리' : '발송 대기'}); });
   }
   /** 장부 줄 + 확인 필요 줄에서 찾기 */
   function findRow(id) { return fullRows().concat(checkRows().map(function (x) { return x.r; })).filter(function (x) { return x.id === id; })[0]; }
@@ -361,11 +361,23 @@
      받는 분 · 연락처 · 우편번호 · 주소 = 식스샵프로 주문 상세(프록시 /cs/label, 사무실 인터넷만, 화면 메모리에만 — 저장 안 함).
      송장번호 칸 = 회수할 택배의 운송장(이중 배송은 처음 보낸 것). [자동수거 요청] = CS 도구 건별 접수를 '반품 회수'로 채움 */
   // 받는 분 · 연락처 · 주소 — 운송장 다시 찍기 자료(S.lab) → 없으면 반품 현황이 주문에서 읽은 것(/cs/kakao-reship returns, 사무실 안에서만) (11-27 사장님 "주소 연락처랑 다 왜 안뜨냐고")
+  // 주문을 못 찾은 줄 — 고객이 그 카톡 방에 남긴 성함 · 연락처 (맥미니 cs-return-board fillChat, 사무실 안에서만, 12-03 사장님 "개인정보가 왜 안 되냐고")
+  function chatRcv(key) {
+    var c = key && (((S.full || {}).returns) || {})['chat:' + key];
+    return c && (c.nm || c.tel) ? c : null;
+  }
+  // 장부 줄 받는 곳 — 장부에 없으면 대화 속 성함 · 연락처
+  function shipOr(r) {
+    var s = r.ship; if (s && s.nm && s.tel) return s;
+    var c = chatRcv(r.key); if (!c) return s || null;
+    s = s || {orderId: '', items: [], at: c.at};
+    return Object.assign({}, s, {nm: s.nm || c.nm, tel: s.tel || c.tel, zip: s.addr ? s.zip : c.zip, addr: s.addr || c.addr, detail: s.addr ? s.detail : c.detail, err: s.addr || c.addr ? s.err : '주소 확인 필요'});
+  }
   function pkRcv(r) {
-    if (!r.orderId) return null;
+    if (!r.orderId) return chatRcv(r.key);
     var a = S.lab[r.orderId]; if (a) return a;
     var b = (((S.full || {}).returns) || {})[r.orderId];
-    return b && !b.err && b.nm ? b : null;
+    return b && !b.err && b.nm ? b : chatRcv(r.key);
   }
   function pkRow(x, i) {
         var r = x.r, v = pkRcv(r) || {};
