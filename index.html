@@ -15111,6 +15111,8 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
               <label class="cjb-f s2"><span>수량</span><input class="cjb-in" id="cjbGQty" type="number" min="1" value="1"></label>
               <label class="cjb-f s4"><span>옵션</span><input class="cjb-in" id="cjbGOpt" autocomplete="off"></label>
               <label class="cjb-f s2"><span>박스</span><select class="cjb-in" id="cjbBoxT"></select></label>
+              <!-- 운임 (12-03 사장님 "신용접수로 자동이지 · 착불 버튼도 만들어줘") — 기본 신용(회사 계약 운임), 착불 = 받는 분이 냄 -->
+              <div class="cjb-f s2"><span>운임</span><span class="cjb-seg" id="cjbFrt" role="group" aria-label="운임" data-v="03"><button type="button" data-v="03" aria-pressed="true" onclick="cjbSetFrt('cjbFrt','03')">신용</button><button type="button" data-v="02" aria-pressed="false" onclick="cjbSetFrt('cjbFrt','02')">착불</button></span></div>
               <label class="cjb-f s3"><span>주문번호 (없으면 자동)</span><input class="cjb-in" id="cjbOrd" autocomplete="off"></label>
               <label class="cjb-f s3"><span>물품 가액 (원)</span><input class="cjb-in" id="cjbAmt" inputmode="numeric" autocomplete="off"></label>
               <label class="cjb-f"><span>배송 메시지</span><input class="cjb-in" id="cjbMemo" autocomplete="off"></label>
@@ -15152,6 +15154,7 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
           <span class="cjb-lab" id="cjbFPrt" title="접수하면 운송장번호가 바로 붙고, 오피스에서 운송장을 인쇄해요">🖨 운송장 <b>자체 출력</b> (오피스에서 인쇄)</span>
           <label class="cjb-lab">브랜드 <select class="cjb-in" id="cjbFBrand" style="width:auto;min-height:32px"></select></label>
           <label class="cjb-lab">박스 <select class="cjb-in" id="cjbFBox" style="width:auto;min-height:32px"></select></label>
+          <span class="cjb-lab">운임 <span class="cjb-seg" id="cjbFFrt" role="group" aria-label="운임" data-v="03"><button type="button" data-v="03" aria-pressed="true" onclick="cjbSetFrt('cjbFFrt','03')">신용</button><button type="button" data-v="02" aria-pressed="false" onclick="cjbSetFrt('cjbFFrt','02')">착불</button></span></span>
           <label class="cjb-lab"><input type="checkbox" id="cjbFGroup" checked onchange="cjbFileRender()"> 같은 주문번호는 한 상자로</label>
         </div>
         <div class="cjb-drop" id="cjbDrop">
@@ -15213,6 +15216,7 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
                 <label class="cjb-f s2"><span>오른쪽으로 밀기 (mm, − 는 왼쪽)</span><input class="cjb-in" id="cjbP_ml" type="number" min="-20" max="20" step="0.5"></label>
                 <label class="cjb-f s2"><span>글자 크기 (%)</span><input class="cjb-in" id="cjbP_scale" type="number" min="60" max="150" step="5"></label>
                 <label class="cjb-f s2"><span>바코드 종류</span><select class="cjb-in" id="cjbP_bc"><option value="CODE128">CODE128</option><option value="ITF">ITF (2 of 5)</option></select></label>
+                <label class="cjb-f s2"><span>프린터 해상도</span><select class="cjb-in" id="cjbP_dpi" title="바코드 막대를 프린터 점에 딱 맞춰 찍어요 — 감열 라벨 프린터는 대부분 203"><option value="203">203 dpi (보통)</option><option value="300">300 dpi</option></select></label>
                 <label class="cjb-f s2"><span>한 건에 몇 장</span><input class="cjb-in" id="cjbP_copies" type="number" min="1" max="3" step="1"></label>
               </div>
             </div>
@@ -20072,6 +20076,8 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
     if(t==='one') cjbOneList();
     if(t==='set') cjbPrintPreview();
   }
+  function cjbSetFrt(id,v){ const g=document.getElementById(id); if(!g) return; g.dataset.v=v==='02' ? '02' : '03'; g.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===g.dataset.v))); }
+  const _cjbFrtOf=id=>document.getElementById(id)?.dataset.v==='02' ? '02' : '03';
   function cjbSetPrt(id,v){ const g=document.getElementById(id); if(!g) return; g.dataset.v=v; g.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===v))); }
   // 발송(건별 · 파일)은 자체 출력만 (2026-11-24 사장님 "건별접수,파일접수 오피스앱에서 출력하는거 자체출력이야"). 반품 회수는 부르는 쪽에서 '01'
   const _cjbPrtOf=()=>'02';
@@ -20174,9 +20180,9 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
       sender:ret ? cust : co, rcvr:ret ? co : cust,
       goods:[{nm:_cjbV('cjbGNm'),opt:_cjbV('cjbGOpt'),qty:_cjbV('cjbGQty')||1}],
       box_type:_cjbV('cjbBoxT'), box_qty:1, article_amt:_cjbV('cjbAmt'), cust_use_no:_cjbV('cjbOrd'), memo:_cjbV('cjbMemo'), ori_invc_no:ret ? _cjbV('cjbOri') : '',
-      reason:ret ? _cjbV('cjbReason') : '', place:_cjb.place,
+      reason:ret ? _cjbV('cjbReason') : '', place:_cjb.place, frt_dv:ret ? '03' : _cjbFrtOf('cjbFrt'),
     };
-    if(_cjb.env==='prod' && !confirm(`[${CJB_PLACE[_cjb.place]}] ${ret ? '반품 회수' : '택배'} 접수를 CJ대한통운에 실제로 보낼까요?\n${cust.nm} · ${_cjbV('cjbGNm')}`)) return;
+    if(_cjb.env==='prod' && !confirm(`[${CJB_PLACE[_cjb.place]}]${!ret && _cjbFrtOf('cjbFrt')==='02' ? ' [착불]' : ''} ${ret ? '반품 회수' : '택배'} 접수를 CJ대한통운에 실제로 보낼까요?\n${cust.nm} · ${_cjbV('cjbGNm')}`)) return;
     _cjb.busy=true; btn.disabled=true; out.innerHTML='<div class="cjb-msg">접수하는 중…</div>';
     try{
       const j=await _cjbCall({action:'book',item,kind:'single',by:_cjbMe()});
@@ -20228,6 +20234,7 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
     ['cjbCNm','cjbCTel','cjbCZip','cjbCAddr','cjbCDet','cjbGNm','cjbGOpt','cjbOrd','cjbAmt','cjbOri','cjbMemo','cjbReason'].forEach(id=>{ _cjbSet(id,''); document.getElementById(id)?.classList.remove('bad'); });
     _cjbSet('cjbGQty','1');
     if(_cjb.sender && _cjb.sender.nm) _cjbFillSender();   // 보내는 분은 늘 회사 기본값으로 되돌림 (12-03)
+    cjbSetFrt('cjbFrt','03');   // 운임은 늘 신용으로 되돌림 — 착불은 그 건만
     const rm=document.getElementById('cjbRetMsg'); if(rm) rm.innerHTML='';
     ['cjbPostC','cjbPostS'].forEach(id=>{ const b=document.getElementById(id); if(b){ b.hidden=true; b.innerHTML=''; } });
     if(keepMsg!==true){ const o=document.getElementById('cjbOneOut'); if(o) o.innerHTML=''; }
@@ -20375,7 +20382,7 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
     const tf=t=>String(t||'').replace(/^(02)(\d{3,4})(\d{4})$/,'$1-$2-$3').replace(/^(\d{3})(\d{3,4})(\d{4})$/,'$1-$2-$3');
     const labels=[];
     for(const it of its) for(let k=0;k<(it.bqty||1);k++) labels.push({id:0, env:'dev', brand:_cjbV('cjbFBrand') || it.brand || '', invc_no:'000000000000', cust_use_no:it.ord||'', rcpt_ymd:ymd, rcpt_dv:'01',
-      box_type:_cjbBoxCode(it.box) || _cjbV('cjbFBox') || '01', box_qty:String(it.bqty||1), frt_dv:'03', memo:it.memo||'',
+      box_type:_cjbBoxCode(it.box) || _cjbV('cjbFBox') || '01', box_qty:String(it.bqty||1), frt_dv:_cjbFrtOf('cjbFFrt'), memo:it.memo||'',
       rcvr:{nm:it.nm, tel:tf(it.tel), cell:'', zip:it.zip||'', addr:it.addr, detail:it.detail||''},
       sendr:{nm:s.nm||'', tel:s.tel||'', zip:s.zip||'', addr:s.addr||'', detail:s.detail||''},
       goods:it.goods.length ? it.goods : [{nm:'',qty:1}], clsf:null, print_count:0});
@@ -20430,7 +20437,7 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
     if(!list.length) return;
     const s=_cjb.sender||{};
     if(!(s.nm && s.tel && s.addr && String(s.zip||'').length>=5)){ document.getElementById('cjbFProg').textContent='보내는 분 기본값이 없어요 — 건별접수 탭 아래 \'보내는 분\'을 넣고 기본값으로 저장해 주세요'; return; }
-    if(!confirm(`[${CJB_PLACE[_cjb.place]}] ${list.length}건을 ${_cjb.env==='prod' ? 'CJ대한통운에 실제로' : '개발 서버(시험)로'} 접수할까요?`)) return;
+    if(!confirm(`[${CJB_PLACE[_cjb.place]}]${_cjbFrtOf('cjbFFrt')==='02' ? ' [착불]' : ''} ${list.length}건을 ${_cjb.env==='prod' ? 'CJ대한통운에 실제로' : '개발 서버(시험)로'} 접수할까요?`)) return;
     _cjb.busy=true; _cjb.stop=false;
     const prog=document.getElementById('cjbFProg'), stopBtn=document.getElementById('cjbFStop');
     if(stopBtn) stopBtn.hidden=false;
@@ -20443,7 +20450,7 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
       const item={ rcpt_dv:'01', prt_st:prt, brand:brand || it.brand || '', cust_use_no:it.ord,
         sender:{...s, nm:it.snm || s.nm, tel:it.stel || s.tel},
         rcvr:{nm:it.nm, tel:it.tel, tel2:it.tel2, zip:it.zip, addr:it.addr, detail:it.detail},
-        goods:it.goods, box_type:_cjbBoxCode(it.box) || box, box_qty:it.bqty||1, memo:it.memo, place:_cjb.place };
+        goods:it.goods, box_type:_cjbBoxCode(it.box) || box, box_qty:it.bqty||1, memo:it.memo, place:_cjb.place, frt_dv:_cjbFrtOf('cjbFFrt') };
       try{ it.res=await _cjbCall({action:'book',item,kind:'file',batch_id:batch,by:_cjbMe()}); }
       catch(e){ it.res={ok:false,detail:(e && e.message) || String(e)}; }
       it.state=it.res && it.res.ok ? 'ok' : 'fail'; if(it.state==='ok'){ ok++; it.sel=false; } else fail++;
@@ -20601,8 +20608,8 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
   // ---- 운송장 출력 (2026-11-24 사장님 "오피스에서 바로 출력 가능하다면 기능 넣어주고. 우리가 설정 할 수 있게 해줘") ----
   // 자료 = 함수 cj labels (받는 분 전체 정보 + CJ 주소정제 분류코드), 설정 = cj_config.print (출력 설정 탭, 모든 PC 공통).
   // 인쇄 = 숨은 iframe 에 mm 단위 라벨 페이지를 써서 print() — 프린터 · 용지는 인쇄 창에서. 바코드 = JsBarcode(SVG).
-  const CJB_PRINT_DEF={w:104,h:123,mt:0,ml:0,flip:false,pad:0,scale:100,bc:'CODE128',preprint:true,mask_nm:true,mask_tel:true,show_goods:true,show_memo:true,show_order:true,show_saddr:true,use_brand:false,auto:false,copies:1,note:'',prt_def:'02',box_def:'01'};
-  const CJB_P_NUM=['w','h','mt','ml','pad','scale','copies'], CJB_P_BOOL=['mask_nm','mask_tel','show_goods','show_memo','show_order','show_saddr','use_brand','auto','preprint','flip'], CJB_P_STR=['bc','note','box_def'];   // prt_def 뺌 — 발송은 자체 출력만
+  const CJB_PRINT_DEF={dpi:'203',w:104,h:123,mt:0,ml:0,flip:false,pad:0,scale:100,bc:'CODE128',preprint:true,mask_nm:true,mask_tel:true,show_goods:true,show_memo:true,show_order:true,show_saddr:true,use_brand:false,auto:false,copies:1,note:'',prt_def:'02',box_def:'01'};
+  const CJB_P_NUM=['w','h','mt','ml','pad','scale','copies'], CJB_P_BOOL=['mask_nm','mask_tel','show_goods','show_memo','show_order','show_saddr','use_brand','auto','preprint','flip'], CJB_P_STR=['bc','note','box_def','dpi'];   // prt_def 뺌 — 발송은 자체 출력만
   const CJB_BOX_NM=Object.fromEntries(CJB_BOX), CJB_FRT_NM={'01':'선불','02':'착불','03':'신용'};
   const _cjbPrint=()=>({...CJB_PRINT_DEF, ...(_cjb.print||{})});
   function _cjbPrintFill(){
@@ -20646,16 +20653,22 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
     });
   }
   // 바코드 SVG — 칸 크기(mm)에 꽉 차게 늘린다
+  // 12-03 사장님 "프린트 바코드가 깔끔하게 안나오는" — 예전엔 칸 너비에 억지로 늘려 막대 하나가 3.09점처럼 끊겨 굵기가 들쭉날쭉했다.
+  //   이제 막대 한 칸(모듈)을 프린터 점의 정수배로 (감열 프린터 203dpi = 0.125mm 한 점, 출력 설정에서 300dpi 로 바꿀 수 있음) — 칸 가운데에 놓고 남는 곳은 여백.
   function _cjbBarcode(text,fmt,wmm,hmm){
     const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
-    try{ window.JsBarcode(svg,String(text),{format:fmt==='ITF' ? 'ITF' : 'CODE128',displayValue:false,margin:0,width:2,height:100,background:'#ffffff',lineColor:'#000000'}); }
+    try{ window.JsBarcode(svg,String(text),{format:fmt==='ITF' ? 'ITF' : 'CODE128',displayValue:false,margin:0,width:1,height:100,background:'#ffffff',lineColor:'#000000'}); }
     catch(e){ return `<div class="warn">바코드를 못 만들었어요 (${_cjbEsc(text)} · ${_cjbEsc(fmt)})</div>`; }
-    const w=parseFloat(svg.getAttribute('width')), h=parseFloat(svg.getAttribute('height'));
-    if(w && h) svg.setAttribute('viewBox',`0 0 ${w} ${h}`);
+    const M=parseFloat(svg.getAttribute('width')), h=parseFloat(svg.getAttribute('height'));
+    if(M && h) svg.setAttribute('viewBox',`0 0 ${M} ${h}`);
     svg.removeAttribute('width'); svg.removeAttribute('height'); svg.removeAttribute('style');
     svg.setAttribute('preserveAspectRatio','none');
     svg.setAttribute('shape-rendering','crispEdges');
-    svg.setAttribute('style',`width:${wmm}mm;height:${hmm}mm;display:block`);
+    const dpi=Number(_cjbPrint().dpi)===300 ? 300 : 203, dot=25.4/dpi;
+    let mw=M ? Math.max(1,Math.floor(wmm/dot/M)) : 1;
+    if(M && (mw+1)*M*dot<=wmm*1.08) mw++;   // 칸보다 8% 안쪽으로 넘치면 한 점 굵게 (분류코드처럼 짧은 바코드가 1점 막대로 너무 가늘어지지 않게)
+    const bw=M ? M*mw*dot : wmm;
+    svg.setAttribute('style',`width:${bw.toFixed(4)}mm;height:${hmm}mm;display:block;margin:0 auto`);
     return svg.outerHTML;
   }
   // ---- CJ대한통운 표준 운송장 (2026-11-24 사장님 "운송장 출력 양식 디자인이 이상해. 내가 이미지 줄게. 디자인 맞춰줘") ----

@@ -307,7 +307,7 @@ function cleanPrint(p: Record<string, unknown> = {}) {
     scale: clampN(p.scale, 60, 150, 100), bc: p.bc === 'ITF' ? 'ITF' : 'CODE128', bch: clampN(p.bch, 6, 30, 14),
     mask_nm: b('mask_nm', true), mask_tel: b('mask_tel', true), show_goods: b('show_goods', true), show_memo: b('show_memo', true),
     show_order: b('show_order', true), show_saddr: b('show_saddr', true), use_brand: b('use_brand', false), auto: b('auto', false),
-    copies: clampN(p.copies, 1, 3, 1), note: cut(p.note, 120),
+    copies: clampN(p.copies, 1, 3, 1), note: cut(p.note, 120), dpi: String(p.dpi) === '300' ? '300' : '203',
     prt_def: p.prt_def === '01' ? '01' : '02', box_def: BOX.has(String(p.box_def)) ? String(p.box_def) : '01',
   };
 }
