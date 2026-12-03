@@ -15073,6 +15073,8 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
     <section class="cjb-card" id="cjbBox" aria-label="택배 접수 CJ대한통운" hidden>
       <div class="cjb-head">
         <span class="cjb-title">택배 접수 <small style="font-size:12px;font-weight:600;color:var(--text-3)">CJ대한통운</small> <span class="cjb-env" id="cjbEnv">확인 중…</span></span>
+        <!-- 오피스 · 물류 (12-03) — 건별 · 파일 접수가 어느 쪽 건인지, 보내는 분 기본값도 따로 -->
+        <span class="cjb-seg" id="cjbPlace" role="group" aria-label="접수하는 곳" title="어느 쪽에서 보내는 건인지 — 보내는 분 기본값이 따로고, 접수 내역에서 오피스 · 물류로 거를 수 있어요"><button type="button" data-v="office" aria-pressed="true" onclick="cjbPlace('office')">오피스</button><button type="button" data-v="lg" aria-pressed="false" onclick="cjbPlace('lg')">물류</button></span>
       </div>
 
       <!-- 건별접수 -->
@@ -15130,6 +15132,7 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
         <div class="cjb-act">
           <button type="button" class="cjb-btn pri" id="cjbOneGo" onclick="cjbOneGo()">접수하기</button>
           <button type="button" class="cjb-btn" onclick="cjbOneClear()">비우기</button>
+          <button type="button" class="cjb-btn" onclick="cjbSeeAll('single')" title="지금 고른 곳(오피스 · 물류)의 건별 접수를 처음부터 전부">건별 접수 내역 전부 보기</button>
         </div>
         <div class="cjb-out" id="cjbOneOut" style="margin-top:10px"></div>
       </div>
@@ -15147,6 +15150,7 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
           <label class="cjb-btn pri" for="cjbFile">파일 추가하기</label>
           <input type="file" id="cjbFile" accept=".xlsx,.xls,.csv" hidden onchange="cjbFileIn(this.files)">
           <button type="button" class="cjb-btn" onclick="cjbTemplate()">양식 받기</button>
+          <button type="button" class="cjb-btn" onclick="cjbSeeAll('file')" title="지금 고른 곳(오피스 · 물류)의 파일 접수를 처음부터 전부">파일 접수 내역 전부 보기</button>
           <span class="t" id="cjbFName">엑셀(.xlsx · .xls · .csv)을 여기로 끌어다 놓아도 돼요</span>
         </div>
         <div class="cjb-out" id="cjbFSum" style="margin-top:10px"></div>
@@ -15169,8 +15173,11 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
           <button type="button" class="cjb-btn pri" onclick="cjbPrintSel()" title="체크한 줄의 운송장을 인쇄 (운송장번호가 있는 건만)">🖨 선택한 운송장 출력</button>
         </div>
         <div class="cjb-row"><span class="cjb-seg" id="cjbLDv" role="group" aria-label="구분으로 거르기"><button type="button" data-v="" aria-pressed="true" onclick="cjbListDv('')">전체</button><button type="button" data-v="01" aria-pressed="false" onclick="cjbListDv('01')">발송</button><button type="button" data-v="02" aria-pressed="false" onclick="cjbListDv('02')">반품 회수 기록</button></span>
+          <span class="cjb-seg" id="cjbLPl" role="group" aria-label="접수한 곳"><button type="button" data-v="" aria-pressed="true" onclick="cjbListF('lpl','')">오피스 · 물류</button><button type="button" data-v="office" aria-pressed="false" onclick="cjbListF('lpl','office')">오피스</button><button type="button" data-v="lg" aria-pressed="false" onclick="cjbListF('lpl','lg')">물류</button></span>
+          <span class="cjb-seg" id="cjbLKd" role="group" aria-label="접수 방식"><button type="button" data-v="" aria-pressed="true" onclick="cjbListF('lkd','')">건별 · 파일</button><button type="button" data-v="single" aria-pressed="false" onclick="cjbListF('lkd','single')">건별</button><button type="button" data-v="file" aria-pressed="false" onclick="cjbListF('lkd','file')">파일</button></span>
+          <span class="cjb-seg" id="cjbLPr" role="group" aria-label="출력"><button type="button" data-v="" aria-pressed="true" onclick="cjbListF('lpr','')">출력 전부</button><button type="button" data-v="no" aria-pressed="false" onclick="cjbListF('lpr','no')">출력 전만</button></span>
           <!-- 11-26 사장님 "cs팀안에 대한통운 전산이 있는정도로" — 기간 · 단계별 개수 · 엑셀 (CJ 전산 접수 현황처럼) -->
-          <span class="cjb-seg" id="cjbLPer" role="group" aria-label="접수 기간"><button type="button" data-v="1" aria-pressed="false" onclick="cjbListPer('1')">오늘</button><button type="button" data-v="7" aria-pressed="true" onclick="cjbListPer('7')">7일</button><button type="button" data-v="30" aria-pressed="false" onclick="cjbListPer('30')">30일</button><button type="button" data-v="90" aria-pressed="false" onclick="cjbListPer('90')">90일</button></span>
+          <span class="cjb-seg" id="cjbLPer" role="group" aria-label="접수 기간"><button type="button" data-v="1" aria-pressed="false" onclick="cjbListPer('1')">오늘</button><button type="button" data-v="7" aria-pressed="true" onclick="cjbListPer('7')">7일</button><button type="button" data-v="30" aria-pressed="false" onclick="cjbListPer('30')">30일</button><button type="button" data-v="90" aria-pressed="false" onclick="cjbListPer('90')">90일</button><button type="button" data-v="all" aria-pressed="false" onclick="cjbListPer('all')">전체</button></span>
           <input class="cjb-in" id="cjbLFrom" type="date" aria-label="접수일 부터" style="width:auto" onchange="cjbListPer('')"> ~ <input class="cjb-in" id="cjbLTo" type="date" aria-label="접수일 까지" style="width:auto" onchange="cjbListPer('')">
           <button type="button" class="cjb-btn" onclick="cjbListXlsx()" title="지금 보이는 줄을 엑셀로 (전화는 가린 채)">⬇ 엑셀</button></div>
         <div class="cjb-row"><span class="cjb-seg" id="cjbLStg" role="group" aria-label="단계로 거르기"></span></div>
@@ -19863,7 +19870,7 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
     try{
       const labels=[], skip=[];
       const st=await _cjbCall({action:'status'}).catch(()=>({}));
-      if(st && st.ok){ _cjb.sender=st.sender||_cjb.sender; if(st.print) _cjb.print=st.print; }
+      if(st && st.ok){ _cjbSetSenders(st); if(st.print) _cjb.print=st.print; }
       if(ords.length){
         const base=await loadProxyBase(); if(!base) throw new Error('서버 연결 안 됨');
         const r=await fetch(`${base}/cs/label?${new URLSearchParams({items:JSON.stringify(ords.map(({brand,orderId,wbl})=>({brand,orderId,wbl})))})}`,{headers:{'X-Brightbeed-PIN':ghPin(),'Accept':'application/json'},cache:'no-store'});
@@ -19960,7 +19967,22 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
   const CJB_BRANDS=[['','브랜드 (선택)'],['kop','코페리'],['apt','아페티'],['koz','코즈미'],['6a','식스에이'],['yar','야르'],['pp','프로덕트피알'],['akoi','아코이하우스'],['etc','기타']];
   const CJB_BOX=[['01','극소'],['02','소'],['03','중'],['04','대1'],['07','대2'],['05','이형'],['06','취급제한']];
   const CJB_BOX_KO={'극소':'01','소':'02','중':'03','대':'04','대1':'04','대2':'07','이형':'05','취급제한':'06'};
-  const _cjb={inited:false, env:'', sender:{}, dv:'01', items:[], busy:false, stop:false};
+  const _cjb={inited:false, env:'', sender:{}, senders:{office:{},lg:{}}, place:(()=>{ try{ return localStorage.getItem('bb_cj_place')==='lg' ? 'lg' : 'office'; }catch(e){ return 'office'; } })(), dv:'01', items:[], busy:false, stop:false};
+  // 오피스 · 물류 따로 (2026-12-03 사장님 "건별접수,파일접수에서 오피스용 물류용 따로 나눠줘 … 오피스에서 등록한거 물류에서 출력할수도있어서")
+  //   접수하는 곳마다 보내는 분 기본값이 따로(cj_config sender · sender_lg), 접수 건엔 place(office · lg). PC 마다 마지막 고른 쪽을 기억
+  const CJB_PLACE={office:'오피스',lg:'물류'};
+  function _cjbSetSenders(j){ _cjb.senders={office:(j && j.sender)||{}, lg:(j && j.sender_lg)||{}}; _cjb.sender=_cjb.senders[_cjb.place]||{}; }
+  function cjbPlace(v){
+    _cjb.place=v==='lg' ? 'lg' : 'office';
+    try{ localStorage.setItem('bb_cj_place',_cjb.place); }catch(e){}
+    _cjb.sender=(_cjb.senders||{})[_cjb.place]||{};
+    _cjbPlaceDraw(); _cjbFillSender();
+    if(_cjb.items && _cjb.items.length && document.getElementById('cjbFSum')) _cjbFileCount();
+  }
+  function _cjbPlaceDraw(){
+    document.querySelectorAll('#cjbPlace button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===_cjb.place)));
+    document.querySelectorAll('.cjb-place-nm').forEach(e=>e.textContent=CJB_PLACE[_cjb.place]);
+  }
   const _cjbEsc=s=>String(s ?? '').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const _cjbMe=()=>{ try{ return (localStorage.getItem('brightbeed_diary_me')||'').trim().slice(0,40); }catch(e){ return ''; } };
   const _cjbV=id=>String((document.getElementById(id)||{}).value ?? '').trim();
@@ -19996,7 +20018,7 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
     try{
       const j=await _cjbCall({action:'status'});
       if(!j.ok) throw new Error(j.error||'연결 안 됨');
-      _cjb.env=j.env; _cjb.sender=j.sender||{}; _cjb.print=j.print||{};
+      _cjb.env=j.env; _cjbSetSenders(j); _cjb.print=j.print||{}; _cjbPlaceDraw();
       if(el){ el.className='cjb-env '+j.env; el.textContent=j.env==='prod' ? '운영 · 실제 접수' : '개발 서버 · 시험 (실제로 안 나가요)'; }
       _cjbFillSender(); _cjbPrintFill(); _cjbApplyDefaults();
     }catch(e){ if(el){ el.className='cjb-env'; el.textContent='서버 연결 안 됨'; } }
@@ -20010,17 +20032,17 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
   function _cjbCoSum(){
     const el=document.getElementById('cjbCoSum'); if(!el) return;
     const nm=_cjbV('cjbSNm'), tel=_cjbV('cjbSTel'), addr=_cjbV('cjbSAddr');
-    el.textContent=nm ? [nm,tel,addr].filter(Boolean).join(' · ') : '아직 없어요 — 한 번 넣고 기본값으로 저장해 주세요';
+    el.textContent=`[${CJB_PLACE[_cjb.place]}] `+(nm ? [nm,tel,addr].filter(Boolean).join(' · ') : '아직 없어요 — 한 번 넣고 기본값으로 저장해 주세요');
   }
   async function cjbSaveSender(){
     const msg=document.getElementById('cjbSenderMsg');
     const sender={nm:_cjbV('cjbSNm'),tel:_cjbV('cjbSTel'),zip:_cjbV('cjbSZip'),addr:_cjbV('cjbSAddr'),detail:_cjbV('cjbSDet')};
     if(!sender.nm || !sender.tel || !sender.addr || sender.zip.replace(/\D/g,'').length<5){ if(msg) msg.textContent='이름 · 전화 · 우편번호 · 주소를 다 넣어 주세요'; return; }
     try{
-      const j=await _cjbCall({action:'sender',sender});
+      const j=await _cjbCall({action:'sender',sender,place:_cjb.place});
       if(!j.ok) throw new Error(j.error||'저장 실패');
-      _cjb.sender=j.sender; _cjbCoSum();
-      if(msg) msg.textContent='기본값으로 저장했어요 (모든 PC 에 같이 보여요)';
+      _cjb.senders[_cjb.place]=j.sender; _cjb.sender=j.sender; _cjbCoSum();
+      if(msg) msg.textContent=`${CJB_PLACE[_cjb.place]} 보내는 분 기본값으로 저장했어요 (모든 PC 에 같이 보여요)`;
     }catch(e){ if(msg) msg.textContent=(e && e.message) || String(e); }
   }
   function cjbTab(t){
@@ -20136,9 +20158,9 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
       sender:ret ? cust : co, rcvr:ret ? co : cust,
       goods:[{nm:_cjbV('cjbGNm'),opt:_cjbV('cjbGOpt'),qty:_cjbV('cjbGQty')||1}],
       box_type:_cjbV('cjbBoxT'), box_qty:1, article_amt:_cjbV('cjbAmt'), cust_use_no:_cjbV('cjbOrd'), memo:_cjbV('cjbMemo'), ori_invc_no:ret ? _cjbV('cjbOri') : '',
-      reason:ret ? _cjbV('cjbReason') : '',
+      reason:ret ? _cjbV('cjbReason') : '', place:_cjb.place,
     };
-    if(_cjb.env==='prod' && !confirm(`${ret ? '반품 회수' : '택배'} 접수를 CJ대한통운에 실제로 보낼까요?\n${cust.nm} · ${_cjbV('cjbGNm')}`)) return;
+    if(_cjb.env==='prod' && !confirm(`[${CJB_PLACE[_cjb.place]}] ${ret ? '반품 회수' : '택배'} 접수를 CJ대한통운에 실제로 보낼까요?\n${cust.nm} · ${_cjbV('cjbGNm')}`)) return;
     _cjb.busy=true; btn.disabled=true; out.innerHTML='<div class="cjb-msg">접수하는 중…</div>';
     try{
       const j=await _cjbCall({action:'book',item,kind:'single',by:_cjbMe()});
@@ -20381,7 +20403,7 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
     document.getElementById('cjbFSum').innerHTML=`<div class="cjb-sum"><b>${items.length}건</b> (엑셀 ${(_cjb.raw||[]).length}줄)`
       + (done ? ` · 접수 <b>${done}</b>` : '') + (bad ? ` · 빈 칸 있음 <b>${bad}</b>` : '') + (skip ? ` · 이미 처리 · 취소로 뺌 <b>${skip}</b>` : '')
       + (_cjb.zipWhy && items.some(x=>x.zipMiss) ? ` · <b style="color:#b91c1c">우편번호 자동 찾기 안 됨</b> (${_cjbEsc(_cjb.zipWhy)}) — 줄마다 [우편번호 찾기]` : '')
-      + ` · 알아본 칸 ${found}개${_cjb.sender && _cjb.sender.nm ? ` · 보내는 분 <b>${_cjbEsc(_cjb.sender.nm)}</b>` : ' · <b style="color:#b91c1c">보내는 분 기본값 없음</b> (건별접수 탭에서 저장)'}</div>`;
+      + ` · 알아본 칸 ${found}개${_cjb.sender && _cjb.sender.nm ? ` · ${CJB_PLACE[_cjb.place]} · 보내는 분 <b>${_cjbEsc(_cjb.sender.nm)}</b>` : ` · <b style="color:#b91c1c">${CJB_PLACE[_cjb.place]} 보내는 분 기본값 없음</b> (건별접수 탭 아래 '보내는 분'에서 저장)`}</div>`;
     const go=document.getElementById('cjbFGo'); if(go){ go.textContent=`선택한 ${n}건 접수`; go.disabled=!n || _cjb.busy; }
   }
   async function cjbFileGo(){
@@ -20390,7 +20412,7 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
     if(!list.length) return;
     const s=_cjb.sender||{};
     if(!(s.nm && s.tel && s.addr && String(s.zip||'').length>=5)){ document.getElementById('cjbFProg').textContent='보내는 분 기본값이 없어요 — 건별접수 탭 아래 \'보내는 분\'을 넣고 기본값으로 저장해 주세요'; return; }
-    if(!confirm(`${list.length}건을 ${_cjb.env==='prod' ? 'CJ대한통운에 실제로' : '개발 서버(시험)로'} 접수할까요?`)) return;
+    if(!confirm(`[${CJB_PLACE[_cjb.place]}] ${list.length}건을 ${_cjb.env==='prod' ? 'CJ대한통운에 실제로' : '개발 서버(시험)로'} 접수할까요?`)) return;
     _cjb.busy=true; _cjb.stop=false;
     const prog=document.getElementById('cjbFProg'), stopBtn=document.getElementById('cjbFStop');
     if(stopBtn) stopBtn.hidden=false;
@@ -20403,7 +20425,7 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
       const item={ rcpt_dv:'01', prt_st:prt, brand:brand || it.brand || '', cust_use_no:it.ord,
         sender:{...s, nm:it.snm || s.nm, tel:it.stel || s.tel},
         rcvr:{nm:it.nm, tel:it.tel, tel2:it.tel2, zip:it.zip, addr:it.addr, detail:it.detail},
-        goods:it.goods, box_type:_cjbBoxCode(it.box) || box, box_qty:it.bqty||1, memo:it.memo };
+        goods:it.goods, box_type:_cjbBoxCode(it.box) || box, box_qty:it.bqty||1, memo:it.memo, place:_cjb.place };
       try{ it.res=await _cjbCall({action:'book',item,kind:'file',batch_id:batch,by:_cjbMe()}); }
       catch(e){ it.res={ok:false,detail:(e && e.message) || String(e)}; }
       it.state=it.res && it.res.ok ? 'ok' : 'fail'; if(it.state==='ok'){ ok++; it.sel=false; } else fail++;
@@ -20437,9 +20459,9 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
     if(keepMsg!==true) out.innerHTML='<div class="cjb-msg">불러오는 중…</div>';
     try{
       _cjbPerFill();
-      const j=await _cjbCall({action:'list',limit:1000,q:_cjbV('cjbLQ'),dv:_cjb.ldv||'',from:_cjbV('cjbLFrom'),to:_cjbV('cjbLTo')});
+      const j=await _cjbCall({action:'list',limit:1000,q:_cjbV('cjbLQ'),dv:_cjb.ldv||'',place:_cjb.lpl||'',kind:_cjb.lkd||'',from:_cjbV('cjbLFrom'),to:_cjbV('cjbLTo')});
       if(!j.ok) throw new Error(j.error||'못 불러왔어요');
-      _cjb.lrows=j.rows||[];
+      _cjb.lrows=(j.rows||[]).filter(r=>_cjb.lpr!=='no' || (!r.print_count && !!r.invc_no && (r.status==='booked' || r.status==='unknown')));
       _cjbStgDraw();
       const rows=_cjb.lrows.filter(r=>!_cjb.lstg || _cjbStgOf(r)===_cjb.lstg);
       if(keepMsg!==true) out.innerHTML=rows.length ? (_cjb.lrows.length>=1000 ? '<div class="cjb-msg">1,000줄까지만 보여요 — 기간을 줄여 주세요</div>' : '') : '<div class="cjb-msg">이 기간에 접수 기록이 없어요</div>';
@@ -20449,7 +20471,7 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
       tbl.innerHTML=`<thead><tr><th class="ck"><input type="checkbox" aria-label="출력할 운송장 모두 고르기" onchange="document.querySelectorAll('#cjbLTbl .cjb-pck').forEach(c=>c.checked=this.checked)"></th><th>접수 시각</th><th>구분</th><th>받는 분</th><th>전화</th><th>상품</th><th>주문번호</th><th>운송장</th><th>상태</th><th>담당</th><th></th></tr></thead><tbody>`
         + rows.map(r=>{
           const st=CJB_ST[r.status]||[r.status,''];
-          const kind=`${r.rcpt_dv==='02' ? '반품 회수' : '발송'} · ${r.prt_st==='02' ? '자체 출력' : 'CJ 출력'}${r.kind==='file' ? ' · 파일' : ''}`;
+          const kind=`${r.place==='lg' ? '물류' : '오피스'} · ${r.rcpt_dv==='02' ? '반품 회수' : '발송'} · ${r.kind==='file' ? '파일' : '건별'} · ${r.prt_st==='02' ? '자체 출력' : 'CJ 출력'}`;
           const retInfo=r.rcpt_dv==='02' && (r.reason || r.ori_invc_no) ? `<br><small style="color:var(--text-3)">${r.reason ? '사유 '+_cjbEsc(r.reason) : ''}${r.reason && r.ori_invc_no ? ' · ' : ''}${r.ori_invc_no ? '원 송장 '+_cjbEsc(r.ori_invc_no) : ''}</small>` : '';
           const btns=(canPrint(r) ? `<button type="button" class="kko-trk-btn" onclick="cjbPrintIds([${Number(r.id)}],'cjbLOut')">출력</button>` : '')
             + (r.invc_no ? `<button type="button" class="kko-trk-btn" aria-expanded="false" onclick="cjbTrk(this,'${_cjbEsc(r.invc_no)}')">단계</button>` : '')
@@ -20467,6 +20489,7 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
   function _cjbPerFill(){
     if(_cjb.lper===undefined) _cjb.lper='7';
     if(!_cjb.lper) return;
+    if(_cjb.lper==='all'){ _cjbSet('cjbLFrom','2026-01-01'); _cjbSet('cjbLTo',_cjbYmd(new Date())); return; }   // 전체 (12-03) — 첫 접수 11-23
     const n=Number(_cjb.lper), now=new Date();
     _cjbSet('cjbLTo',_cjbYmd(now)); _cjbSet('cjbLFrom',_cjbYmd(new Date(now.getTime()-(n-1)*864e5)));
   }
@@ -20502,6 +20525,17 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
     XLSX.writeFile(wb,`CJ_접수내역_${_cjbV('cjbLFrom')||''}_${_cjbV('cjbLTo')||''}.xlsx`);
   }
   // 상세 조회 거르기 — 전체 · 발송 · 반품 회수 기록 (2026-11-24 사장님 "반품접수한건 기록 남게 해주고")
+  // 접수한 곳 · 방식 · 출력 전 (12-03 사장님 "오피스에서 등록한거 물류에서 출력" · "건별 접수내역들 다 볼 수 있게")
+  const CJB_LF={lpl:'cjbLPl',lkd:'cjbLKd',lpr:'cjbLPr'};
+  function cjbListF(k,v){ _cjb[k]=v; document.querySelectorAll('#'+CJB_LF[k]+' button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===v))); cjbList(); }
+  // 건별 · 파일 접수 칸 아래 [접수 내역 전부 보기] — 상세 조회로, 그 방식 · 지금 고른 곳 · 기간 전체
+  function cjbSeeAll(kind){
+    _cjb.lkd=kind; _cjb.lpl=_cjb.place; _cjb.lpr=''; _cjb.lper='all'; _cjb.ldv='';
+    Object.entries(CJB_LF).forEach(([k,id])=>document.querySelectorAll('#'+id+' button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===(_cjb[k]||'')))));
+    document.querySelectorAll('#cjbLPer button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v==='all')));
+    document.querySelectorAll('#cjbLDv button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v==='')));
+    csTool('list',true);
+  }
   function cjbListDv(v){ _cjb.ldv=v; document.querySelectorAll('#cjbLDv button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===v))); cjbList(); }
   function cjbPrintSel(){
     const ids=[...document.querySelectorAll('#cjbLTbl .cjb-pck:checked')].map(c=>Number(c.value));

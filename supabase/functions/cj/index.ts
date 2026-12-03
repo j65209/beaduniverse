@@ -245,6 +245,7 @@ async function book(cfg: Cfg, item: Item, meta: { kind?: string; batch_id?: stri
     gds_nm: goods.map((g) => g.nm).join(', ').slice(0, 300), box_qty: boxQty,
     created_by: meta.by ? String(meta.by).slice(0, 40) : null, req,
     reason: item.reason ? cut(item.reason, 200) : null,
+    place: (item as Record<string, unknown>).place === 'lg' ? 'lg' : 'office',   // 12-03 오피스 · 물류 (물류에서 출력할 건을 거르려고)
     ori_invc_no: rcptDv === '02' ? (String(item.ori_invc_no ?? '').replace(/\D/g, '').slice(0, 20) || null) : null,
   };
   const { data: ins } = await sb.from('cj_bookings').insert(row).select('id').single();
@@ -423,14 +424,16 @@ async function fromInvc(invcIn: unknown) {
 }
 
 // from · to = 접수일 'YYYY-MM-DD'(한국 시각, 둘 다 포함) — 11-26 상세 조회 기간 고르기. 기간을 주면 1000줄까지
-async function list(limit: number, q: string, dv = '', from = '', to = '') {
+async function list(limit: number, q: string, dv = '', from = '', to = '', place = '', kind = '') {
   const ymd = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '';
   const f = ymd(from), t = ymd(to);
   const cap = f || t ? 1000 : 300;
   let qb = sb.from('cj_bookings')
-    .select('id,created_at,env,kind,batch_id,brand,rcpt_dv,prt_st,cust_use_no,invc_no,status,result_detail,rcvr_nm,rcvr_tel,rcvr_addr,gds_nm,box_qty,created_by,cancelled_at,printed_at,print_count,trk_code,trk_name,trk_at,reason,ori_invc_no')
+    .select('id,created_at,env,kind,batch_id,brand,rcpt_dv,prt_st,cust_use_no,invc_no,status,result_detail,rcvr_nm,rcvr_tel,rcvr_addr,gds_nm,box_qty,created_by,cancelled_at,printed_at,print_count,trk_code,trk_name,trk_at,reason,ori_invc_no,place')
     .order('id', { ascending: false }).limit(Math.max(1, Math.min(cap, limit || 100)));
   if (dv === '01' || dv === '02') qb = qb.eq('rcpt_dv', dv);
+  if (place === 'office' || place === 'lg') qb = qb.eq('place', place);
+  if (kind === 'single' || kind === 'file') qb = qb.eq('kind', kind);
   if (f) qb = qb.gte('created_at', `${f}T00:00:00+09:00`);
   if (t) qb = qb.lt('created_at', new Date(Date.parse(`${t}T00:00:00+09:00`) + 864e5).toISOString());
   const s = String(q || '').replace(/[%,()]/g, ' ').trim().slice(0, 40);
@@ -449,7 +452,7 @@ Deno.serve(async (req) => {
     const cfg = await loadCfg();
     switch (body.action) {
       case 'status':
-        return json({ ok: true, env: cfg.env, configured: !!(cfg.cust_id && cfg.biz_reg_num), cust: cfg.cust_id.replace(/^(\d{4})\d+/, '$1****'), sender: cfg.sender || {}, print: cleanPrint(cfg.print || {}), zip_ok: !!String((cfg as Record<string, unknown>).zip_key || '').trim(), synced_at: (cfg as Record<string, unknown>).synced_at ?? null });
+        return json({ ok: true, env: cfg.env, configured: !!(cfg.cust_id && cfg.biz_reg_num), cust: cfg.cust_id.replace(/^(\d{4})\d+/, '$1****'), sender: cfg.sender || {}, sender_lg: (cfg as Record<string, unknown>).sender_lg || {}, print: cleanPrint(cfg.print || {}), zip_ok: !!String((cfg as Record<string, unknown>).zip_key || '').trim(), synced_at: (cfg as Record<string, unknown>).synced_at ?? null });
       case 'sync':
         return json(await sync(cfg));
       case 'print_save': {
@@ -462,8 +465,10 @@ Deno.serve(async (req) => {
       case 'sender': {
         const s = body.sender || {};
         const sender = { nm: cut(s.nm, 100), tel: cut(s.tel, 20), zip: zip(s.zip), addr: cut(s.addr, 150), detail: cut(s.detail, 300) };
+        // 12-03 오피스 · 물류 따로 — place 'lg' 면 물류 보내는 분(sender_lg)
+        if (body.place === 'lg') { await sb.from('cj_config').update({ sender_lg: sender, updated_at: new Date().toISOString() }).eq('id', 1); return json({ ok: true, place: 'lg', sender }); }
         await sb.from('cj_config').update({ sender, updated_at: new Date().toISOString() }).eq('id', 1);
-        return json({ ok: true, sender });
+        return json({ ok: true, place: 'office', sender });
       }
       case 'book':
         return json(await book(cfg, body.item || {}, { kind: body.kind, batch_id: body.batch_id, by: body.by }));
@@ -474,7 +479,7 @@ Deno.serve(async (req) => {
         if (body.prod_only && cfg.env !== 'prod') return json({ ok: false, env: cfg.env, error: '대한통운 API 가 아직 개발 서버예요 (운영 승인 전)' });
         return json(await track(cfg, body.invc_no));
       case 'list':
-        return json({ ok: true, env: cfg.env, rows: await list(Number(body.limit), String(body.q || ''), String(body.dv || ''), String(body.from || ''), String(body.to || '')) });
+        return json({ ok: true, env: cfg.env, rows: await list(Number(body.limit), String(body.q || ''), String(body.dv || ''), String(body.from || ''), String(body.to || ''), String(body.place || ''), String(body.kind || '')) });
       case 'zip': {
         // 12-03 파일접수 대량출고 양식 — 주소만 보내 우편번호를 받음 (50개까지). 열쇠가 없으면 nokey
         const key = String((cfg as Record<string, unknown>).zip_key || '').trim();
