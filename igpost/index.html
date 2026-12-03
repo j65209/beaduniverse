@@ -387,27 +387,41 @@
 
   /* ── 목록 ── */
   const STATUS = {scheduled: ['예약됨', ''], processing: ['올리는 중', ''], published: ['올라감', 'ok'], partial: ['일부만 올라감', 'bad'], failed: ['실패', 'bad'], canceled: ['취소함', '']};
-  /* ── 자동 리그램 (12-03) — 우리를 태그한 피드 사진 · 스토리 @언급을 모아 스토리로 다시 올림 ── */
-  const RG_ST = {queued: ['스토리로 넣음', 'ok'], skipped: ['건너뜀', ''], failed: ['실패', 'bad']};
+  /* ── 자동 리그램 (12-03) — 우리를 태그한 피드 사진 · 스토리 @언급을 모아 스토리로 다시 올림 ──
+     업무용 툴 '리그램 에이전트'(regram/ → igpost/?mode=regram)는 이 칸만 넓게 보여 준다. */
   async function loadRg() { const j = await api('/regram'); S.rg = j; if (S.tab === 'rg') paintList(); }
+  function rgState(r) {
+    if (r.status === 'queued') {
+      if (r.q_status === 'published' || r.q_status === 'partial') return ['done', '올라감', 'ok'];
+      if (r.q_status === 'scheduled' || r.q_status === 'processing') return ['wait', r.q_status === 'processing' ? '올리는 중' : '올릴 예정', ''];
+      if (r.q_status === 'canceled') return ['skip', '취소함', ''];
+      return ['skip', '실패', 'bad'];
+    }
+    return ['skip', r.status === 'failed' ? '실패' : '건너뜀', r.status === 'failed' ? 'bad' : ''];
+  }
   function paintRg() {
     const j = S.rg;
     if (!j) { $('list').innerHTML = '<div class="empty">불러오는 중…</div>'; return; }
-    const q = new Map(S.rows.map(r => [r.id, r]));
+    S.rgf = S.rgf || 'done';
+    const rowsAll = (j.rows || []).map(r => ({r, st: rgState(r)}));
+    const cnt = k => rowsAll.filter(x => x.st[0] === k).length;
     const sw = (j.brands || []).map(b => `<button type="button" class="chip ${b.on ? 'on' : ''}" data-rg="${esc(b.brand)}" data-on="${b.on ? 1 : 0}"><span class="d ${b.on ? 'ok' : ''}"></span>${esc(b.name)} ${b.on ? '켜짐' : '꺼짐'}</button>`).join('');
-    const rows = (j.rows || []).map(r => {
-      const [stt, stc] = RG_ST[r.status] || [r.status, ''];
-      const qr = r.queue_id ? q.get(r.queue_id) : null;
-      const qs = qr ? (STATUS[qr.status] || [qr.status])[0] + (qr.status === 'scheduled' ? ' · ' + whenText(new Date(qr.scheduled_at)) : '') : '';
+    const errs = (j.brands || []).filter(b => b.on && b.last_error).map(b => `<div class="e" style="font-size:12px;margin:-6px 0 8px">${esc(b.name)}: ${esc(b.last_error)}</div>`).join('');
+    const sub = [['done', '올라감'], ['wait', '대기'], ['skip', '건너뜀 · 실패']].map(([k, t]) => `<button type="button" data-rgf="${k}" class="${S.rgf === k ? 'on' : ''}">${t} ${cnt(k)}</button>`).join('');
+    const rows = rowsAll.filter(x => x.st[0] === S.rgf).map(({r, st}) => {
       const pic = r.media_type === 'video' ? `<video src="${esc(r.url)}#t=0.5" muted preload="metadata"></video>` : r.url ? `<img src="${esc(r.url)}" alt="" loading="lazy">` : '';
       const who = r.username ? `<a href="https://www.instagram.com/${encodeURIComponent(r.username)}/" target="_blank" rel="noopener">@${esc(r.username)}</a>` : '?';
+      const when = st[0] === 'wait' && r.q_at ? ' · ' + esc(whenText(new Date(r.q_at))) + ' 예정' : '';
+      const links = (r.q_links || []).map(u => `<a href="${esc(u)}" target="_blank" rel="noopener">올라간 스토리</a>`).join(' · ');
+      const note = r.note || (st[2] === 'bad' ? r.q_error : '');
       return `<div class="it"><div class="pic">${pic}</div><div style="min-width:0">
-        <div class="h">${esc((BMAP[r.brand] || {}).name || r.brand)} · ${r.src === 'tag' ? '피드 태그' : '스토리 언급'} <span class="st ${stc}">${stt}</span></div>
-        <div class="s">${who}${r.src_link ? ` · <a href="${esc(r.src_link)}" target="_blank" rel="noopener">원본</a>` : ''} · ${esc(whenText(new Date(r.taken_at || r.created_at)))}${qs ? ' · ' + esc(qs) : ''}</div>
-        ${r.note ? `<div class="e">${esc(r.note)}</div>` : ''}</div><div class="acts"></div></div>`;
+        <div class="h">${esc((BMAP[r.brand] || {}).name || r.brand)} · ${r.src === 'tag' ? '피드 태그' : '스토리 언급'} <span class="st ${st[2]}">${st[1]}</span></div>
+        <div class="s">${who}${r.src_link ? ` · <a href="${esc(r.src_link)}" target="_blank" rel="noopener">원본</a>` : ''} · 태그 ${esc(whenText(new Date(r.taken_at || r.created_at)))}${when}</div>
+        ${links ? `<div class="s">${links}</div>` : ''}${note ? `<div class="e">${esc(note)}</div>` : ''}</div><div class="acts"></div></div>`;
     }).join('');
-    $('list').innerHTML = `<p class="rg-note">브랜드를 태그한 <b>피드 사진</b>과 브랜드를 @언급한 <b>스토리</b>를 5분마다 모아, 그 브랜드 스토리로 다시 올려요. 켠 뒤에 생긴 것만 · 15분 간격 · 하루 25개까지. 묶음 글은 첫 장만, 비공개 계정은 못 가져와요. 올라갈 스토리는 '예약' 칸에서 취소할 수 있어요.</p>
-      <div class="chips rg-sw">${sw}</div>${(j.brands || []).filter(b => b.on && b.last_error).map(b => `<div class="e" style="font-size:12px;margin:-6px 0 8px">${esc(b.name)}: ${esc(b.last_error)}</div>`).join('')}${rows || '<div class="empty">아직 모은 게 없어요 — 켠 뒤 새로 태그되면 여기 보여요</div>'}`;
+    const empty = {done: '아직 올라간 리그램이 없어요', wait: '올릴 차례를 기다리는 게 없어요', skip: '건너뛰거나 실패한 게 없어요'}[S.rgf];
+    $('list').innerHTML = `<p class="rg-note">브랜드를 태그한 <b>피드 사진</b>과 브랜드를 @언급한 <b>스토리</b>를 5분마다 모아, 그 브랜드 스토리로 다시 올려요. 켠 뒤에 생긴 것만 · 15분 간격 · 하루 25개까지. 묶음 글은 첫 장만, 비공개 계정은 못 가져와요.</p>
+      <div class="chips rg-sw">${sw}</div>${errs}<div class="tabs" style="margin-top:4px">${sub}</div>${rows || `<div class="empty">${empty}</div>`}`;
   }
   function paintList() {
     [...$('tabs').children].forEach(b => b.classList.toggle('on', b.dataset.t === S.tab));
@@ -428,7 +442,8 @@
   }
   $('tabs').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; S.tab = b.dataset.t; paintList(); if (S.tab === 'rg') loadRg().catch(err => toast(err.message, true)); };
   $('list').onclick = async e => {
-    const c = e.target.closest('[data-cancel]'), r = e.target.closest('[data-retry]'), g = e.target.closest('[data-rg]');
+    const c = e.target.closest('[data-cancel]'), r = e.target.closest('[data-retry]'), g = e.target.closest('[data-rg]'), f = e.target.closest('[data-rgf]');
+    if (f) { S.rgf = f.dataset.rgf; paintRg(); return; }
     try {
       if (g) {
         const on = g.dataset.on !== '1', nm = (BMAP[g.dataset.rg] || {}).name || g.dataset.rg;
@@ -470,10 +485,21 @@
     if (!PIN_OK.has(await sha(v))) { $('lockErr').textContent = '접속 코드가 올바르지 않아요'; $('lockPin').value = ''; return; }
     S.pin = v; lsSet(LS_PIN, v); $('lock').hidden = true; start();
   });
+  const RG_MODE = new URLSearchParams(location.search).get('mode') === 'regram';
+  if (RG_MODE) {
+    document.title = '리그램 에이전트 · 비드유니버스';
+    document.querySelector('.ttl').textContent = '리그램 에이전트';
+    document.querySelector('.top .muted').textContent = '브랜드를 태그 · 언급한 글을 모아 스토리로 다시 올려요 · 5분마다 맥미니가 저절로';
+    document.querySelector('#lockForm b').textContent = '리그램 에이전트';
+    const cards = document.querySelectorAll('#app > .card');
+    cards[0].hidden = true; $('tabs').hidden = true;
+    $('app').style.gridTemplateColumns = 'minmax(0, 980px)'; $('app').style.justifyContent = 'center';
+    S.tab = 'rg';
+  }
   let timer = 0;
   async function start() {
     $('app').hidden = false; paintMe(); paintBrands(); paintKind(); whenChips(); summary(); $('cap').oninput();
-    try { await load(); } catch (e) { toast('불러오지 못했어요: ' + e.message, true); }
+    try { await load(); if (S.tab === 'rg') await loadRg(); } catch (e) { toast('불러오지 못했어요: ' + e.message, true); }
     clearInterval(timer);
     timer = setInterval(() => { if (!document.hidden) { load().catch(() => {}); if (S.tab === 'rg') loadRg().catch(() => {}); } }, 20000);
   }
