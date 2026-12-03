@@ -52,7 +52,7 @@
       + '.rs-tag{background:#f3f4f6;color:#6b7280}.rs-tag.ok{background:#f3f4f6;color:#374151}.rs-tag.dev{background:#fff1f0;color:#c0392b}'
       + '.rs-tbl td.rs-act{position:sticky;right:0;background:#fff;box-shadow:-6px 0 8px -8px rgba(20,30,50,.25);display:table-cell;white-space:nowrap}.rs-tbl tr.rs-row:hover td.rs-act{background:#fafbfc}.rs-tbl th:last-child{position:sticky;right:0;background:#fafbfc}'
       + '.rs-act .rs-go{margin:0 0 4px 4px}.rs-go{border-color:#e3e6eb;color:#374151;padding:3px 9px;font-weight:600}.rs-go:hover{background:#f6f8fb}.rs-cj,.rs-sent{background:#1f2a37;border-color:#1f2a37;color:#fff}.rs-cj:hover,.rs-sent:hover{background:#374151}.rs-refund{color:#b42318;border-color:#f5c2bd}.rs-refund:hover{background:#fff1f0}.rs-acc.on{background:#fff1f0;border-color:#f5c2bd;color:#b42318}.rs-lost{background:#b42318;border-color:#b42318;color:#fff}.rs-lost:hover{background:#912018}.rs-list .rs-row{grid-template-columns:72px 60px minmax(0,1fr) 44px 150px auto}.rs-list .rs-st{justify-self:end}.rs-list .rs-act{display:grid;grid-template-columns:78px 86px 122px 70px 84px 60px;gap:4px}'
-      + '.rs-tbl .rs-btns{display:grid;grid-template-columns:64px 118px 78px 64px;gap:4px}.rs-btns .rs-go,.rs-list .rs-act .rs-go{display:block;width:100%!important;margin:0!important;padding:4px 2px;white-space:nowrap;text-align:center}.rs-go:disabled{opacity:.45;cursor:default}.rs-tbl td.rs-act.rs-act3{width:auto!important;min-width:0!important}'
+      + '.rs-tbl .rs-btns{display:grid;grid-template-columns:64px 64px 118px 78px 64px;gap:4px}.rs-btns .rs-go,.rs-list .rs-act .rs-go{display:block;width:100%!important;margin:0!important;padding:4px 2px;white-space:nowrap;text-align:center}.rs-go:disabled{opacity:.45;cursor:default}.rs-tbl td.rs-act.rs-act3{width:auto!important;min-width:0!important}'
       + '@media (max-width:700px){.rs-list .rs-row{grid-template-columns:auto auto minmax(0,1fr)}.rs-list .rs-pd{grid-column:1/-1;grid-row:2;white-space:normal}.rs-list .rs-st{justify-self:start}.rs-list .rs-act{grid-column:1/-1;grid-template-columns:repeat(3,minmax(0,1fr))}.rs-tbl .rs-btns{width:100%;grid-template-columns:repeat(3,minmax(0,1fr))}}'
       + '.rs-sub{margin:18px 0 8px;padding-top:12px;border-top:1px dashed #e3e6eb;font-size:13.5px;color:#1f2a37}.rs-list{gap:6px}.rs-list .rs-row{padding:8px 10px;border-color:#eceef2}.rs-list .rs-row:hover{background:#fafbfc}'
       + '.rs-warn{background:#fafbfc;color:#4b5563;border:1px solid #eceef2}.rs-hand-box{background:#fff;border-color:#f5c2bd}'
@@ -351,8 +351,9 @@
           if (k === 'why') return '<td class="c-why"><div class="rs-clamp">' + esc(c.why) + '</div></td>';
           return '<td class="c-' + k + '">' + esc(c[k]) + '</td>';
         }).join('') + '<td class="rs-act rs-act3"><div class="rs-btns">'
-          + '<button type="button" class="rs-go rs-cj" data-id="' + esc(r.id) + '"' + (m.bk ? ' disabled' : '') + ' title="' + (m.bk ? 'CJ 접수가 끝난 건이에요' : 'CJ 건별 접수 칸에 받는 분 · 주소 · 상품을 채워요 — 접수 · 출력하면 송장번호가 여기 저절로 적혀요') + '">재배송</button>' + lostBtn(r) + accBtn(r)
-          + (r.status === '발송함' ? '' : '<button type="button" class="rs-go rs-sent" data-id="' + esc(r.id) + '">발송함</button>')
+          + chkBtn(r)
+          + '<button type="button" class="rs-go rs-cj" data-id="' + esc(r.id) + '"' + (m.bk || !chkOk(r) ? ' disabled' : '') + ' title="' + (m.bk ? 'CJ 접수가 끝난 건이에요' : !chkOk(r) ? '1차 · 2차 확인을 마친 뒤에 눌러요' : 'CJ 건별 접수 칸에 받는 분 · 주소 · 상품을 채워요 — 접수 · 출력하면 송장번호가 여기 저절로 적혀요') + '">재배송</button>' + lostBtn(r) + accBtn(r)
+          + (r.status === '발송함' ? '' : '<button type="button" class="rs-go rs-sent" data-chk="1" data-id="' + esc(r.id) + '"' + (chkOk(r) ? '' : ' disabled title="1차 · 2차 확인을 마친 뒤에 눌러요"') + '>발송함</button>')
           + (r.status === '발송함' ? '' : '<button type="button" class="rs-go rs-refund" data-id="' + esc(r.id) + '" title="재배송 대신 환불 — 표에서 빼요">반품처리</button>')
           + (meName() === HAND_BY ? '<button type="button" class="rs-go rs-hand" data-id="' + esc(r.id) + '" title="표에서 빼고 희선님 PC에 알림">희선님께</button>' : '')
           + '<button type="button" class="rs-go" data-k="' + esc(r.key) + '" title="카카오 채널 대화창 열기">대화</button></div></td></tr>';
@@ -496,8 +497,32 @@
     if (!r.ok) throw new Error('저장 HTTP ' + r.status);
     S.marks = all;
   }
-  async function sentClick(id) {
+  /* ===== 재배송 더블체크 (2026-12-03 사장님 "재배송건은 1차, 2차 더블체크 후 체크 해야해")
+     marks[id].chk1 · chk2 = {at, by}. 두 번 다 확인해야 [재배송](CJ 접수) · [발송함]이 눌림. 2차는 1차와 다른 사람.
+     (어제 전 '확인 필요' 줄의 [보냈어요]는 이미 나간 건을 적는 것이라 그대로) */
+  function chkOk(r) { var m = (r && r.mark) || ((S.marks || {})[r && r.id]) || {}; return !!(m.chk1 && m.chk2); }
+  function chkBtn(r) {
+    if (r.status === '발송함' || r.status === '반품처리') return '';
+    var m = r.mark || {};
+    if (m.chk1 && m.chk2) return '<button type="button" class="rs-go" disabled title="1차 ' + esc(m.chk1.by || '') + ' · 2차 ' + esc(m.chk2.by || '') + '">확인 끝</button>';
+    var n = m.chk1 ? 2 : 1;
+    return '<button type="button" class="rs-go rs-chk" data-n="' + n + '" data-id="' + esc(r.id) + '" title="' + (n === 2 ? '1차 ' + esc(m.chk1.by || '') + ' 확인함 — 다른 분이 한 번 더 확인' : '보낼 상품 · 옵션 · 수량 · 받는 곳을 확인') + '">' + n + '차 확인</button>';
+  }
+  async function chkClick(b) {
+    var id = b.dataset.id, n = Number(b.dataset.n), r = fullRows().filter(function (x) { return x.id === id; })[0]; if (!r) return;
+    var me = meName(); if (!me) { window.alert('내 이름(PIN)으로 들어온 뒤에 확인해 주세요'); return; }
+    var m = r.mark || {};
+    if (n === 2 && m.chk1 && m.chk1.by === me) { window.alert('2차 확인은 1차(' + me + ')와 다른 분이 해 주세요'); return; }
+    var c = cols(r);
+    if (!window.confirm(n + '차 확인 — 아래가 맞나요?\n\n' + (r.label || '') + ' ' + (r.kind || '') + '\n· 보낼 상품: ' + (c.goods || '확인 필요') + (c.opt ? '\n· 옵션: ' + c.opt : '') + (c.qty ? '\n· 수량: ' + c.qty : '') + '\n· 받는 분: ' + (c.nm || '비어 있음') + ' ' + (c.tel || '') + '\n· 주소: ' + ([c.zip, c.addr].filter(Boolean).join(' ') || '비어 있음') + (n === 1 ? '' : '\n\n1차 확인: ' + (m.chk1 ? m.chk1.by : '')))) return;
+    b.disabled = true;
+    var p = {}; p['chk' + n] = {at: Date.now(), by: me};
+    try { await markSave(id, p); S.mkErr = ''; } catch (e) { S.mkErr = n + '차 확인을 저장하지 못했어요 — ' + ((e && e.message) || e); }
+    draw();
+  }
+  async function sentClick(id, need) {
     var r = findRow(id); if (!r) return;
+    if (need && !chkOk(r)) { window.alert('1차 · 2차 확인을 마친 뒤에 발송함으로 적어요'); return; }
     if (!window.confirm((r.label || '') + ' ' + r.kind + ' 건을 발송함으로 적을까요?' + (r.mark && r.mark.inv ? '' : '\n(송장번호가 비어 있어요)'))) return;
     try {
       var base = await loadProxyBase(); if (!base) throw new Error('서버 연결 안 됨');
@@ -679,7 +704,7 @@
     if (b.classList.contains('rs-pkreq')) { hideTip(); pkFill(b.dataset.id); return; }
     if (b.classList.contains('rs-pkdone')) { hideTip(); pkDone(b); return; }
     if (b.classList.contains('rs-pkre')) { hideTip(); pkRebook(b); return; }
-    if (b.classList.contains('rs-cj')) { hideTip(); cjFill(b.dataset.id); return; }
+    if (b.classList.contains('rs-cj')) { hideTip(); var cr = fullRows().filter(function (x) { return x.id === b.dataset.id; })[0]; if (cr && !chkOk(cr)) { window.alert('1차 · 2차 확인을 마친 뒤에 재배송 접수해요'); return; } cjFill(b.dataset.id); return; }
     if (b.classList.contains('rs-hand')) {
       hideTip();
       var hr = fullRows().filter(function (x) { return x.id === b.dataset.id; })[0];
@@ -693,7 +718,8 @@
       b.disabled = true; markSave(b.dataset.id, {hand: Object.assign({}, hm, {done: Date.now()})}).then(function () { S.mkErr = ''; if (hdr) try { if (window.CsInbox && CsInbox.settle) CsInbox.settle({chat: hdr.key}, '희선님 처리 끝'); } catch (x) { /* noop */ } }).catch(function (x) { S.mkErr = '저장하지 못했어요 — ' + ((x && x.message) || x); }).then(draw);
       return;
     }
-    if (b.classList.contains('rs-sent')) { hideTip(); sentClick(b.dataset.id); return; }
+    if (b.classList.contains('rs-chk')) { hideTip(); chkClick(b); return; }
+    if (b.classList.contains('rs-sent')) { hideTip(); sentClick(b.dataset.id, !!b.dataset.chk); return; }
     if (b.classList.contains('rs-refund')) { hideTip(); refundClick(b.dataset.id); return; }
     if (b.classList.contains('rs-notyet')) { hideTip(); toList(b, false); return; }
     if (b.classList.contains('rs-re')) { hideTip(); toList(b, true); return; }
