@@ -78,7 +78,16 @@
   .drop.over { border-color: var(--acc); background: var(--acc-t) }
   .thumbs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px }
   .th { position: relative; width: 84px; height: 105px; border-radius: 8px; overflow: hidden; background: #e9edf2; border: 1px solid var(--line) }
-  .th.story { height: 150px }
+  /* 스토리는 휴대폰 화면처럼 크게 (12-03 사장님 "스토리 시뮬레이션도 크게") */
+  .th.story { width: min(220px, calc(50% - 4px)); height: auto; aspect-ratio: 9 / 16; border-radius: 14px; background: #111 }
+  .th.story .sbar { position: absolute; left: 8px; right: 8px; top: 7px; display: flex; gap: 3px; z-index: 1 }
+  .th.story .sbar i { flex: 1; height: 2px; border-radius: 1px; background: rgba(255,255,255,.45) }
+  .th.story .sbar i.on { background: #fff }
+  .th.story .who { position: absolute; left: 10px; right: 40px; top: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; z-index: 1; color: #fff; font-size: 12px; font-weight: 700; text-shadow: 0 1px 3px rgba(0,0,0,.5); display: flex; align-items: center; gap: 6px }
+  .th.story .who::before { content: ''; width: 20px; height: 20px; border-radius: 50%; background: rgba(255,255,255,.85); border: 1.5px solid #fff }
+  .th.story .n { top: auto; bottom: 8px; left: 8px }
+  .th.story .x { top: 14px; right: 8px; width: 24px; height: 24px; line-height: 24px; z-index: 2 }
+  .th.story .mv { bottom: 8px; left: 40px; right: 8px }
   .th img, .th video { width: 100%; height: 100%; object-fit: cover; display: block }
   .th .n { position: absolute; left: 4px; top: 4px; background: rgba(15,23,42,.7); color: #fff; font-size: 11px; font-weight: 700; border-radius: 9px; padding: 0 6px }
   .th .x { position: absolute; right: 3px; top: 3px; width: 20px; height: 20px; border-radius: 50%; border: 0; background: rgba(15,23,42,.7); color: #fff; cursor: pointer; font-size: 12px; line-height: 20px; padding: 0 }
@@ -220,7 +229,7 @@
       return `<button type="button" class="chip${S.brand === b.k ? ' on' : ''}" data-b="${b.k}" title="${esc(tip)}"><span class="d ${cls}"></span>${esc(b.name)}</button>`;
     }).join('');
   }
-  $('brands').onclick = e => { const b = e.target.closest('[data-b]'); if (!b) return; S.brand = b.dataset.b; lsSet(LS_BRAND, S.brand); paintBrands(); summary(); };
+  $('brands').onclick = e => { const b = e.target.closest('[data-b]'); if (!b) return; S.brand = b.dataset.b; lsSet(LS_BRAND, S.brand); paintBrands(); paintThumbs(); summary(); };
   function paintKind() {
     [...$('kinds').children].forEach(b => b.classList.toggle('on', b.dataset.k === S.kind));
     $('kindHint').textContent = S.kind === 'feed' ? '사진 1장 · 여러 장(최대 10, 영상 섞기 가능) · 영상 1개는 릴스로 피드에 올라가요. 사진은 4:5 ~ 1.91:1 로 자동 맞춤'
@@ -278,9 +287,11 @@
     m.up = false; paintThumbs(); summary();
   }
   function reprocess() { S.media.filter(m => m.type === 'image').forEach(m => { if (m.kindAt !== S.kind && (m.kindAt === 'story' || S.kind === 'story')) upload(m); }); }
+  function storyWho() { const st = S.brands.find(x => x.brand === S.brand); return st && st.ig_username ? st.ig_username : (S.brand || '브랜드'); }
   function paintThumbs() {
     $('thumbs').innerHTML = S.media.map((m, i) => `<div class="th${S.kind === 'story' ? ' story' : ''}" data-id="${m.id}">
       ${m.type === 'video' ? `<video src="${esc(m.preview)}" muted playsinline></video>` : `<img src="${esc(m.preview)}" alt="">`}
+      ${S.kind === 'story' ? `<div class="sbar">${S.media.map((_, j) => `<i${j <= i ? ' class="on"' : ''}></i>`).join('')}</div><div class="who">${esc(storyWho())}</div>` : ''}
       <span class="n">${i + 1}${m.type === 'video' ? ' ▶' : ''}</span><button type="button" class="x" data-act="rm">✕</button>
       ${S.media.length > 1 ? `<div class="mv"><button type="button" data-act="l">◀</button><button type="button" data-act="r">▶</button></div>` : ''}
       ${m.up ? '<div class="up">올리는 중…</div>' : ''}${m.err ? `<div class="bad">${esc(m.err)}</div>` : ''}</div>`).join('');
@@ -504,7 +515,23 @@
     clearInterval(timer);
     timer = setInterval(() => { if (!document.hidden) { load().catch(() => {}); if (S.tab === 'rg') loadRg().catch(() => {}); } }, 20000);
   }
-  if (S.pin) start(); else lockOpen();
+  // 오피스 안에서 열리면 오피스가 이미 아는 접속 코드를 넘겨받음 (12-03 사장님 "왜 코드를 또 넣어") — 주소로 따로 열 때만 물음
+  async function officePin() {
+    for (const w of [window.parent !== window ? window.parent : null, window.opener]) {
+      try {
+        if (w && typeof w.ghPin === 'function') {
+          // 관리자로 들어온 오피스는 ghPin 이 프록시 값을 줘서 안 맞을 수 있음 → 오피스 보기 코드로 (오피스에 들어왔다는 것 자체가 확인)
+          for (const p of [String(w.ghPin() || '').trim(), String(w.PIN_VIEWER || '0017')]) if (p && PIN_OK.has(await sha(p))) return p;
+        }
+      } catch (e) { /* 다른 출처 */ }
+    }
+    return '';
+  }
+  (async () => {
+    const op = await officePin();
+    if (op) { S.pin = op; lsSet(LS_PIN, op); }
+    if (S.pin) start(); else lockOpen();
+  })();
 })();
 </script>
 </body>
