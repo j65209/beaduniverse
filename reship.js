@@ -25,6 +25,8 @@
       + '.rs-st{font-size:11.5px;font-weight:700;border-radius:999px;padding:2px 8px}.rs-st.todo{background:#4f7fcf;color:#fff}.rs-st.wait{background:#fff4d6;color:#8a6100}.rs-st.done{background:#e8f5ec;color:#2f7a45}.rs-st.check{background:#f1f3f6;color:#4a5562}'
       + '.rs-go{border:1px solid #dde2e8;background:#fff;border-radius:8px;padding:2px 8px;font:inherit;font-size:12px;cursor:pointer}.rs-empty{color:#8a94a0;font-size:13px;padding:8px 2px}'
       + '.rs-tip{position:fixed;z-index:9999;width:min(460px,92vw);max-height:80vh;overflow:auto;background:#fff;border:1px solid #d9dee6;border-radius:12px;box-shadow:0 10px 30px rgba(20,30,50,.18);padding:12px 14px;font-size:13px;line-height:1.55}'
+      + '.rs-sh{margin:0 0 10px}.rs-sh-h{display:block;font-size:14px;font-weight:800;color:#1f2a37;margin:0 0 8px}.rs-sh dl{display:grid;grid-template-columns:52px minmax(0,1fr);gap:5px 10px;margin:0}.rs-sh dt{color:#8a94a0;font-size:12px;font-weight:600;padding-top:1px}.rs-sh dd{margin:0;color:#1f2a37;overflow-wrap:anywhere}'
+      + '.rs-full{border-top:1px solid #eef0f3;padding-top:8px;margin-bottom:8px}.rs-full summary{cursor:pointer;color:#8a94a0;font-size:12px;list-style:none}.rs-full summary::-webkit-details-marker{display:none}.rs-full summary::before{content:\'▸ \'}.rs-full[open] summary::before{content:\'▾ \'}.rs-full pre{margin:6px 0 0;color:#4a5562;font-size:12px}'
       + '.rs-tip pre{white-space:pre-wrap;font:inherit;margin:0 0 8px}.rs-tip .rs-imgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px}.rs-tip img{width:100%;border-radius:8px;background:#f1f3f6;aspect-ratio:1/1;object-fit:cover}.rs-tip .rs-note{color:#8a94a0;font-size:12px}'
       + '.rs-tabs{display:flex;gap:4px;margin:-2px 0 10px;border-bottom:1px solid #eef0f3}.rs-tabs button{border:0;background:none;font:inherit;font-size:13.5px;font-weight:700;color:#8a94a0;padding:6px 10px;border-bottom:2px solid transparent;cursor:pointer}.rs-tabs button[aria-selected="true"]{color:#1f2a37;border-bottom-color:#4f7fcf}'
       + '.rs-warn{font-size:12.5px;color:#8a6100;background:#fff8e6;border-radius:8px;padding:6px 10px;margin:8px 0}.rs-chk{font-size:12.5px;display:flex;align-items:center;gap:4px;margin-right:6px}'
@@ -112,13 +114,16 @@
       }
       if ((m = l.match(/^받은 사진 · 영상: ?(.+)$/))) { o.ph = m[1]; return; }
     });
-    var out = [head || cut(L[0], 60)];
-    if (o.p) out.push('상품 · ' + cut(o.p, 50));
-    if (o.c) out.push('고객 · ' + cut(o.c, 60));
-    if (o.s) out.push('증상 · ' + cut(o.s, 50));
-    if (o.w) out.push('우리 답 · ' + cut(o.w, 60));
-    if (o.ph) out.push('사진 · ' + o.ph);
-    return out.join('\n');
+    var rows = [];
+    if (o.p) rows.push(['상품', cut(o.p, 50)]);
+    if (o.c) rows.push(['고객', cut(o.c, 60)]);
+    if (o.s) rows.push(['증상', cut(o.s, 50)]);
+    if (o.w) rows.push(['우리 답', cut(o.w, 60)]);
+    if (o.ph) rows.push(['사진', o.ph]);
+    return {h: head || cut(L[0], 60), rows: rows};
+  }
+  function shortHtml(x) {
+    return '<div class="rs-sh"><b class="rs-sh-h">' + esc(x.h) + '</b><dl>' + x.rows.map(function (kv) { return '<dt>' + esc(kv[0]) + '</dt><dd>' + esc(kv[1]) + '</dd>'; }).join('') + '</dl></div>';
   }
   function checkRows() {
     var t = today();
@@ -737,7 +742,7 @@
     hideTip(); tipFor = row;
     tip = document.createElement('div'); tip.className = 'rs-tip'; tip.setAttribute('role', 'tooltip');
     var imgs = photosOf(r);
-    tip.innerHTML = (r.short ? '<pre>' + esc(r.short) + '</pre><details class="rs-full"><summary>원문 보기</summary><pre>' + esc(r.summary || '') + '</pre></details>' : '<pre>' + esc(r.summary || '') + '</pre>') + (r.doneAt ? '<div class="rs-note">발송함 ' + esc(new Date(r.doneAt).toLocaleString('ko-KR')) + (r.doneBy ? ' · ' + esc(r.doneBy) : '') + '</div>' : '')
+    tip.innerHTML = (r.short ? shortHtml(r.short) + '<details class="rs-full"><summary>원문 보기</summary><pre>' + esc(r.summary || '') + '</pre></details>' : '<pre>' + esc(r.summary || '') + '</pre>') + (r.doneAt ? '<div class="rs-note">발송함 ' + esc(new Date(r.doneAt).toLocaleString('ko-KR')) + (r.doneBy ? ' · ' + esc(r.doneBy) : '') + '</div>' : '')
       + (imgs.length ? '<div class="rs-imgs">' + imgs.map(function (m, i) { return '<img alt="고객이 보낸 사진 ' + (i + 1) + '" data-u="' + esc(m.full || m.thumb) + '">'; }).join('') + '</div>'
         : '<div class="rs-note">' + (r.photos ? '사진은 대화창에서 (보관 사진이 없거나 사무실 인터넷이 아님)' : '받은 사진 없음') + '</div>');
     document.body.appendChild(tip);
