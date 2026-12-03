@@ -60,7 +60,14 @@
       + '.rs-warn{background:#fafbfc;color:#4b5563;border:1px solid #eceef2}.rs-hand-box{background:#fff;border-color:#f5c2bd}'
       + '.ac-ref.need{background:#fff1f0;color:#c0392b}.ac-ref.ok,.ac-ref.re{background:#f3f4f6;color:#374151}'
       + '@media (max-width:700px){#rsBoxCs,#rsBoxLg,#pkBoxCs,#pkBoxLg{padding:14px}.rs-tblw{overflow:visible;border:0;border-radius:0}.rs-tbl thead{display:none}.rs-tbl,.rs-tbl tbody{display:block;width:100%}.rs-tbl tr.rs-grp{display:block}.rs-tbl tr.rs-grp td{display:block;border-radius:8px;margin:10px 0 6px}.rs-tbl tr.rs-row{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;border:1px solid #eceef2;border-radius:12px;padding:10px 12px;margin:0 0 8px}.rs-tbl td{display:block;border:0;padding:0;min-width:0!important;max-width:none!important}.rs-tbl td:empty{display:none}.rs-tbl .c-day,.rs-tbl .c-kind{width:auto}.rs-tbl .c-goods,.rs-tbl .c-why,.rs-tbl .c-ship{flex:1 1 100%}.rs-tbl .c-order{flex:1 1 auto}.rs-tbl td.rs-act{position:static;box-shadow:none;background:none;flex:1 1 100%;width:auto;min-width:0;display:flex;flex-wrap:wrap;gap:6px;white-space:normal}.rs-act .rs-go{display:inline-block;width:auto;margin:0}.rs-in{width:140px}}'
-      + '@media (min-width:701px) and (max-width:1500px){.rs-tbl td.rs-act{white-space:normal;width:96px;min-width:96px}.rs-act .rs-go{display:block;width:100%;margin:0 0 4px}.rs-tbl .c-goods{min-width:180px}.rs-tbl .c-ship{min-width:160px}.rs-tbl .c-why{min-width:120px}}';
+      + '@media (min-width:701px) and (max-width:1500px){.rs-tbl td.rs-act{white-space:normal;width:96px;min-width:96px}.rs-act .rs-go{display:block;width:100%;margin:0 0 4px}.rs-tbl .c-goods{min-width:180px}.rs-tbl .c-ship{min-width:160px}.rs-tbl .c-why{min-width:120px}}'
+      + '.rs-list .rs-row.rs-ck{display:flex;align-items:center;gap:12px;padding:10px 12px}.rs-ckm{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:3px}'
+      + '.rs-ck1{display:flex;align-items:center;gap:8px;min-width:0}.rs-ck1 .rs-br,.rs-ck1 .rs-kd,.rs-ck1 .rs-ph{flex:none}.rs-ck1 .rs-pd{min-width:0}'
+      + '.rs-ck2{display:flex;gap:8px;min-width:0;font-size:12px;color:#8a94a0;white-space:nowrap}.rs-ck2 b{flex:none;font-weight:700;color:#4a5562}.rs-ck2 span{min-width:0;overflow:hidden;text-overflow:ellipsis}'
+      + '.rs-list .rs-act.rs-ckb{flex:none;display:grid;grid-template-columns:78px 122px 70px 56px 34px;gap:4px;align-items:center}'
+      + '.rs-more{position:relative}.rs-more summary{list-style:none;cursor:pointer;border:1px solid #e3e6eb;border-radius:8px;text-align:center;padding:3px 0;font-weight:800;color:#4a5562;background:#fff}.rs-more summary::-webkit-details-marker{display:none}.rs-more[open] summary{background:#f1f3f6}'
+      + '.rs-menu{position:absolute;right:0;top:calc(100% + 4px);z-index:20;display:flex;flex-direction:column;gap:4px;min-width:120px;padding:6px;background:#fff;border:1px solid #e3e6eb;border-radius:10px;box-shadow:0 8px 24px rgba(20,30,50,.14)}'
+      + '@media (max-width:700px){.rs-list .rs-row.rs-ck{flex-direction:column;align-items:stretch}.rs-ck2{display:block;white-space:normal}.rs-ck2 span{margin-left:6px}.rs-list .rs-act.rs-ckb{grid-template-columns:1fr 1.5fr 1fr 1fr 40px}}';
     document.head.appendChild(st);
   }
   /** 그날 줄 — 장부 + 장부에 없는 불량 사진 건 */
@@ -179,15 +186,18 @@
     // 송장번호 · 메모를 쓰는 중이면 다시 그리지 않음 (글자가 날아가지 않게)
     var ae = document.activeElement; if (ae && ae.classList && ae.classList.contains('rs-in')) return;
     var t = listView(), chk = checkRows(), n0 = t.rows.length;
-    var chkHtml = chk.length ? '<div class="rs-sub">확인 필요 ' + chk.length + '<small>보낸 기록 없는 약속 · 아직 안 정한 재배송 — 마우스를 올리면 요약</small></div><div class="rs-list">' + chk.map(function (x, i) {
+    var chkHtml = chk.length ? '<div class="rs-sub">확인 필요 ' + chk.length + '<small>보낸 기록 없는 약속 · 아직 안 정한 재배송 — 줄을 누르면 자세히</small></div><div class="rs-list">' + chk.map(function (x, i) {
       var r = x.r, p = (r.products || []);
-      return '<div class="rs-row" tabindex="0" data-i="' + (n0 + i) + '"><span class="rs-br">' + esc(r.label || '') + '</span><span class="rs-kd">' + esc(r.kind) + '</span>'
-        + '<span class="rs-pd">' + esc(p.length ? p.join(' / ') : '상품 확인 필요') + '</span><span class="rs-ph">' + (r.photos ? '📷 ' + r.photos : '') + '</span>'
-        + (x.stale ? '<span class="rs-st check">출고 확인 · ' + esc(md(r.day)) + ' 약속</span>' : '<span class="rs-st check">확인 필요</span>')
-        + '<span class="rs-act"><button type="button" class="rs-go rs-sent" data-id="' + esc(r.id) + '">보냈어요</button><button type="button" class="rs-go rs-notyet" data-id="' + esc(r.id) + '" title="위 표(발송 대기)로 옮겨요">아직 안 보냄</button>'
+      var sh = r.short || {h: '', rows: []}, cu = (sh.rows.filter(function (kv) { return kv[0] === '고객'; })[0] || [])[1] || '';
+      /* 깔끔하게 (12-03 사장님) — 위 줄 = 브랜드 · 종류 · 상품, 아래 줄 = 한 줄 요약(무엇 · 고객 말). 버튼은 4개 + ⋯(아직 안 보냄 · 사고신고) */
+      return '<div class="rs-row rs-ck" tabindex="0" data-i="' + (n0 + i) + '"><div class="rs-ckm"><div class="rs-ck1"><span class="rs-br">' + esc(r.label || '') + '</span><span class="rs-kd">' + esc(r.kind) + '</span>'
+        + '<span class="rs-pd">' + esc(p.length ? p.join(' / ') : '상품 확인 필요') + '</span>' + (r.photos ? '<span class="rs-ph">📷 ' + r.photos + '</span>' : '') + '</div>'
+        + '<div class="rs-ck2"><b>' + esc(sh.h || '확인 필요') + '</b>' + (cu ? '<span>' + esc(cu) + '</span>' : '') + '</div></div>'
+        + '<span class="rs-act rs-ckb"><button type="button" class="rs-go rs-sent" data-id="' + esc(r.id) + '">보냈어요</button>'
         + lostBtn(r)
-        + '<button type="button" class="rs-go rs-re" data-id="' + esc(r.id) + '" title="위 표(발송 대기)로 옮기고, 받는 곳을 알면 CJ 접수 칸을 채워요">재배송</button>' + accBtn(r)
-        + '<button type="button" class="rs-go" data-k="' + esc(r.key) + '" title="카카오 채널 대화창 열기">대화</button></span></div>';
+        + '<button type="button" class="rs-go rs-re" data-id="' + esc(r.id) + '" title="위 표(발송 대기)로 옮기고, 받는 곳을 알면 CJ 접수 칸을 채워요">재배송</button>'
+        + '<button type="button" class="rs-go" data-k="' + esc(r.key) + '" title="카카오 채널 대화창 열기">대화</button>'
+        + '<details class="rs-more"><summary title="더보기">⋯</summary><div class="rs-menu"><button type="button" class="rs-go rs-notyet" data-id="' + esc(r.id) + '" title="위 표(발송 대기)로 옮겨요">아직 안 보냄</button>' + accBtn(r) + '</div></details></span></div>';
     }).join('') + '</div>' : '';
     BOX.forEach(function (id) {
       var b = document.getElementById(id); if (!b) return;
@@ -761,6 +771,8 @@
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') hideTip(); });
   document.addEventListener('click', function (e) {
     if (e.target.closest && e.target.closest('.rs-link')) return;   // 카톡 방 링크는 그대로 열림
+    if (e.target.closest && e.target.closest('.rs-more summary')) { hideTip(); return; }   // ⋯ 더보기 — 펼치기만
+    if (e.target.closest && !e.target.closest('.rs-more')) document.querySelectorAll('.rs-more[open]').forEach(function (d) { d.open = false; });   // 바깥을 누르면 접기
     var b = e.target.closest && e.target.closest('[data-rs],.rs-go');
     if (!b) { if (e.target.closest && e.target.closest('.rs-in')) return; var x = rowAt(e.target); if (x) showTip(x.row, x.r); return; }
     if (b.classList.contains('rs-pkreq')) { hideTip(); pkFill(b.dataset.id, b); return; }
