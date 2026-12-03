@@ -19979,7 +19979,14 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
   // 오피스 · 물류 따로 (2026-12-03 사장님 "건별접수,파일접수에서 오피스용 물류용 따로 나눠줘 … 오피스에서 등록한거 물류에서 출력할수도있어서")
   //   접수하는 곳마다 보내는 분 기본값이 따로(cj_config sender · sender_lg), 접수 건엔 place(office · lg). PC 마다 마지막 고른 쪽을 기억
   const CJB_PLACE={office:'오피스',lg:'물류'};
-  function _cjbSetSenders(j){ _cjb.senders={office:(j && j.sender)||{}, lg:(j && j.sender_lg)||{}}; _cjb.sender=_cjb.senders[_cjb.place]||{}; }
+  // 12-03 사장님 "보내는분은 자동으로 주소랑 연락처 회사껄로 · 기본으로는 (주)비드유니버스" — 물류 기본값이 비면 회사(오피스) 값으로
+  const CJB_CO={nm:'(주)비드유니버스'};
+  const _cjbFull=x=>!!(x && x.nm && x.tel && x.addr && String(x.zip||'').length>=5);
+  function _cjbSetSenders(j){
+    const off=Object.assign({},CJB_CO,(j && j.sender)||{});
+    const lg=_cjbFull(j && j.sender_lg) ? j.sender_lg : off;
+    _cjb.senders={office:off, lg}; _cjb.sender=_cjb.senders[_cjb.place]||off;
+  }
   function cjbPlace(v){
     _cjb.place=v==='lg' ? 'lg' : 'office';
     try{ localStorage.setItem('bb_cj_place',_cjb.place); }catch(e){}
@@ -20220,6 +20227,7 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
     _cjb.reship='';
     ['cjbCNm','cjbCTel','cjbCZip','cjbCAddr','cjbCDet','cjbGNm','cjbGOpt','cjbOrd','cjbAmt','cjbOri','cjbMemo','cjbReason'].forEach(id=>{ _cjbSet(id,''); document.getElementById(id)?.classList.remove('bad'); });
     _cjbSet('cjbGQty','1');
+    if(_cjb.sender && _cjb.sender.nm) _cjbFillSender();   // 보내는 분은 늘 회사 기본값으로 되돌림 (12-03)
     const rm=document.getElementById('cjbRetMsg'); if(rm) rm.innerHTML='';
     ['cjbPostC','cjbPostS'].forEach(id=>{ const b=document.getElementById(id); if(b){ b.hidden=true; b.innerHTML=''; } });
     if(keepMsg!==true){ const o=document.getElementById('cjbOneOut'); if(o) o.innerHTML=''; }
