@@ -10184,6 +10184,14 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
   .ls-rm{position:absolute;right:2px;top:50%;transform:translateY(-50%);width:20px;height:20px;border:0;border-radius:6px;background:#f0eeea;color:#78716c;font:800 12px/18px var(--sans);padding:0;cursor:pointer;opacity:0}
   .tx:hover > .ls-rm,.tx:focus-within > .ls-rm,.ls-rm:focus-visible{opacity:1}
   .ls-rm:hover{background:#1c1917;color:#fff}
+  .ls-mlink{position:absolute;right:9px;top:50%;transform:translateY(-50%);border:0;background:transparent;font-size:12px;line-height:1;padding:3px 4px;border-radius:5px;cursor:pointer;opacity:.35;filter:grayscale(1);z-index:3}
+  .ls-mlink.is-on{opacity:.9;filter:none}
+  .ls-mlink:hover{opacity:1;filter:none;background:rgba(255,255,255,.18)}
+  .tpl-ls .tx.ls-name{padding-right:30px}
+  .tpl-ls.is-mob .lm-head .ls-mlink{position:static;transform:none;opacity:.8;font-size:15px}
+  .mb-chip.is-drag{opacity:.4}
+  .mb-chip.is-dropl{box-shadow:-4px 0 0 #2563eb}
+  .mb-chip.is-dropr{box-shadow:4px 0 0 #2563eb}
   .ls-grip{position:absolute;right:0;top:0;bottom:0;width:6px;cursor:col-resize;touch-action:none;z-index:2}
   .ls-grip:hover,html.ls-gripping .ls-grip:hover{background:#f97316}
   html.ls-gripping,html.ls-gripping *{cursor:col-resize !important;user-select:none !important}
@@ -14815,6 +14823,10 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
         <span class="tpl-pal tpl-mgpal" id="tplMgBtns" role="group" aria-label="칸 합치기 · 나누기">
           <button type="button" class="tpl-mg" onmousedown="event.preventDefault()" onclick="tplMerge()" title="같은 줄에서 옆으로 붙은 칸을 고른 뒤(누른 채 끌기 · Shift+클릭) — 한 칸으로 합치기">⊞ 합치기</button>
           <button type="button" class="tpl-mg" onmousedown="event.preventDefault()" onclick="tplMerge(true)" title="합친 칸을 누르고 — 다시 나누기">⊟ 나누기</button>
+        </span>
+        <span class="tpl-pal tpl-mgpal" role="group" aria-label="칸 복사 · 붙여넣기">
+          <button type="button" class="tpl-mg" onmousedown="event.preventDefault()" onclick="tplCopy()" title="고른 칸(글자 · 사진 · 서식) 복사 — Ctrl+C · 오른쪽 클릭으로도">⧉ 복사</button>
+          <button type="button" class="tpl-mg" onmousedown="event.preventDefault()" onclick="tplPasteHere()" title="복사한 칸을 고른 칸(맨 왼쪽 위)부터 붙여넣기 — 다른 스타일 · 다른 탭에도. Ctrl+V · 오른쪽 클릭으로도">📋 붙여넣기</button>
         </span>
         <span class="tpl-selinfo" id="tplSelInfo" hidden></span>
         <button type="button" class="mb-btn" id="tplPdfBtn" onclick="tplPdf()">PDF 저장</button>
@@ -29024,7 +29036,7 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
   /* 서버 줄 → 쓰기 좋은 모양 (빈 칸 · 옛 모양을 채운다) */
   function _tplNorm(x){
     const doc = {id:x.id, kind:x.kind, title:x.title || '', data:x.data && typeof x.data === 'object' ? x.data : {}, secret:x.secret && typeof x.secret === 'object' ? x.secret : {},
-                 updated_at:x.updated_at, updated_by:x.updated_by, created_at:x.created_at};
+                 updated_at:x.updated_at, updated_by:x.updated_by, created_at:x.created_at, sort:x.sort == null ? null : +x.sort};
     const d = doc.data;
     if(doc.kind === 'matching'){
       const b = _tplBlankMatch();
@@ -29124,6 +29136,9 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
     if(typeof ref === 'string' && ref.startsWith('tpl/')) return `${SUPABASE_URL}/storage/v1/object/public/${TPL_BUCKET}/${ref}${thumb ? '_t' : ''}.jpg`;
     return _tpl.up[ref] || _tpl.ext[ref] || '';
   }
+  /* 2026-12-03 "사진이 안 떠요 (PDF 도)" — 사진 서버가 Vary: Origin 없이 4시간 캐시 → 마우스 올림 미리보기(no-cors)가 먼저 받아 두면
+        crossorigin 칸 사진이 그 캐시를 써서 CORS 로 막혔다. 화면 사진은 crossorigin 없이, 캔버스에 그릴 때(PDF · QR · 복사)만 따로 주소(?cors=1)로 받는다 */
+  function _tplCorsUrl(url){ return /^https?:/.test(url || '') ? url + (url.includes('?') ? '&' : '?') + 'cors=1' : url; }
   // opt = {txt:'사진 칸에 적은 글', more:true(매칭표 — 빈 칸에 '글' 단추)} — 2026-12-02 디자이너 "사진 없거나 샘플이 없으면 사진칸에 텍스트로" → 사진이 없을 땐 '<칸>_t' 글을 보여 준다
   function _tplPh(path, ref, edit, cls, thumb, opt){
     const E = escapeHTML, url = _tplImgUrl(ref, thumb), txt = (opt && opt.txt) || '';
@@ -29131,11 +29146,11 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
       const t = edit ? `<div class="tc tp-txt" contenteditable="plaintext-only" spellcheck="false" data-f="${E(path)}_t" data-ph="글 적기" data-ml="1">${E(txt)}</div>` : `<div class="tc tp-txt">${E(txt)}</div>`;
       return `<div class="tp has-txt${cls ? ' ' + cls : ''}${edit ? ' is-ed' : ''}"${edit ? ` data-p="${E(path)}" title="사진 대신 적은 글 · 사진을 넣으면(Ctrl+V · 끌어다 놓기 · ＋ 사진) 사진이 보여요"` : ''}>${t}${edit ? '<span class="tp-tools"><button type="button" class="tp-b" data-act="ph-pick" title="사진 넣기">＋ 사진</button></span>' : ''}</div>`;
     }
-    const inner = ref != null ? (url ? `<img src="${E(url)}" alt="" draggable="false" crossorigin="anonymous" decoding="async">` : '<span class="tp-wait"></span>') : (edit ? '<span class="tp-add">＋ 사진</span>' : '');
+    const inner = ref != null ? (url ? `<img src="${E(url)}" alt="" draggable="false" decoding="async">` : '<span class="tp-wait"></span>') : (edit ? '<span class="tp-add">＋ 사진</span>' : '');
     const hb = opt && opt.more ? '<button type="button" class="tp-b" data-act="ph-h" title="이 사진 줄 높이 — QR 은 크게">↕</button>' : '';
     const tools = edit && ref != null ? '<span class="tp-tools"><button type="button" class="tp-b" data-act="ph-copy" title="사진 복사 → 다른 사진 칸에 붙여넣기 (카톡 · 다른 프로그램에도)">복사</button><button type="button" class="tp-b" data-act="ph-pick" title="다른 사진으로 바꾸기">바꾸기</button>'+hb+(hb ? '<button type="button" class="tp-b" data-act="ph-qr" title="사진 속 QR 을 깔끔한 새 QR 로 다시 그리기">QR</button>' : '')+'<button type="button" class="tp-b" data-act="ph-del" title="사진 빼기">×</button></span>'
       : edit && opt && opt.more ? '<span class="tp-tools">'+hb+'<button type="button" class="tp-b" data-act="ph-text" title="사진이 없을 때 — 이 칸에 글로 적기">✎ 글</button></span>' : '';
-    return `<div class="tp${cls ? ' ' + cls : ''}${ref != null ? ' has-img' : ''}${edit ? ' is-ed' : ''}"${edit ? ` tabindex="0" data-p="${E(path)}" title="${ref != null ? '사진 크게 보기' : '눌러서 사진 고르기 · 끌어다 놓기 · 이 칸을 누른 뒤 Ctrl+V'}"` : ''}>${inner}${tools}</div>`;
+    return `<div class="tp${cls ? ' ' + cls : ''}${ref != null ? ' has-img' : ''}${edit ? ' is-ed' : ''}"${edit ? ` tabindex="0" data-p="${E(path)}" title="${ref != null ? '누르면 이 칸 고르기 (복사 · 나누기 · 색) · 두 번 누르면 크게 보기' :'눌러서 사진 고르기 · 끌어다 놓기 · 이 칸을 누른 뒤 Ctrl+V'}"` : ''}>${inner}${tools}</div>`;
   }
   async function _tplShrink(file, max, q){
     const img = await createImageBitmap(file);   // 휴대폰 사진 방향(EXIF)은 브라우저가 맞춰 준다
@@ -29236,7 +29251,7 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
     if(back && !auto){ const el = at(); if(el) _tplPop(el, [{t:'새로 그린 QR 이에요'}, back]); return; }
     if(!auto) toast('사진에서 QR 을 찾는 중…', 'info');
     let list = [];
-    try{ list = await _tplQrRead(src || await (await fetch(_tplImgUrl(ref, false), {mode:'cors'})).blob()); }
+    try{ list = await _tplQrRead(src || await (await fetch(_tplCorsUrl(_tplImgUrl(ref, false)), {mode:'cors'})).blob()); }
     catch(e){ console.warn('tplQr', e); if(!auto) toast('QR 을 읽는 도구를 불러오지 못했어요 — 잠시 후 다시 해 주세요', 'err'); return; }
     const el = at();
     if(!el || _tplRefVal(doc, path) !== ref) return;
@@ -30142,7 +30157,7 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
         if(more.length) rows += `<div class="lm-crow is-more" style="grid-template-columns:repeat(${Math.min(3, more.length)},minmax(0,1fr))">${more.map(x => `<div class="tx${_tplCls(c, x.k)}">${ce(q + x.k, c[x.k] || '', x.lab)}</div>`).join('')}</div>`;
       }
       return `<div class="lm-card ls-block" data-cut="1" data-i="${i}">
-        <div class="lm-head"><div class="tx lm-no${_tplCls(it, 'no')}">${ce(p + 'no', it.no, String(i + 1))}</div><div class="tx lm-name${_tplCls(it, 'name')}">${ce(p + 'name', it.name, '상품명 / 한글명')}</div>${ed ? `<button type="button" class="ls-menu-b" data-act="ls-menu" data-i="${i}" title="옮기기 · 줄 · 칸 · 지우기">⋯</button>` : ''}</div>
+        <div class="lm-head"><div class="tx lm-no${_tplCls(it, 'no')}">${ce(p + 'no', it.no, String(i + 1))}</div><div class="tx lm-name${_tplCls(it, 'name')}">${ce(p + 'name', it.name, '상품명 / 한글명')}</div>${ed ? _tplLsLinkBtn(it, i) : ''}${ed ? `<button type="button" class="ls-menu-b" data-act="ls-menu" data-i="${i}" title="옮기기 · 줄 · 칸 · 지우기">⋯</button>` : ''}</div>
         <div class="lm-ph">${[0, 1, 2, 3].map(k => `<div class="tx tpx">${_tplPh(p + 'imgs.' + k, it.imgs[k], ed, '', true)}</div>`).join('')}</div>
         <div class="lm-fields">${infos.map(x => fld(x, x.k, x.ph, false, x.desig)).join('')}${vis.filter(x => x.g === 'i' && x.k !== 'note' && x.k !== 'label').map(x => fld(x, x.k, '', x.ml, x.desig)).join('')}</div>
         ${rowCols.length ? `<div class="lm-colors">${main.length ? `<div class="lm-ch" style="grid-template-columns:${tmpl}">${main.map(x => `<span>${E(d.heads && d.heads[x.k] != null ? x.lab : SH[x.k])}</span>`).join('')}</div>` : ''}${rows}</div>` : ''}
@@ -30169,7 +30184,7 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
       const V = (r0, c0, r1, c1, f, ph, cls, ml, desig) => { const x = F(f, desig); return X(r0, c0, r1, c1, x.lock ? '<div class="tc"></div>' : ce(x.path, x.val, ph, ml), cls, x.obj, f); };
       cells.push(X(1, C.no, 2, C.no + 1, ed ? `<button type="button" class="ls-menu-b" data-act="ls-menu" data-i="${i}" title="상품 복제 · 옮기기 · 줄 더하기 · 지우기">⋯</button>` : '', 'th'));
       cells.push(X(1, C.bl, 2, C.bv + 1, ce('heads.info', _tplLsLab(d, 'info', '상품 정보'), '이름') + grip('bv'), 'th', d.heads, 'info'));
-      cells.push(X(1, C.p1, 2, C.p2 + 1, ce(p + 'name', it.name, '상품명 / 한글명') + grip('p'), 'th ls-name', it, 'name'));
+      cells.push(X(1, C.p1, 2, C.p2 + 1, ce(p + 'name', it.name, '상품명 / 한글명') + (ed ? _tplLsLinkBtn(it, i) : '') + grip('p'), 'th ls-name', it, 'name'));
       vis.forEach((x, n) => cells.push(X(1, C.x + n, 2, C.x + n + 1, `${ce('heads.' + x.k, x.lab, '칸 이름')}${ed ? `<button type="button" class="ls-cm" data-act="ls-colm" data-k="${x.k}" data-i="${i}" title="칸 넣기 · 옮기기 · 숨기기" aria-label="칸 메뉴">▾</button>` : ''}${grip(x.k)}`, 'th', d.heads, x.k)));
       cells.push(X(2, C.no, end, C.no + 1, ce(p + 'no', it.no, String(i + 1)), 'ls-no', it, 'no'));
       // 상품 정보 — 왼쪽 회색 이름표 | 오른쪽 값 (한 줄에 하나씩, 칸 색은 값 칸에만). 이름표도 바로 고치고, ▾ 로 줄을 넣고 옮긴다
@@ -30365,7 +30380,7 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
     document.getElementById('tplModes').innerHTML = kind === 'matching' ? Object.entries(TPL_MODES).filter(([m, v]) => v.kind === 'matching' && (m !== 'internal' || sec))
       .map(([m, v]) => `<button type="button" class="tpl-mode${m === _tpl.mode ? ' is-on' : ''}" onclick="tplMode('${m}')"><span>${v.ico}</span><span>${E(v.label)}</span></button>`).join('') : '';
     if(doc && doc.data && doc.data.parent && _tplFind(+doc.data.parent)){ _tpl.cur[kind] = +doc.data.parent; return _tplRender(); }
-    document.getElementById('tplChips').innerHTML = (list || []).filter(x => !(x.data && x.data.parent)).map(x => `<button type="button" class="mb-chip${doc && x.id === doc.id ? ' is-on' : ''}" onclick="tplPick(${x.id})">${E(kind === 'linesheet' ? _tplLsTab(x) : (_tplTitleOf(x) || '(이름 없음)'))}</button>`).join('')
+    document.getElementById('tplChips').innerHTML = (list || []).filter(x => !(x.data && x.data.parent)).map(x => `<button type="button" class="mb-chip${doc && x.id === doc.id ? ' is-on' : ''}" draggable="true" data-id="${x.id}" title="누르면 열기 · 끌어서 순서 바꾸기 (모든 직원에게 같은 순서)" onclick="tplPick(${x.id})">${E(kind === 'linesheet' ? _tplLsTab(x) : (_tplTitleOf(x) || '(이름 없음)'))}</button>`).join('')
       + `<button type="button" class="mb-chip tpl-new" onclick="tplNew()">＋ 새 ${kind === 'matching' ? '스타일' : '시즌'}</button>`;
     document.getElementById('tplPdfBtn').textContent = _tpl.mode === 'internal' ? '내부공유용 PDF' : _tpl.mode === 'vendor' ? '업체 전달용 PDF' : 'PDF 저장';
     ['tplPdfBtn', 'tplDelBtn', 'tplHlBtn'].forEach(id => { const b = document.getElementById(id); if(b) b.disabled = !doc; });
@@ -30374,7 +30389,7 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
     const note = document.getElementById('tplNote'), mgb = document.getElementById('tplMgBtns');
     if(mgb) mgb.hidden = kind !== 'matching';
     _tplSelClear();
-    const many = ' · <b>여러 칸</b> = 누른 채 끌기 · Shift+클릭 → 색 · 글자 색 · <b>⊞ 합치기</b> · Ctrl+C / V (서식 · 사진 같이) · 사진 칸 <b>✎ 글</b> = 사진 대신 글 · 항목 머리글 <b>⋯</b> = 옮기기 · 숨기기, <b>＋ 항목</b> = 새 항목';
+    const many = ' · <b>여러 칸</b> = 누른 채 끌기 · Shift+클릭 → 색 · 글자 색 · <b>⊞ 합치기</b> · Ctrl+C / V (서식 · 사진 같이) · 사진 칸 <b>✎ 글</b> = 사진 대신 글 · 항목 머리글 <b>⋯</b> = 옮기기 · 숨기기 · 사진 줄 더하기, <b>＋ 항목</b> = 새 항목 · 칸 <b>오른쪽 클릭</b> = 복사 · 붙여넣기 (다른 스타일에도) · 사진 칸 두 번 누르기 = 크게 · 위 스타일 이름을 <b>끌어서</b> 순서 바꾸기';
     if(note) note.innerHTML = _tpl.mode === 'internal' ? '칸을 눌러 바로 고치면 계속 저절로 저장돼요 · 사진 칸은 눌러서 고르기 · 끌어다 놓기 · Ctrl+V · 칸을 누른 뒤 위 색 · <b>B</b> · 옆(좁으면 아래) <b>원가계산서</b>는 내부용 — 원단마다 <b>⧉ 복사</b>해서 여러 장, 업체 전달용에는 빠져요' + many
       : _tpl.mode === 'vendor' ? '업체 전달용 = 원가계산서가 빠진 모습 (구글시트 [투엘] 파일과 같은 모양). 내용은 내부공유용과 같은 문서예요.' + many
       : `칸을 눌러 바로 고치면 저절로 저장돼요 · 칸을 누른 뒤 위 <b>색</b>을 고르면 칸 색, <b>B</b> = 굵게 · 상품 왼쪽 위 <b>⋯</b> = 복제 · 옮기기 · 지우기 · 상품 아래 <b>＋ 줄(행) · ＋ 칸(열)</b> · 검은 머리글도 바로 고치고 <b>▾</b> = 칸 옮기기 · 숨기기, 오른쪽 끝을 끌면 너비${inTab ? ' · 아래 보드맵에도 그대로 반영돼요' : ''}`;
@@ -30624,9 +30639,17 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
     const o = x.obj, k = x.f, v = f.innerText.replace(/\r/g, '').replace(/\n$/, '');
     return {k:'t', v, text:v, hl:o.hl && o.hl[k], bd:o.bd && o.bd[k], fc:o.fc && o.fc[k]};
   }
+  // 매칭표 칸의 격자 열 번호 (0부터) — 줄마다 칸 수가 달라도 같은 세로 위치끼리 맞추려고
+  function _tplGcol(cell){
+    const p = cell && cell.closest('.tpl-m'), C = p ? +p.style.getPropertyValue('--c') : 0;
+    if(!C) return null;
+    const pr = p.getBoundingClientRect(), r = cell.getBoundingClientRect();
+    return Math.round((r.left - pr.left - p.clientLeft) / (p.clientWidth / C));
+  }
   function _tplClipMake(cells){
     const rows = _tplRows(cells), list = [];
-    const text = rows.map((r, dy) => r.map((c, dx) => { const v = _tplCellGet(c); if(v) list.push(Object.assign(v, {dy, dx})); return v ? String(v.text || '').replace(/[\t\n]/g, ' ') : ''; }).join('\t')).join('\n');
+    const g0 = Math.min(...cells.map(c => { const g = _tplGcol(c); return g == null ? Infinity : g; }));
+    const text = rows.map((r, dy) => r.map((c, dx) => { const v = _tplCellGet(c), g = _tplGcol(c); if(v) list.push(Object.assign(v, {dy, dx}, g != null && isFinite(g0) ? {gx:g - g0} : {})); return v ? String(v.text || '').replace(/[\t\n]/g, ' ') : ''; }).join('\t')).join('\n');
     return list.length ? {cells:list, text:text || ' ', at:Date.now()} : null;
   }
   function _tplCellPut(doc, cell, it, roots){
@@ -30641,7 +30664,7 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
     return true;
   }
   function _tplClipPaste(anchor){
-    const clip = _tpl.clip, paper = anchor && anchor.closest('.tpl-paper');
+    const clip = _tplClipGet(), paper = anchor && anchor.closest('.tpl-paper');
     if(!clip || !paper) return false;
     const doc = _tplDocOf(paper), rows = _tplRows(_tplCellsOf(paper));
     let ay = -1, ax = -1;
@@ -30649,7 +30672,15 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
     if(!doc || ay < 0) return false;
     const snap = _tplUndoBegin(doc), roots = new Set();
     let n = 0;
-    clip.cells.forEach(it => { const r = rows[ay + it.dy], c = r && r[ax + it.dx]; if(c && _tplCellPut(doc, c, it, roots)) n++; });
+    // 매칭표는 줄마다 칸 수가 달라(사진 줄 = 컬러마다 1칸, 글 줄 = 3칸) 차례 대신 격자 열 위치로 맞춘다
+    const ag = _tplGcol(anchor);
+    clip.cells.forEach(it => {
+      const r = rows[ay + it.dy];
+      let c = null;
+      if(r && it.gx != null && ag != null) c = r.find(x => _tplGcol(x) === ag + it.gx) || null;
+      else if(r) c = r[ax + it.dx];
+      if(c && _tplCellPut(doc, c, it, roots)) n++;
+    });
     if(!n){ toast('여기엔 붙여넣을 수 없어요 (사진은 사진 칸에만)', 'err'); return true; }
     roots.forEach(r => _tplTouch(doc, r));
     _tplUndoEnd(doc, snap);
@@ -30658,13 +30689,104 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
     toast(n > 1 ? `${n}칸을 붙여넣었어요 (서식 · 사진 같이)` : '붙여넣었어요 (서식 같이)', 'ok');
     return true;
   }
+  /* 오피스 복사본은 이 PC 의 다른 탭 · 새 창(디자인팀 새 탭 ↔ 오피스)에서도 쓰게 localStorage 에도 (12시간) */
+  const TPL_CLIP_KEY = 'tpl_clip_v1', _tplClipNorm = t => String(t == null ? '' : t).replace(/\r/g, '').replace(/\s+$/, '');
+  function _tplClipSet(clip, say){
+    _tpl.clip = clip;
+    try{ localStorage.setItem(TPL_CLIP_KEY, JSON.stringify(clip)); }catch(e){}
+    if(say) toast(`${clip.cells.length > 1 ? clip.cells.length + '칸' : '칸'} 복사 — 붙일 칸을 누르고 Ctrl+V 또는 오른쪽 클릭 → 붙여넣기 (다른 스타일 · 다른 탭도, 글자 색 · 칸 색 · 굵게 · 사진 같이)`, 'ok');
+  }
+  function _tplClipGet(){
+    let c = _tpl.clip;
+    try{ const s = JSON.parse(localStorage.getItem(TPL_CLIP_KEY) || 'null'); if(s && Array.isArray(s.cells) && (!c || (s.at || 0) > (c.at || 0))) c = s; }catch(e){}
+    if(c && Date.now() - (c.at || 0) > 12 * 3600e3) c = null;
+    _tpl.clip = c || null;
+    return _tpl.clip;
+  }
+  // 붙여넣는 글자가 오피스 복사본과 같은가 (윈도우는 줄바꿈을 \r\n 으로 바꿔 준다)
+  function _tplClipSame(ptxt){ const c = _tplClipGet(); return !!(c && ptxt && _tplClipNorm(ptxt) === _tplClipNorm(c.text)); }
+  // 지금 고른 칸들 (없으면 글자를 고치던 칸 · 마지막으로 누른 칸)
+  function _tplPickCells(){
+    let cells = _tplSelCells();
+    if(!cells.length && _tpl.focusEl && _tpl.focusEl.isConnected){ const c = _tpl.focusEl.closest('.tpl-paper .tx'); if(c) cells = [c]; }
+    if(!cells.length && _tpl.selA && _tpl.selA.isConnected) cells = [_tpl.selA];
+    return cells;
+  }
+  function tplCopy(){
+    const cells = _tplPickCells();
+    if(!cells.length){ toast('복사할 칸을 먼저 고르세요 — 칸을 누르거나, 누른 채 끌기 · Shift+클릭', 'err'); return; }
+    const clip = _tplClipMake(cells);
+    if(!clip){ toast('이 칸은 복사할 게 없어요', 'info'); return; }
+    _tplClipSet(clip, true);
+    const one = clip.cells.length === 1 && clip.cells[0].k === 'p';
+    if(one) _tplPhotoSys(clip.cells[0].ref, clip.text);   // 사진 한 칸 = 카톡 · 다른 프로그램에도
+    else if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(clip.text).catch(() => {});
+  }
+  async function tplPasteHere(){
+    const cells = _tplPickCells();
+    if(!cells.length){ toast('붙여넣을 칸을 먼저 누르세요', 'err'); return; }
+    const a = _tplRows(cells)[0][0];
+    if(_tplClipGet() && _tplClipPaste(a)) return;
+    // 오피스 복사본이 없으면 — 컴퓨터 클립보드 (사진 · 글자)
+    const tp = a.querySelector('.tp[data-p]'), f = a.querySelector('[data-f]');
+    try{
+      if(navigator.clipboard && navigator.clipboard.read){
+        const items = await navigator.clipboard.read();
+        for(const it of items){
+          const ty = it.types.find(t => /^image\//.test(t));
+          if(ty && tp){ const b = await it.getType(ty); _tplPhotoSet(tp.dataset.p, new File([b], 'paste.' + ty.split('/')[1], {type:ty}), _tplDocOf(tp)); return; }
+        }
+      }
+      const txt = navigator.clipboard && navigator.clipboard.readText ? await navigator.clipboard.readText() : '';
+      if(txt && f && _tplPasteGrid(f, txt)) return;
+      if(txt && f){ const doc = _tplDocOf(f), snap = _tplUndoBegin(doc); _tplTouch(doc, _tplPathSet(doc, f.dataset.f, txt.replace(/\r/g, '').replace(/\n$/, ''))); _tplUndoEnd(doc, snap); _tplRenderPaper(true); return; }
+      toast('붙여넣을 게 없어요 — 먼저 칸을 복사해 주세요', 'info');
+    }catch(e){ toast('컴퓨터 클립보드를 읽지 못했어요 — 칸을 누른 뒤 Ctrl+V 로 해 주세요', 'err'); }
+  }
+  window.tplCopy = tplCopy; window.tplPasteHere = tplPasteHere;
+  // 칩 순서 — id 를 to 앞(after = 뒤)으로. 참고 블록(parent)은 칩이 아니라 그대로
+  async function _tplChipMove(id, to, after){
+    const kind = _tplKind(), list = _tpl.docs[kind] || [];
+    const top = list.filter(x => !(x.data && x.data.parent)), kids = list.filter(x => x.data && x.data.parent);
+    const mv = top.find(x => x.id === id);
+    if(!mv || id === to) return;
+    const rest = top.filter(x => x.id !== id), at = rest.findIndex(x => x.id === to);
+    if(at < 0) return;
+    rest.splice(at + (after ? 1 : 0), 0, mv);
+    const jobs = [];
+    rest.forEach((x, i) => { const v = (i + 1) * 10; if(x.sort !== v){ x.sort = v; jobs.push(x); } });
+    _tpl.docs[kind] = rest.concat(kids);
+    _tplRender();
+    if(!jobs.length) return;
+    _tplStatus('saving');
+    const res = await Promise.all(jobs.map(x => fetch(`${SUPABASE_URL}/rest/v1/design_tpl_docs?id=eq.${x.id}`, {method:'PATCH', headers:_sbHeaders({'Prefer':'return=minimal'}), body:JSON.stringify({sort:x.sort})}).then(r => r.ok).catch(() => false)));
+    const bad = res.filter(ok => !ok).length;
+    _tplStatus(bad ? 'err' : 'saved');
+    if(bad) toast('순서를 다 저장하지 못했어요 — 잠시 후 다시 옮겨 주세요', 'err');
+    else toast(`'${_tplTitleOf(mv) || _tplLsTab(mv)}' 순서를 옮겼어요 (모든 직원에게 같은 순서)`, 'ok');
+  }
+  // 칸 오른쪽 클릭 메뉴
+  function _tplCellMenu(cell, x, y){
+    const doc = _tplDocOf(cell);
+    if(!doc) return;
+    const sel = _tplSelCells(), D = {doc:doc.id}, clip = _tplClipGet(), mt = doc.kind === 'matching';
+    const tp = sel.length === 1 ? cell.querySelector('.tp.has-img[data-p]') : null;
+    const fake = {getBoundingClientRect:() => ({left:x, right:x, top:y, bottom:y, width:1, height:0})};
+    _tplPop(fake, [{t:sel.length > 1 ? `${sel.length}칸 고름` : '이 칸'},
+      {a:'cm-copy', l:'⧉ 복사 (Ctrl+C)', d:D},
+      {a:'cm-paste', l:clip ? `📋 붙여넣기 (Ctrl+V) — ${clip.cells.length}칸` : '📋 붙여넣기 (Ctrl+V)', d:D},
+      {a:'cm-clear', l:'⌫ 글자 지우기 (Delete)', d:D},
+      tp ? {a:'cm-big', l:'🔍 사진 크게 보기', d:Object.assign({p:tp.dataset.p}, D)} : null,
+      mt && sel.length > 1 ? {a:'cm-merge', l:'⊞ 칸 합치기', d:D} : null,
+      mt && sel.some(c => c.dataset.mgn) ? {a:'cm-split', l:'⊟ 칸 나누기', d:D} : null]);
+  }
   // 사진 → 시스템 클립보드 (카톡 · 다른 프로그램에도 붙여넣기). 사진 주소 글자도 같이 넣어, 오피스 안에선 같은 사진을 다시 올리지 않고 그대로 쓴다
   async function _tplPhotoSys(ref, text){
     if(!navigator.clipboard || !window.ClipboardItem) return false;
     const url = _tplImgUrl(ref, false);
     if(!url) return false;
     const png = (async () => {
-      const b = await (await fetch(url, {mode:'cors'})).blob(), bm = await createImageBitmap(b), c = document.createElement('canvas');
+      const b = await (await fetch(_tplCorsUrl(url), {mode:'cors'})).blob(), bm = await createImageBitmap(b), c = document.createElement('canvas');
       c.width = bm.width; c.height = bm.height;
       c.getContext('2d').drawImage(bm, 0, 0);
       if(bm.close) bm.close();
@@ -30677,7 +30799,7 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
     const doc = _tplDocOf(tp), ref = doc ? _tplRefVal(doc, tp.dataset.p) : null;
     if(ref == null) return;
     const text = _tplImgUrl(ref, false);
-    _tpl.clip = {cells:[{k:'p', ref, text, dy:0, dx:0}], text, at:Date.now()};
+    _tplClipSet({cells:[{k:'p', ref, text, dy:0, dx:0}], text, at:Date.now()});
     toast('사진을 복사했어요 — 다른 사진 칸을 누르고 Ctrl+V (빈 칸은 눌러서 [붙여넣기])', 'ok');
     _tplPhotoSys(ref, text);
   }
@@ -30694,6 +30816,7 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
   function tplMerge(split){
     let cells = _tplSelCells();
     if(!cells.length && _tpl.focusEl && _tpl.focusEl.isConnected){ const c = _tpl.focusEl.closest('.tx'); if(c) cells = [c]; }
+    if(!cells.length && _tpl.selA && _tpl.selA.isConnected) cells = [_tpl.selA];   // 사진 칸처럼 글자 칸이 없는 칸 — 마지막으로 누른 칸
     const paper = cells[0] && cells[0].closest('.tpl-m');
     if(!paper){ toast(split ? '나눌 칸(합친 칸)을 먼저 눌러 주세요' : '합칠 칸을 먼저 고르세요 — 칸을 누른 채 옆 칸까지 끌거나 Shift+클릭', 'err'); return; }
     const doc = _tplDocOf(paper), d = doc && doc.data;
@@ -30826,6 +30949,18 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
     // 고치지 않는 단추 (보기 · 내려받기 · 메뉴)
     if(act === 'sec-menu'){ _tplSecMenu(doc, btn); return; }
     if(act === 'sec-add'){ _tplSecAddMenu(doc, btn); return; }
+    // 칸 오른쪽 클릭 메뉴 (2026-12-03)
+    if(act === 'cm-copy'){ tplCopy(); return; }
+    if(act === 'cm-paste'){ tplPasteHere(); return; }
+    if(act === 'cm-merge' || act === 'cm-split'){ tplMerge(act === 'cm-split'); return; }
+    if(act === 'cm-big'){ const r = _tplRefVal(doc, btn.dataset.p || ''); if(r != null) _tplBig(r, ''); return; }
+    if(act === 'cm-clear'){
+      const sel = _tplPickCells(), snap = _tplUndoBegin(doc), roots = new Set();
+      sel.forEach(c => { const f = c.querySelector('[data-f]'); if(f && _tplRef(doc, f.dataset.f)) roots.add(_tplPathSet(doc, f.dataset.f, '')); });
+      if(!roots.size){ toast('지울 글자가 없어요 (사진은 사진 칸 ×)', 'info'); return; }
+      roots.forEach(r => _tplTouch(doc, r)); _tplUndoEnd(doc, snap); _tplSelClear(); _tplRenderPaper(true);
+      return;
+    }
     if(act === 'ph-qr'){ const tp = btn.closest('.tp[data-p]'); if(tp) _tplQrScan(doc, tp.dataset.p, null, false); return; }
     if(act === 'ph-qrset'){ _tplQrSet(doc, i); return; }
     if(act === 'ph-qrno'){ _tpl.qr = null; return; }
@@ -30838,7 +30973,7 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
     if(act === 'ph-file'){ _tplPick(btn.dataset.p, doc); return; }
     if(act === 'ph-write'){ const tp = document.querySelector(`#tplStage [data-doc="${doc.id}"] .tp[data-p="${CSS.escape(btn.dataset.p || '')}"]`); if(tp) _tplPhText(tp); return; }
     if(act === 'ph-paste'){
-      const c = _tpl.clip && _tpl.clip.cells[0];
+      const cl = _tplClipGet(), c = cl && cl.cells[0];
       if(!c || c.k !== 'p' || !btn.dataset.p) return;
       const snap = _tplUndoBegin(doc);
       _tplPathSet(doc, btn.dataset.p, c.ref);
@@ -30849,6 +30984,17 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
     if(act === 'ls-find-x'){ _tpl.lsQ = ''; _tpl.lsWait = false; const f = document.getElementById('lsFind'); if(f) f.value = ''; document.querySelectorAll('#tplStage [data-wait]').forEach(x => x.classList.remove('is-on')); _tplLsFilter(); return; }
     if(act === 'ls-csv'){ _tplLsCsv(doc); return; }
     if(act === 'ls-menu'){ _tplLsMenu(btn, i); return; }
+    if(act === 'ls-mlink' || act === 'ls-mlinkpick'){ _tplLsLinkGo(doc, i, btn, act === 'ls-mlinkpick'); return; }
+    if(act === 'ls-mlinkset'){
+      const it = d.items[i], m = +btn.dataset.m || 0;
+      if(!it) return;
+      const snap = _tplUndoBegin(doc);
+      if(m) it.mdoc = m; else delete it.mdoc;
+      _tplTouch(doc, 'data'); _tplUndoEnd(doc, snap); _tplLsLinkPaint();
+      const md = m && _tplFind(m);
+      toast(md ? `'${_tplTitleOf(md)}' 매칭표와 이었어요 — 🔗 를 누르면 바로 가요` : '연결을 끊었어요 — 이름이 같은 매칭표가 있으면 저절로 이어져요', 'ok');
+      return;
+    }
     if(act.startsWith('tcx-')){ _tcxAct(doc, act, btn); return; }
     if(/^(ls[cri]-|ls-(ins[01]|coladd|colm|infom|infoadd|rowm)$)/.test(act)){ _tplLsAct(doc, act, btn); return; }
     const snap = _tplUndoBegin(doc);   // 되돌리기 — 고치기 전 모습
@@ -30978,6 +31124,50 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
       }
     }
   }
+  /* ── 라인시트 상품 → 원부자재 매칭표 (2026-12-03 "상품명 누르면 매칭보드 그 스타일로 연결되게") ──
+        상품명 머리글 🔗 = 그 매칭표로 가기. 이은 매칭표(items[i].mdoc)가 없으면 이름(영문 · 한글, '(가제)' · 괄호 빼고)이 같은 매칭표, 그래도 없으면 고르기 */
+  const _tplNameKeys = s => String(s || '').replace(/\(가제\)/g, '').split('/').map(p => p.toLowerCase().replace(/\([^)]*\)|\[[^\]]*\]/g, '').replace(/[^a-z0-9가-힣]/g, '')).filter(k => k.length > 1);
+  function _tplLsMatchOf(it){
+    const list = (_tpl.docs.matching || []).filter(x => !(x.data && x.data.parent));
+    if(!it) return null;
+    if(it.mdoc){ const d = list.find(x => x.id === +it.mdoc); if(d) return d; }
+    const ks = _tplNameKeys(it.name);
+    if(!ks.length) return null;
+    return list.find(x => _tplNameKeys(_tplTitleOf(x)).some(k => ks.includes(k))) || null;
+  }
+  // 🔗 단추 모양 — 이어진 매칭표가 있으면 색 · 이름
+  function _tplLsLinkBtn(it, i){
+    const m = _tpl.docs.matching ? _tplLsMatchOf(it) : null;
+    return `<button type="button" class="ls-mlink${m ? ' is-on' : ''}" data-act="ls-mlink" data-i="${i}" title="${m ? escapeHTML(`원부자재 매칭표 '${_tplTitleOf(m)}' 로 가기`) : '원부자재 매칭표로 가기 · 잇기'}" aria-label="매칭표로 가기">🔗</button>`;
+  }
+  function _tplLsLinkPaint(){
+    const doc = _tplCurDoc();
+    if(!doc || doc.kind !== 'linesheet') return;
+    document.querySelectorAll('#tplStage .ls-mlink[data-i]').forEach(b => {
+      const m = _tplLsMatchOf(doc.data.items[+b.dataset.i]);
+      b.classList.toggle('is-on', !!m);
+      b.title = m ? `원부자재 매칭표 '${_tplTitleOf(m)}' 로 가기 (⋯ → 매칭표 연결 바꾸기)` : '이을 원부자재 매칭표 고르기';
+    });
+  }
+  async function _tplLsLinkGo(doc, i, btn, pick){
+    const it = doc.data.items[i];
+    if(!it) return;
+    if(!_tpl.docs.matching){ toast('매칭표 목록을 불러오는 중…', 'info'); await _tplLoad('matching'); }
+    const m = pick ? null : _tplLsMatchOf(it);
+    if(!m){
+      const list = (_tpl.docs.matching || []).filter(x => !(x.data && x.data.parent)), cur = _tplLsMatchOf(it);
+      if(!list.length){ toast('매칭표가 아직 없어요 — 매칭보드에서 ＋ 새 스타일', 'info'); return; }
+      _tplPop(btn, [{t:`'${String(it.name || '이 상품').trim()}' 과 이을 매칭표`}, ...list.map(x => ({a:'ls-mlinkset', l:(cur && cur.id === x.id ? '✓ ' : '') + (_tplTitleOf(x) || '(이름 없음)'), d:{doc:doc.id, i, m:x.id}})),
+        it.mdoc ? {a:'ls-mlinkset', l:'연결 끊기 (이름으로 저절로)', d:{doc:doc.id, i, m:0}, red:1} : null]);
+      return;
+    }
+    if(_tpl.dirty.size) await _tplFlush();
+    _tpl.cur.matching = m.id;
+    try{ localStorage.setItem('mbCurDoc', String(m.id)); }catch(e){}
+    if(_tpl.host === 'ed'){ tplOpen('matching', m.id); return; }
+    if(typeof dsgSwitchTab === 'function') dsgSwitchTab('match');
+    setTimeout(() => { const box = document.getElementById('mbx'); if(box) window.scrollTo({top:Math.max(0, box.getBoundingClientRect().top + window.scrollY - 70), behavior:'instant'}); }, 50);
+  }
   function _tplLsMenu(btn, i){
     let m = document.getElementById('tplLsMenu');
     if(!m){
@@ -30989,7 +31179,7 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
     }
     const n = (_tplCurDoc() || {data:{items:[]}}).data.items.length;
     m.innerHTML = [['ls-dup', '⧉ 이 상품 복제 (바로 아래에)', true], ['ls-up', '▲ 위로 옮기기', i > 0], ['ls-down', '▼ 아래로 옮기기', i < n - 1], ['ls-first', '⤒ 맨 위로', i > 1], ['ls-last', '⤓ 맨 아래로', i < n - 2],
-      ['ls-ins0', '＋ 위에 새 상품 넣기', true], ['ls-ins1', '＋ 아래에 새 상품 넣기', true], ['ls-row+', '＋ 줄(행) 더하기', true], ['ls-row-', '− 마지막 줄 빼기', true], ['ls-infoadd', '＋ 상품 정보 줄 넣기', true], ['ls-coladd', '＋ 칸(열) 넣기 …', true], ['ls-del', '🗑 이 상품 지우기', true]]
+      ['ls-ins0', '＋ 위에 새 상품 넣기', true], ['ls-ins1', '＋ 아래에 새 상품 넣기', true], ['ls-row+', '＋ 줄(행) 더하기', true], ['ls-row-', '− 마지막 줄 빼기', true], ['ls-infoadd', '＋ 상품 정보 줄 넣기', true], ['ls-coladd', '＋ 칸(열) 넣기 …', true], ['ls-mlinkpick', '🔗 매칭표 연결 바꾸기 …', true], ['ls-del', '🗑 이 상품 지우기', true]]
       .filter(x => x[2]).map(x => `<button type="button" data-act="${x[0]}" data-i="${i}">${x[1]}</button>`).join('');
     const r = _tpl.popRect = btn.getBoundingClientRect();
     m.hidden = false;
@@ -31001,6 +31191,39 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
     const st = document.getElementById('tplStage');
     if(!st) return;
     _tpl.bound = true;
+    // 스타일 · 시즌 칩 끌어서 순서 바꾸기 (2026-12-03 "중요한 거나 메인 상품들 앞으로 빼고 싶어요") — design_tpl_docs.sort, 모든 직원 같은 순서
+    const chips = document.getElementById('tplChips');
+    if(chips){
+      const off = () => chips.querySelectorAll('.is-dropl, .is-dropr').forEach(c => c.classList.remove('is-dropl', 'is-dropr'));
+      const over = e => { const c = e.target.closest && e.target.closest('.mb-chip[data-id]'); return c && _tpl.chipDrag && +c.dataset.id !== _tpl.chipDrag ? c : null; };
+      chips.addEventListener('dragstart', e => {
+        const c = e.target.closest && e.target.closest('.mb-chip[data-id]');
+        if(!c) return;
+        _tpl.chipDrag = +c.dataset.id;
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', '');
+        c.classList.add('is-drag');
+      });
+      chips.addEventListener('dragover', e => {
+        if(!_tpl.chipDrag) return;
+        e.preventDefault();
+        const c = over(e);
+        off();
+        if(!c) return;
+        const r = c.getBoundingClientRect();
+        c.classList.add(e.clientX > r.left + r.width / 2 ? 'is-dropr' : 'is-dropl');
+      });
+      chips.addEventListener('drop', e => {
+        const c = over(e), id = _tpl.chipDrag;
+        if(!id) return;
+        e.preventDefault(); off();
+        _tpl.chipDrag = null;
+        if(!c) return;
+        const r = c.getBoundingClientRect();
+        _tplChipMove(id, +c.dataset.id, e.clientX > r.left + r.width / 2);
+      });
+      chips.addEventListener('dragend', () => { _tpl.chipDrag = null; off(); chips.querySelectorAll('.is-drag').forEach(x => x.classList.remove('is-drag')); });
+    }
     st.addEventListener('input', e => {
       if(e.target.id === 'lsFind'){ _tpl.lsQ = e.target.value; _tplLsFilter(); return; }   // 라인시트 찾기
       const el = e.target.closest('[data-f]'); if(el){ _tplOnInput(el); _tplSugShow(el); }
@@ -31065,8 +31288,13 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
       if(!tp) return;
       if(tp.classList.contains('has-txt')){ const t = tp.querySelector('.tp-txt'); if(t && !e.target.closest('.tp-txt')) t.focus(); return; }   // 글을 적은 사진 칸 = 글 고치기
       const doc = _tplDocOf(tp), ref = doc ? _tplRefVal(doc, tp.dataset.p) : null;
-      if(ref != null){ _tplBig(ref, ''); return; }
-      const cp = _tpl.clip && _tpl.clip.cells.length === 1 && _tpl.clip.cells[0].k === 'p';
+      // 사진 칸 한 번 누르기 = 그 칸 고르기 (파란 테두리 → ⊟ 나누기 · 복사 · 칸 색), 크게 보기 = 두 번 누르기 · 마우스 올리기 (2026-12-03 "사진 칸은 확대만 되고 나누기가 안 돼요")
+      if(ref != null){
+        const cell = tp.closest('.tpl-paper .tx');
+        if(cell && !(e.shiftKey || e.ctrlKey || e.metaKey)){ _tplSelClear(); cell.classList.add('is-sel'); _tpl.selA = cell; _tplSelUi(); }
+        return;
+      }
+      const cl0 = _tplClipGet(), cp = cl0 && cl0.cells.length === 1 && cl0.cells[0].k === 'p';
       if(cp && doc){   // 복사해 둔 사진이 있으면 — 붙여넣기 · 파일 고르기 · 글
         const D = {p:tp.dataset.p, doc:doc.id};
         _tplPop(tp, [{a:'ph-paste', l:'📋 복사한 사진 붙여넣기', d:D}, {a:'ph-file', l:'📁 사진 파일 고르기', d:D}, doc.kind === 'matching' ? {a:'ph-write', l:'✎ 사진 대신 글 적기', d:D} : null]);
@@ -31077,7 +31305,7 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
     st.addEventListener('paste', e => {
       // 오피스 안에서 복사한 칸(글자 + 서식 + 사진) — 클립보드 글자가 그 복사본과 같으면 그대로 붙인다
       const ptxt = (e.clipboardData || window.clipboardData || {getData:() => ''}).getData('text/plain');
-      if(_tpl.clip && ptxt && ptxt === _tpl.clip.text){
+      if(_tplClipSame(ptxt)){
         const cell = e.target.closest && e.target.closest('.tpl-paper .tx');
         if(cell && _tplClipPaste(cell)){ e.preventDefault(); e.stopPropagation(); return; }
       }
@@ -31190,24 +31418,51 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
         if(ae.isContentEditable && ae.dataset.f && ae.closest('.tpl-paper .tx') && getSelection().isCollapsed) cells = [ae.closest('.tpl-paper .tx')];
       }
       if(!cells.length) return;
+      _tpl.cpWait = false;
       const clip = _tplClipMake(cells);
       if(!clip) return;
       e.preventDefault();
       e.clipboardData.setData('text/plain', clip.text);
-      _tpl.clip = clip;
-      toast(`${clip.cells.length > 1 ? clip.cells.length + '칸' : '칸'} 복사 — 붙일 칸을 누르고 Ctrl+V (글자 색 · 칸 색 · 굵게 · 사진 같이)`, 'ok');
+      _tplClipSet(clip, true);
     });
     // 칸을 고른 채(글자 칸 밖) Ctrl+V — 고른 칸 맨 왼쪽 위부터
     document.addEventListener('paste', e => {
       if(!_tplVisible() || st.contains(e.target)) return;
       const sel = _tplSelCells();
       if(!sel.length) return;
+      _tpl.pvWait = false;
       const a = _tplRows(sel)[0][0], ptxt = (e.clipboardData || {getData:() => ''}).getData('text/plain');
       const files = [...((e.clipboardData || {}).files || [])].filter(f => /^image\//.test(f.type || '')), tp = a.querySelector('.tp[data-p]');
-      if(_tpl.clip && ptxt && ptxt === _tpl.clip.text){ e.preventDefault(); _tplClipPaste(a); }
+      if(_tplClipSame(ptxt)){ e.preventDefault(); _tplClipPaste(a); }
       else if(tp && files.length){ e.preventDefault(); _tplPhotoSet(tp.dataset.p, files[0], _tplDocOf(tp)); }
+      else if(ptxt){ const f = a.querySelector('[data-f]'); if(f && _tplPasteGrid(f, ptxt)) e.preventDefault(); }
+    });
+    /* 2026-12-03 "파란색으로 고르기는 되는데 복사가 안 돼요" — 글자를 고르지 않은 채라 브라우저 오른쪽 클릭 메뉴엔 '복사'가 없고, 브라우저에 따라 Ctrl+C 도 안 갔다
+         → beforecopy / beforepaste 를 막아 복사 · 붙여넣기 명령을 켜고, 그래도 안 오면 Ctrl+C / V 를 직접 처리 + 칸 오른쪽 클릭 메뉴 · 위 [⧉ 복사] [📋 붙여넣기] 단추 */
+    const selNoEdit = () => { if(!_tplVisible() || !_tplSelCells().length) return false; const ae = document.activeElement; return !(ae && (ae.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName))); };
+    document.addEventListener('beforecopy', e => { if(selNoEdit()) e.preventDefault(); });
+    document.addEventListener('beforepaste', e => { if(selNoEdit()) e.preventDefault(); });
+    document.addEventListener('keydown', e => {
+      if(!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || !selNoEdit()) return;
+      const k = String(e.key || '').toLowerCase();
+      if(k === 'c' || e.code === 'KeyC'){ _tpl.cpWait = true; setTimeout(() => { if(_tpl.cpWait){ _tpl.cpWait = false; tplCopy(); } }, 60); }
+      else if(k === 'v' || e.code === 'KeyV'){ _tpl.pvWait = true; setTimeout(() => { if(_tpl.pvWait){ _tpl.pvWait = false; tplPasteHere(); } }, 60); }
+    });
+    // 칸 오른쪽 클릭 = 칸 메뉴 (칸 안 글자를 고른 채면 브라우저 메뉴 그대로)
+    st.addEventListener('contextmenu', e => {
+      const cell = e.target.closest('.tpl-paper .tx');
+      if(!cell || e.target.closest('.tpl-cost')) return;
+      const ce = e.target.closest('[contenteditable]'), gs = getSelection();
+      if(ce && gs && !gs.isCollapsed && ce.contains(gs.anchorNode)) return;
+      e.preventDefault();
+      if(!cell.classList.contains('is-sel')){ _tplSelClear(); cell.classList.add('is-sel'); _tpl.selA = cell; _tplSelUi(); }
+      const ae = document.activeElement;
+      if(ae && st.contains(ae) && ae.blur) ae.blur();
+      _tplCellMenu(cell, e.clientX, e.clientY);
     });
     st.addEventListener('dblclick', e => {
+      const ptp = e.target.closest('.tp.has-img[data-p]');
+      if(ptp && !e.target.closest('.tp-tools')){ const pd = _tplDocOf(ptp), pr = pd ? _tplRefVal(pd, ptp.dataset.p) : null; if(pr != null){ _tplHoverHide(); _tplBig(pr, ''); } return; }
       const g = e.target.closest('.ls-grip'), doc = g && _tplDocOf(g), k = g && g.dataset.k;
       if(!doc || !doc.data.wd || !doc.data.wd[k]) return;
       const snap = _tplUndoBegin(doc);
@@ -31580,14 +31835,23 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
   async function _tplPrepImgs(root){
     await Promise.all([...root.querySelectorAll('.tp img')].map(async im => {
       try{
-        if(!im.complete || !im.naturalWidth) await new Promise(r => { im.onload = im.onerror = r; setTimeout(r, 10000); });
-        if(!im.naturalWidth) return;
         const box = im.parentElement, w = box.clientWidth, h = box.clientHeight;
         if(!w || !h) return;
+        // 캔버스용 사진은 CORS 주소로 따로 받는다 (화면 사진은 캐시 때문에 막혀 있을 수 있다) — 못 받으면 화면 사진 그대로
+        let src = im;
+        const u0 = im.currentSrc || im.src;
+        if(/^https?:/.test(u0)){
+          const cx = new Image();
+          cx.crossOrigin = 'anonymous';
+          const ok = await new Promise(r => { cx.onload = () => r(true); cx.onerror = () => r(false); setTimeout(() => r(false), 15000); cx.src = _tplCorsUrl(u0); });
+          if(ok && cx.naturalWidth) src = cx;
+        }
+        if(src === im && (!im.complete || !im.naturalWidth)) await new Promise(r => { im.onload = im.onerror = r; setTimeout(r, 10000); });
+        if(!src.naturalWidth) return;
         const k = 2, c = document.createElement('canvas');
         c.width = w * k; c.height = h * k;
-        const s = Math.min(c.width / im.naturalWidth, c.height / im.naturalHeight), dw = im.naturalWidth * s, dh = im.naturalHeight * s;
-        c.getContext('2d').drawImage(im, (c.width - dw) / 2, (c.height - dh) / 2, dw, dh);
+        const s = Math.min(c.width / src.naturalWidth, c.height / src.naturalHeight), dw = src.naturalWidth * s, dh = src.naturalHeight * s;
+        c.getContext('2d').drawImage(src, (c.width - dw) / 2, (c.height - dh) / 2, dw, dh);
         c.style.cssText = `width:${w}px;height:${h}px;display:block`;
         im.replaceWith(c);
       }catch(e){}
@@ -31698,6 +31962,8 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
     await _tplLoad('linesheet');
     if(was !== sig()) _tpl.sig = '';
     _tplRender();
+    if(!_tpl.docs.matching) _tplLoad('matching').then(_tplLsLinkPaint).catch(() => {});   // 상품명 🔗 (매칭표 잇기)
+    else _tplLsLinkPaint();
   }
   function lstFold(){
     const el = document.getElementById('lst');
