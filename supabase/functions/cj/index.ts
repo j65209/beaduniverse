@@ -181,7 +181,7 @@ async function zipFill(cfg: Cfg, p: Party | undefined) {
   if (!p || !key || zip(p.zip).length >= 5 || !String(p.addr ?? '').trim()) return;
   try { const z = await zipOne(key, `${p.addr ?? ''} ${p.detail ?? ''}`); if (z) p.zip = z; } catch { /* 못 찾으면 party() 가 우편번호 빈칸으로 알려 줌 */ }
 }
-async function book(cfg: Cfg, item: Item, meta: { kind?: string; batch_id?: string; by?: string }) {
+async function book(cfg: Cfg, item: Item, meta: { kind?: string; batch_id?: string; by?: string; file?: string }) {
   const rcptDv = item.rcpt_dv === '02' ? '02' : '01';
   // 반품은 가이드상 PRT_ST=01. 발송은 자체 출력이 기본 (2026-11-24 사장님 "건별접수,파일접수 오피스앱에서 출력하는거 자체출력이야") — '01' 을 꼭 집어 보낼 때만 CJ 출력
   const prtSt = rcptDv === '02' ? '01' : item.prt_st === '01' ? '01' : '02';
@@ -237,7 +237,7 @@ async function book(cfg: Cfg, item: Item, meta: { kind?: string; batch_id?: stri
   if (!ok) await dropTokenIf(j);
   const why = /ORA-01400/.test(String(j.RESULT_DETAIL)) ? ' (CJ 필수 칸이 비었어요 — 우편번호 · 전화 · 주소를 확인해 주세요)' : '';
   const row = {
-    env: cfg.env, kind: meta.kind === 'file' ? 'file' : 'single', batch_id: meta.batch_id ? String(meta.batch_id).slice(0, 60) : null,
+    env: cfg.env, kind: meta.kind === 'file' ? 'file' : 'single', batch_id: meta.batch_id ? String(meta.batch_id).slice(0, 60) : null, file_name: meta.file ? String(meta.file).slice(0, 120) : null,   // 12-03 올린 파일 이름 (묶음 줄에 표시)
     brand: item.brand ? String(item.brand).slice(0, 20) : null, rcpt_dv: rcptDv, prt_st: prtSt, cust_use_no: useNo,
     invc_no: invc || null, status: ok ? 'booked' : unknown ? 'unknown' : 'failed', result_detail: String(j.RESULT_DETAIL ?? '').slice(0, 500),
     rcvr_nm: rcptDv === '02' ? s.nm : r.nm, rcvr_tel: (rcptDv === '02' ? s.tel : r.tel).filter(Boolean).join('-'),
@@ -429,7 +429,7 @@ async function list(limit: number, q: string, dv = '', from = '', to = '', place
   const f = ymd(from), t = ymd(to);
   const cap = f || t ? 1000 : 300;
   let qb = sb.from('cj_bookings')
-    .select('id,created_at,env,kind,batch_id,brand,rcpt_dv,prt_st,cust_use_no,invc_no,status,result_detail,rcvr_nm,rcvr_tel,rcvr_addr,gds_nm,box_qty,created_by,cancelled_at,printed_at,print_count,trk_code,trk_name,trk_at,reason,ori_invc_no,place')
+    .select('id,created_at,env,kind,batch_id,brand,rcpt_dv,prt_st,cust_use_no,invc_no,status,result_detail,rcvr_nm,rcvr_tel,rcvr_addr,gds_nm,box_qty,created_by,cancelled_at,printed_at,print_count,trk_code,trk_name,trk_at,reason,ori_invc_no,place,file_name')
     .order('id', { ascending: false }).limit(Math.max(1, Math.min(cap, limit || 100)));
   if (dv === '01' || dv === '02') qb = qb.eq('rcpt_dv', dv);
   if (place === 'office' || place === 'lg') qb = qb.eq('place', place);
@@ -471,7 +471,7 @@ Deno.serve(async (req) => {
         return json({ ok: true, place: 'office', sender });
       }
       case 'book':
-        return json(await book(cfg, body.item || {}, { kind: body.kind, batch_id: body.batch_id, by: body.by }));
+        return json(await book(cfg, body.item || {}, { kind: body.kind, batch_id: body.batch_id, by: body.by, file: body.file }));
       case 'cancel':
         return json(await cancel(cfg, Number(body.id), body.by));
       case 'track':
