@@ -529,7 +529,7 @@
   window.addEventListener('resize', () => { if (!$('lay').hidden) paintLayout(); });
 
   /* ── 잠금 · 시작 ── */
-  function isUnlocked() { if (window.__inOffice) return true; return lsGet('brightbeed_unlocked') === '1' && (lsGet('brightbeed_role') === 'master' || lsGet('brightbeed_viewer_ver') === '2') && lsGet('brightbeed_auth_ver') === AUTH_VERSION && !(lsGet('brightbeed_role') === 'master' && lsGet('brightbeed_master_ver') !== MASTER_PIN_VER); }
+  function isUnlocked() { return true; /* 12-03 사장님 "직원들 쓰게 만든 툴, 접속 코드 없애" — 혼자 열어도 안 물음 */ if (window.__inOffice) return true; return lsGet('brightbeed_unlocked') === '1' && (lsGet('brightbeed_role') === 'master' || lsGet('brightbeed_viewer_ver') === '2') && lsGet('brightbeed_auth_ver') === AUTH_VERSION && !(lsGet('brightbeed_role') === 'master' && lsGet('brightbeed_master_ver') !== MASTER_PIN_VER); }
   async function sha256hex(s) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); }
   $('lockForm').addEventListener('submit', async e => {
     e.preventDefault(); const v = $('lockPin').value.trim(); let role = null;

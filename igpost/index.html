@@ -170,7 +170,7 @@
     <div class="msg" id="goMsg"></div>
   </div>
   <div class="card">
-    <div class="tabs" id="tabs"><button type="button" data-t="todo" class="on">예약</button><button type="button" data-t="done">올라감</button><button type="button" data-t="bad">실패 · 취소</button><button type="button" data-t="rg">자동 리그램</button></div>
+    <div class="tabs" id="tabs"><button type="button" data-t="todo" class="on">예약</button><button type="button" data-t="done">올라감</button><button type="button" data-t="bad">실패 · 취소</button></div>
     <div class="list" id="list"></div>
   </div>
 </div>
@@ -528,8 +528,9 @@
     return '';
   }
   (async () => {
-    const op = await officePin();
-    if (op) { S.pin = op; lsSet(LS_PIN, op); }
+    // 혼자 열어도 안 물음 (12-03 사장님 "직원들 쓰게 만든 툴, 접속 코드 없애") — 오피스 보기 코드로. 서버가 거절(코드 바뀜)할 때만 잠금
+    const op = (await officePin()) || S.pin || '0017';
+    S.pin = op; lsSet(LS_PIN, op);
     if (S.pin) start(); else lockOpen();
   })();
 })();
