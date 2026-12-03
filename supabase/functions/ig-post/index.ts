@@ -400,6 +400,11 @@ async function hookReceive(req: Request) {
       }
     }
   }
+  // 진단: 알림이 오는지 · 어느 계정인지만 남김 (DM 내용은 남기지 않음)
+  try {
+    const n = (body?.entry ?? []).reduce((a: number, en: any) => a + (en?.messaging?.length ?? 0) + (en?.changes?.length ?? 0), 0);
+    console.log(`ig-hook object=${body?.object} entries=${body?.entry?.length ?? 0} events=${n} mentions=${rows.length} verified=${verified} acct=${(body?.entry ?? []).map((e: any) => e?.id).join(',')}`);
+  } catch { /* */ }
   for (const r of rows) {
     if (!r.mid) continue;
     const { brand, token, own } = await hookBrand(r.accountId).catch(() => ({ brand: null, token: null, own: null }));
@@ -425,7 +430,7 @@ async function hookSubscribe(req: Request) {
   const out: any[] = [];
   for (const p of pages ?? []) {
     try {
-      const j = await fb('POST', `${p.page_id}/subscribed_apps`, p.page_token, { subscribed_fields: 'messages' }, 20_000);
+      const j = await fb('POST', `${p.page_id}/subscribed_apps`, p.page_token, { subscribed_fields: 'feed' }  /* 인스타 DM 알림은 앱의 instagram 웹훅으로 옴 — 페이지는 아무 필드로 구독만 되어 있으면 됨 (messages 는 pages_messaging 필요) */, 20_000);
       out.push({ ig: p.ig_username, ok: !!j.success });
     } catch (e) { out.push({ ig: p.ig_username, ok: false, error: errMsg(e) }); }
   }
