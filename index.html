@@ -20361,6 +20361,11 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
       }else{
         await cjbFileGo(true);
         _cjb.autoDone=true; _cjbFileCount();
+        // 12-03 사장님 "파일접수하면 건별접수처럼 내역에 바로" — 다 접수되면 올린 표는 접고, 바로 아래 내역(방금 묶음 펼침)이 그 자리에
+        const left=(_cjb.items||[]).filter(x=>x.sel && x.state!=='ok').length;
+        if(!left){ const w=document.getElementById('cjbFWrap'); if(w) w.hidden=true; _cjbFTblBtn(true); }
+        await cjbOneList('file');
+        try{ document.getElementById('cjbFileLive')?.scrollIntoView({block:'start',behavior:'smooth'}); }catch(e){}
       }
     }catch(e){ sum.innerHTML=`<div class="cjb-msg err">${_cjbEsc((e && e.message) || String(e))}</div>`; document.getElementById('cjbFWrap').hidden=true; document.getElementById('cjbFAct').hidden=true; }
     const inp=document.getElementById('cjbFile'); if(inp) inp.value='';
@@ -20502,6 +20507,12 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
     return e.join(' · ');
   }
   // 같은 파일을 두 번 올려 두 번 접수되지 않게 — 최근 7일 접수(파일 · 건별)와 받는 분 · 전화 뒤 4자리 · 첫 상품이 같으면 '이미 접수됨'으로 뺌 (직접 체크하면 접수 가능)
+  // 접은 올린 표 다시 보기 단추 (요약 줄 끝)
+  function _cjbFTblBtn(on){
+    const sum=document.getElementById('cjbFSum'); if(!sum) return;
+    sum.querySelector('.cjb-ftbl')?.remove();
+    if(on) sum.insertAdjacentHTML('beforeend',`<button type="button" class="cjb-btn sm cjb-ftbl" style="margin-top:6px" onclick="const w=document.getElementById('cjbFWrap');w.hidden=!w.hidden;this.textContent=w.hidden?'올린 표 보기':'올린 표 접기'">올린 표 보기</button>`);
+  }
   async function _cjbDupMark(){
     try{
       const now=new Date();
@@ -20542,6 +20553,7 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
       it.state=it.res && it.res.ok ? 'ok' : 'fail'; if(it.state==='ok'){ ok++; it.sel=false; } else fail++;
       const tr2=document.getElementById('cjbFr'+i); if(tr2) tr2.outerHTML=_cjbFileRowHtml(it,i);
       if(prog) prog.textContent=`보내는 중 ${ok+fail}/${list.length} · 접수 ${ok}${fail ? ' · 실패 '+fail : ''}`;
+      if((ok+fail)%5===1){ _cjb.flOpen={[batch]:true}; cjbOneList('file'); }   // 접수되는 대로 아래 내역에 바로
       await _cjbSleep(350);   // CJ: 모든 API 는 한 건씩 — 너무 몰아 보내지 않는다
     }
     _cjb.busy=false; if(stopBtn) stopBtn.hidden=true;
@@ -20671,7 +20683,7 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
       const now=new Date();
       const j=await _cjbCall({action:'list',limit:L.lim,kind,place:_cjb[L.pl]||'',from:_cjbYmd(new Date(now.getTime()-29*864e5)),to:_cjbYmd(now)});
       if(!j.ok) throw new Error(j.error||'못 불러왔어요');
-      const rows=j.rows||[];
+      const rows=(j.rows||[]).filter(r=>j.env!=='prod' || r.env==='prod');   // 운영이면 예전 시험 서버 건(11-23~)은 안 보임 (12-03)
       const md=t=>{ const d=new Date(t); if(isNaN(d)) return ''; const k=new Date(d.getTime()+9*3600e3); return `${k.getUTCMonth()+1}/${k.getUTCDate()} ${String(k.getUTCHours()).padStart(2,'0')}:${String(k.getUTCMinutes()).padStart(2,'0')}`; };
       const k=new Date(now.getTime()+9*3600e3);
       if(meta) meta.textContent=`최근 30일 ${rows.length}건${rows.length>=L.lim ? `(최근 ${L.lim}건)` : ''} · 출력 전 ${rows.filter(r=>r.invc_no && !r.print_count && (r.status==='booked' || r.status==='unknown')).length} · ${String(k.getUTCHours()).padStart(2,'0')}:${String(k.getUTCMinutes()).padStart(2,'0')} 기준 실시간`;
