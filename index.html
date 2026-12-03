@@ -5688,6 +5688,15 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
   .kko-chat-head .st.late,.kko-chat-head .st.call{color:var(--kko-redt)}
   .kko-chat-x{flex:none;width:36px;height:36px;border:0;border-radius:999px;background:rgba(255,255,255,.5);color:var(--kko-ink);font-size:15px;font-family:inherit;cursor:pointer}
   .kko-chat-x:hover{background:rgba(255,255,255,.85)}
+    /* 12-03 사장님 "크게보기 — 대화창을 전체화면으로" · 아래 처리할 일 · 보낼 답 고르기는 치움(직접 대화 버튼만) */
+    #kkoChat .kko-chat-done,#kkoChat .kko-chat-draft{display:none!important}
+    #kkoChat .kko-chat-foot{justify-content:flex-end}
+    #kkoChat.big:not([hidden]){position:fixed!important;inset:0!important;z-index:9995!important;margin:0!important;display:flex;justify-content:center}
+    #kkoChat.big .kko-chat-dim{display:block!important}
+    #kkoChat.big .kko-chat-box{width:100%!important;height:100%!important;border-radius:0!important}
+    #kkoChat.big .kko-mcol{max-width:min(70%,900px)}
+    .kko-chat-big{flex:none;height:36px;padding:0 12px;border:0;border-radius:999px;background:rgba(255,255,255,.5);color:var(--kko-ink);font-size:12.5px;font-weight:700;font-family:inherit;cursor:pointer}
+    .kko-chat-big:hover{background:rgba(255,255,255,.85)}
   /* 위 공지 자리 — 직원 호출 · 이미지 확인 필요 · 이유 · 받을 정보 · 근거가 된 예상 질문 · 찾은 주문 (카카오톡 채팅방 공지처럼 흰 칸) */
   .kko-chat-info{display:flex;flex-direction:column;gap:6px;max-height:32vh;overflow:auto;margin:0 10px 6px;padding:9px 12px;border-radius:12px;background:rgba(255,255,255,.95);box-shadow:0 1px 3px rgba(0,0,0,.08);font-size:12px;line-height:1.5;color:#444}
   .kko-chat-info:empty{display:none}
@@ -19118,7 +19127,9 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
     if(x) x.focus({preventScroll:true});
     kkoChatLoad();
   }
+  function kkoChatBig(){ const el=document.getElementById('kkoChat'), on=el.classList.toggle('big'), b=document.getElementById('kkoChatBig'); if(b) b.textContent=on ? '작게보기' : '크게보기'; }
   function kkoChatClose(){
+    { const el=document.getElementById('kkoChat'); if(el) el.classList.remove('big'); }
     const key=_kko.chat ? _kko.chat.key : '';
     kkoImgClose(); _kkoImgClear();
     _kko.chat=null;
@@ -19161,7 +19172,7 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
     if(first || !box.querySelector('.kko-chat-box')){
       box.innerHTML=`<div class="kko-chat-dim" onclick="kkoChatClose()"></div>`
         + `<div class="kko-chat-box" role="dialog" aria-modal="true" aria-labelledby="kkoChatTitle">`
-        + `<div class="kko-chat-head"><div class="in" id="kkoChatHead"></div><button type="button" class="kko-chat-x" id="kkoChatX" onclick="kkoChatClose()" aria-label="닫기" title="닫기 (Esc)">✕</button></div>`
+        + `<div class="kko-chat-head"><div class="in" id="kkoChatHead"></div><button type="button" class="kko-chat-big" id="kkoChatBig" onclick="kkoChatBig()" title="대화창 크게 보기">${document.getElementById('kkoChat').classList.contains('big') ? '작게보기' : '크게보기'}</button><button type="button" class="kko-chat-x" id="kkoChatX" onclick="kkoChatClose()" aria-label="닫기" title="닫기 (Esc)">✕</button></div>`
         + `<div class="kko-chat-info" id="kkoChatInfo"></div>`
         + `<div class="kko-chat-log" id="kkoChatLog"></div>`
         + `<div class="kko-chat-done" id="kkoChatDone"></div>`
@@ -19542,7 +19553,9 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
     const stH=!sd ? '' : busy ? `<span class="kko-send-st" aria-live="polite">카톡으로 보내는 중… 1분 안에 나가요</span><button type="button" class="kko-chat-copy" onclick="kkoSendCancel()">취소</button>`
       : sd.status==='sent' ? `<span class="kko-send-st" aria-live="polite">카톡으로 보냈어요 ✓</span>`
       : `<span class="kko-send-st bad" aria-live="polite">${_kkoEsc(_kkoSendWhy(sd))}</span>`;
-    const foot=busy ? stH
+    // 12-03 사장님 "직접 대화하기 버튼만 냅둬" — 복사 · 카톡으로 보내기 · 안내 글 치움
+    const foot=`<a class="kko-chat-open" href="${_kkoEsc(link)}" target="_blank" rel="noopener">직접 대화하기 ↗</a>`;
+    const foot0=busy ? stH
       : canCopy
       ? (canSend ? `<button type="button" class="kko-chat-send" onclick="kkoSend(this)">카톡으로 보내기</button>` : '')
         + `<button type="button" class="kko-chat-copy" onclick="kkoDraftCopy(this,false)">복사</button>`
