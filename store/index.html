@@ -328,13 +328,16 @@
     $('catSeg').innerHTML = [['', '전체', base.length], ...ks.map(k => [k, k, c[k]])].map(([k, t, n]) => `<button type="button" class="${S.cat === k ? 'on' : ''}" data-c="${esc(k)}">${esc(t)}<em>${n}</em></button>`).join('');
     $('catSeg').querySelectorAll('button').forEach(b => b.onclick = () => { S.cat = b.dataset.c; S.n = PAGE; paintShop(); });
   }
+  /* 작은 사진 (2026-12-03) — 식스샵 원본은 움직이는 GIF 장당 수~20MB 라 화면이 버벅임 → 맥미니 프록시 /thumb 가 첫 장만 작게(JPEG) 만들어 보관 */
+  const TH_HOST = /^https:\/\/(cdn\.sixshop\.io|migrate\.cdn\.sixshop\.io|contents\.sixshop\.com)\//;
+  function th(u, w) { return u && S.base && TH_HOST.test(u) ? S.base + '/thumb?w=' + (w || 360) + '&u=' + encodeURIComponent(u) : u; }
   function cardHtml(x) {
     const v = vOf(x), rate = Number(S.cfg.rates[x.b] || 0), img = safe(v.img) || safe(x.img[0]), inCart = S.cart.some(c => c.b === x.b && c.pid === x.id);
     const few = '';
     const opts = x.v.length > 1 ? `<select class="inp" data-k="${esc(x.key)}" aria-label="옵션">${x.v.map(o => `<option value="${esc(o.id)}"${o.id === v.id ? ' selected' : ''}${isLow(o) ? ' disabled' : ''}>${esc(o.o || '기본')}${isLow(o) ? (o.av === 0 ? ' (품절)' : ' (재고 적음)') : o.p !== x.v[0].p ? ' · ' + won(staff(o.p, x.b)) : ''}</option>`).join('')}</select>` : (v.o && v.o !== '단일' ? `<div style="font-size:12px;color:var(--t3)">${esc(v.o)}</div>` : '');
     const q = S.qty[x.key] || 1;
     return `<article class="card${inCart ? ' in' : ''}" data-k="${esc(x.key)}">
-      <div class="ph" data-k="${esc(x.key)}">${img ? `<img src="${esc(img)}" alt="${esc(x.name)}" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ''}
+      <div class="ph" data-k="${esc(x.key)}">${img ? `<img src="${esc(th(img, 360))}" alt="${esc(x.name)}" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ''}
         ${rate ? `<span class="off">-${rate}%</span>` : ''}${few}${x.img.length > 1 ? `<span class="pc">${x.img.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</span>` : ''}</div>
       <div class="bd">
         <div class="br"><i class="dot"></i>${BR[x.b]}</div>
@@ -360,7 +363,7 @@
     const d = e.target.closest('[data-d]');
     if (d) { const v = vOf(x), max = v.av == null ? 50 : Math.min(50, v.av); S.qty[k] = Math.max(1, Math.min(max, (S.qty[k] || 1) + Number(d.dataset.d))); card.querySelector('.qty span').textContent = S.qty[k]; return; }
     if (e.target.closest('[data-add]')) { add(x, vOf(x), S.qty[k] || 1); return; }
-    if (e.target.closest('.ph')) { const im = safe(vOf(x).img) || safe(x.img[0]); if (im) overlay(`<img src="${esc(im)}" alt="">`); }
+    if (e.target.closest('.ph')) { const im = safe(vOf(x).img) || safe(x.img[0]); if (im) overlay(`<img src="${esc(th(im, 720))}" alt="">`); }
   });
   function repaintCard(k) { const x = itemOf(k), el = [...$('grid').children].find(c => c.dataset.k === k); if (x && el) el.outerHTML = cardHtml(x); }
   $('more').onclick = () => { S.n += PAGE; paintShop(); };
@@ -377,7 +380,7 @@
       let i = imgs.length > 1 ? Math.min(imgs.length - 1, Math.floor(((e.clientX - r.left) / r.width) * imgs.length)) : 0;
       const src = (i === 0 && safe(v.img)) || imgs[i] || safe(v.img);
       if (!src) return;
-      const zi = Z.querySelector('img'); if (zi.getAttribute('src') !== src) zi.src = src;
+      const zi = Z.querySelector('img'), zs = th(src, 720); if (zi.getAttribute('src') !== zs) zi.src = zs;
       Z.querySelector('div').textContent = x.name + (imgs.length > 1 ? `  ·  ${i + 1}/${imgs.length}` : '');
       ph.querySelectorAll('.pc i').forEach((d, k) => d.classList.toggle('on', k === i));
       const W = 440, gap = 16, vw = innerWidth, vh = innerHeight;
@@ -430,7 +433,7 @@
     const f = keep || { buyer: ME(), nm: addr.nm || ME(), tel: addr.tel || '', zip: addr.zip || '', addr: addr.addr || '', detail: addr.detail || '', memo: '', keep: !!addr.zip };
     $('sideBody').innerHTML = !ls.length ? `<div class="empty" style="padding:36px 16px">담은 상품이 없어요<br><span style="font-size:12.5px">상품에서 [담기] 를 눌러 주세요</span></div>` : `
       <div>${ls.map((l, i) => l.gone ? `<div class="line"><span></span><div class="t"><b>판매가 끝났거나 품절된 상품</b><span>빼 주세요</span></div><div class="r"><button class="x0" data-rm="${i}" type="button">빼기</button></div></div>` : `
-        <div class="line"><img src="${esc(safe(l.v.img) || safe(l.x.img[0]))}" alt="" loading="lazy" referrerpolicy="no-referrer">
+        <div class="line"><img src="${esc(th(safe(l.v.img) || safe(l.x.img[0]), 200))}" alt="" loading="lazy" referrerpolicy="no-referrer">
           <div class="t"><b>${esc(l.x.name)}</b><span><i class="dot"></i> ${BR[l.x.b]}${l.v.o && l.v.o !== '단일' ? ' · ' + esc(l.v.o) : ''}</span><span>${p3(poOf(l.x, l.v), l.v.p, staff(l.v.p, l.x.b))}</span>
             <span class="qty"><button type="button" data-q="${i}" data-d="-1">−</button><span>${l.c.qty}</span><button type="button" data-q="${i}" data-d="1">+</button></span></div>
           <div class="r"><b>${won(staff(l.v.p, l.x.b) * l.c.qty)}</b>${S.cfg.rates[l.x.b] ? `<s style="font-size:12px;color:var(--t3)">${won(l.v.p * l.c.qty)}</s>` : ''}<button class="x0" data-rm="${i}" type="button">빼기</button></div></div>`).join('')}</div>
@@ -592,7 +595,7 @@
     const sp = o.status === 'cancelled' ? ['mute', '취소됨'] : o.status === 'paid' ? ['ok', '입금 확인'] : o.status === 'claimed' ? ['', '입금 완료 · 확인 중'] : ['bad', '입금 대기'];
     return `<div class="ord${o.status === 'cancelled' ? ' cx' : ''}" data-id="${o.id}">
       <div><div class="oh"><b>${esc(o.no)}</b><span>${when(o.created_at)}</span>${admin ? `<span>· 주문 <b style="font-size:13px">${esc(o.buyer)}</b></span>` : ''}<span class="pill ${sp[0]}">${sp[1]}</span></div>
-        <div class="its">${(o.items || []).map(it => `<div class="it"><img src="${esc(safe(it.img))}" alt="" loading="lazy" referrerpolicy="no-referrer"><span><i class="dot"></i> ${esc(BR[it.b] || '')} · ${esc(it.name)}${it.o ? ' · ' + esc(it.o) : ''}</span><i>${p3(it.po, it.p, it.unit)} × ${it.qty}</i></div>`).join('')}</div>
+        <div class="its">${(o.items || []).map(it => `<div class="it"><img src="${esc(th(safe(it.img), 200))}" alt="" loading="lazy" referrerpolicy="no-referrer"><span><i class="dot"></i> ${esc(BR[it.b] || '')} · ${esc(it.name)}${it.o ? ' · ' + esc(it.o) : ''}</span><i>${p3(it.po, it.p, it.unit)} × ${it.qty}</i></div>`).join('')}</div>
         <div class="to">받는 분 ${esc(o.rcvr_nm)} · ${esc(o.rcvr_tel)} · ${esc(o.rcvr_addr)}${o.memo ? ' · ' + esc(o.memo) : ''}</div></div>
       <div class="st"><span class="tt">${won(o.total)}</span><span style="color:var(--t3)">직원가 ${won(o.goods_total)} + 배송비 ${won(o.ship_fee)} · 상시할인가 ${won(o.list_total)}${(() => { const g = (o.items || []).reduce((s, it) => s + (it.po || it.p) * it.qty, 0); return g > o.list_total ? ` · 정가 ${won(g)}` : ''; })()}</span>
         <span><span class="pill ${ek}">${ek === 'ok' ? '✓' : ek === 'bad' ? '!' : '…'}</span> ${esc(et)}</span><span><span class="pill ${ck}">${ck === 'ok' ? '✓' : ck === 'bad' ? '!' : '…'}</span> ${esc(ct)}</span>
