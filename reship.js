@@ -160,6 +160,8 @@
       }
       // 고객이 채팅으로 '수거했어요 · 보냈어요' = 수거 완료 → 환불 · 교환 요청 (11-27 사장님), [처리 끝] 전까지 날짜와 상관없이 남김
       var said = p.state === 'picked' && p.custSaid;
+      // 12-03 — 자동 수거가 접수 · 진행 중인 주문은 반품 현황 '수거 접수 필요' 줄을 띄우지 않음 (반품 현황 줄도 자동 접수)
+      if (p.orderId && ['asking', 'asked', 'picked', 'arrived', 'checked'].indexOf(p.state) >= 0) seen[p.orderId] = 1;
       if (p.state !== 'wait' && p.state !== 'stop' && !said) return;
       var d = kst(p.at || 0);
       if (d < y && !said) { older++; return; }
