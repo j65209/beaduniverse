@@ -15172,6 +15172,8 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
         <!-- 12-03 사장님 "파일을 넣고 접수 버튼 만들어주면 내가 출력 할 수 있게" — 표 위에: [n건 접수하기] → 끝나면 같은 자리에 [🖨 n건 운송장 출력] -->
         <div class="cjb-act cjb-fact" id="cjbFAct" hidden>
           <button type="button" class="cjb-btn pri big" id="cjbFGo" onclick="cjbFileGo()">선택한 건 접수하기</button>
+          <!-- 12-03 사장님 "건 접수하기 옆에 전부 접수하기" — 빈 칸 없는 줄을 모두 골라 접수 (이미 접수 · 운송장 있음 · 취소 줄은 뺌) -->
+          <button type="button" class="cjb-btn big" id="cjbFAll" onclick="cjbFileAll()">전부 접수하기</button>
           <button type="button" class="cjb-btn pri big" id="cjbFPrint" hidden onclick="cjbPrintIds(_cjb.lastFileIds,'cjbFOut')">🖨 운송장 출력</button>
           <button type="button" class="cjb-btn" id="cjbFStop" onclick="_cjb.stop=true" hidden>멈추기</button>
           <span class="cjb-sum" id="cjbFProg"></span>
@@ -20244,6 +20246,30 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
     setTimeout(()=>{ try{ document.getElementById('csTools')?.scrollIntoView({behavior:'smooth',block:'start'}); document.getElementById('cjbCNm')?.focus({preventScroll:true}); }catch(e){ } },150);
   }
   window.cjbFromPickup=cjbFromPickup;
+  /* 바로 건별 접수 (2026-12-03 사장님 "cs안에서 자동접수, 재배송 접수 이런건 자동으로 건별 접수로 넣어줘야해")
+     칸을 채우고 [접수하기]를 또 누르던 것 → CJ 건별 접수(kind single)로 바로. 건별 접수 내역에 그대로 뜸.
+     dv '01' 재배송 = 물류에서 보냄(place lg, 보내는 분 = 물류 기본값) · dv '02' 자동수거 = 반품 회수(오피스, 받는 곳 = 회사).
+     받는 분 · 전화 · 주소 · 상품이 비면 접수하지 않고 {fill:true} — 부른 쪽이 예전처럼 칸을 채움 */
+  async function cjbBookAuto(x, dv){
+    await cjbInit(); if(!_cjb.env) await cjbStatus();
+    const ret=dv==='02', place=ret ? 'office' : 'lg';
+    const cust={nm:String(x.nm||'').trim(), tel:String(x.tel||'').trim(), zip:String(x.zip||'').replace(/\D/g,''), addr:String(x.addr||'').trim(), detail:String(x.detail||'').trim()};
+    const co=(_cjb.senders||{})[place] || _cjb.sender || {};
+    const miss=[!cust.nm && '받는 분', !/^\d{8,12}$/.test(cust.tel.replace(/\D/g,'')) && '전화', !cust.addr && '주소', !String(x.goods||'').trim() && '상품', !_cjbFull(co) && '회사 주소', ret && !x.wbl && '회수할 송장'].filter(Boolean);
+    if(miss.length) return {ok:false, fill:true, error:miss.join(' · ')+' 이(가) 비었어요'};
+    const item={
+      rcpt_dv:ret ? '02' : '01', prt_st:ret ? '01' : '02', brand:x.brand && CJB_BRANDS.some(b=>b[0]===x.brand) ? x.brand : '',
+      sender:ret ? cust : co, rcvr:ret ? co : cust,
+      goods:[{nm:String(x.goods).slice(0,100), opt:String(x.opt||'').slice(0,100), qty:Number(x.qty)||1}],
+      box_type:'01', box_qty:1, cust_use_no:x.orderId||'', memo:ret ? (x.pkind==='double' ? '이중 배송 회수' : (x.kind||'')) : '재배송 '+(x.kind||''), ori_invc_no:ret ? String(x.wbl||'') : '',
+      reason:ret ? (x.pkind==='wrong' ? '오배송 (다른 상품 · 옵션)' : x.pkind==='defect' ? '불량' : x.pkind==='exchange' ? '교환' : '기타') : '', place, frt_dv:'03',
+    };
+    const j=await _cjbCall({action:'book',item,kind:'single',by:_cjbMe()||'CS 자동'});
+    try{ cjbOneList(); }catch(e){ }
+    if(j.ok && j.invc_no && j.id && !ret && place===_cjb.place && _cjbPrint().auto) cjbPrintIds([j.id],'cjbOneOut');
+    return j;
+  }
+  window.cjbBookAuto=cjbBookAuto;
   function cjbOneClear(keepMsg){
     _cjb.reship='';
     ['cjbCNm','cjbCTel','cjbCZip','cjbCAddr','cjbCDet','cjbGNm','cjbGOpt','cjbOrd','cjbAmt','cjbOri','cjbMemo','cjbReason'].forEach(id=>{ _cjbSet(id,''); document.getElementById(id)?.classList.remove('bad'); });
@@ -20446,8 +20472,15 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
       + (_cjb.zipWhy && items.some(x=>x.zipMiss) ? ` · <b style="color:#b91c1c">우편번호 자동 찾기 안 됨</b> (${_cjbEsc(_cjb.zipWhy)}) — 줄마다 [우편번호 찾기]` : '')
       + ` · 알아본 칸 ${found}개${_cjb.sender && _cjb.sender.nm ? ` · ${CJB_PLACE[_cjb.place]} · 보내는 분 <b>${_cjbEsc(_cjb.sender.nm)}</b>` : ` · <b style="color:#b91c1c">${CJB_PLACE[_cjb.place]} 보내는 분 기본값 없음</b> (건별접수 탭 아래 '보내는 분'에서 저장)`}</div>`;
     const go=document.getElementById('cjbFGo'); if(go){ go.textContent=_cjb.busy ? '접수하는 중…' : `${n}건 접수하기`; go.disabled=!n || _cjb.busy; go.hidden=!n && done>0 && !_cjb.busy; }
+    const allN=items.filter(x=>!x.err && !x.skip && x.state!=='ok').length, ab=document.getElementById('cjbFAll');
+    if(ab){ ab.textContent=`전부 ${allN}건 접수하기`; ab.hidden=!allN || allN===n; ab.disabled=_cjb.busy; }
     const pr=document.getElementById('cjbFPrint'), pn=(_cjb.lastFileIds||[]).length;
     if(pr){ pr.hidden=!pn || _cjb.busy; pr.textContent=`🖨 접수된 ${pn}건 운송장 출력`; pr.classList.toggle('pri',!n); }
+  }
+  function cjbFileAll(){
+    if(_cjb.busy || !_cjb.items) return;
+    _cjb.items.forEach(x=>{ if(!x.err && !x.skip && x.state!=='ok') x.sel=true; });
+    _cjbFilePaint(); cjbFileGo();
   }
   async function cjbFileGo(){
     if(_cjb.busy) return;
