@@ -15153,7 +15153,7 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
 
       <!-- 파일접수 — 기존 CJ 파일접수 엑셀 레이아웃 그대로 -->
       <div class="cjb-pane" id="cjbPaneFile" role="tabpanel" aria-labelledby="cjbTabFile" hidden>
-        <p class="cjb-note"><b>대량출고 양식</b>(받는분성명 · 받는분전화번호 · 받는분주소 · 품목명 · 박스수량) 그대로 올리면 돼요. 우편번호는 주소로 저절로 찾아요. [양식 받기]로 빈 양식을 받을 수 있어요. CJ 파일접수 엑셀 · 식스샵 프로 '주문_상품별' 내보내기도 읽어요. 보내는 분은 건별접수의 기본값을 써요.</p>
+        <p class="cjb-note"><b>파일을 넣으면 바로 접수돼요</b> — 운임 · 브랜드 · 박스는 파일 넣기 전에 골라 주세요. 접수가 끝나면 [🖨 운송장 출력]. 최근 7일 안에 같은 받는 분 · 전화 · 상품으로 접수된 줄은 두 번 접수되지 않게 빼요. <b>대량출고 양식</b>(받는분성명 · 받는분전화번호 · 받는분주소 · 품목명 · 박스수량) 그대로 올리면 돼요. 우편번호는 주소로 저절로 찾아요. [양식 받기]로 빈 양식을 받을 수 있어요. CJ 파일접수 엑셀 · 식스샵 프로 '주문_상품별' 내보내기도 읽어요. 보내는 분은 건별접수의 기본값을 써요.</p>
         <div class="cjb-row">
           <span class="cjb-lab" id="cjbFPrt" title="접수하면 운송장번호가 바로 붙고, 오피스에서 운송장을 인쇄해요">🖨 운송장 <b>자체 출력</b> (오피스에서 인쇄)</span>
           <label class="cjb-lab">브랜드 <select class="cjb-in" id="cjbFBrand" style="width:auto;min-height:32px"></select></label>
@@ -15172,8 +15172,6 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
         <!-- 12-03 사장님 "파일을 넣고 접수 버튼 만들어주면 내가 출력 할 수 있게" — 표 위에: [n건 접수하기] → 끝나면 같은 자리에 [🖨 n건 운송장 출력] -->
         <div class="cjb-act cjb-fact" id="cjbFAct" hidden>
           <button type="button" class="cjb-btn pri big" id="cjbFGo" onclick="cjbFileGo()">선택한 건 접수하기</button>
-          <!-- 12-03 사장님 "건 접수하기 옆에 전부 접수하기" — 빈 칸 없는 줄을 모두 골라 접수 (이미 접수 · 운송장 있음 · 취소 줄은 뺌) -->
-          <button type="button" class="cjb-btn big" id="cjbFAll" onclick="cjbFileAll()">전부 접수하기</button>
           <button type="button" class="cjb-btn pri big" id="cjbFPrint" hidden onclick="cjbPrintIds(_cjb.lastFileIds,'cjbFOut')">🖨 운송장 출력</button>
           <button type="button" class="cjb-btn" id="cjbFStop" onclick="_cjb.stop=true" hidden>멈추기</button>
           <span class="cjb-sum" id="cjbFProg"></span>
@@ -20335,19 +20333,35 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
       const aoa=await _cjbReadAoa(f);
       let hi=-1, map=null;
       for(let i=0;i<Math.min(aoa.length,15);i++){ const m=_cjbMapHeader(aoa[i]||[]); if(['nm','tel','addr'].filter(k=>m[k]!=null).length>=2){ hi=i; map=m; break; } }
+      if(hi>=0){ const need=[['nm','받는분성명'],['tel','받는분전화번호'],['addr','받는분주소'],['gnm','품목명']].filter(([k])=>map[k]==null).map(x=>x[1]); if(need.length) throw new Error(`⛔ 자동 접수 멈춤 — 엑셀에 '${need.join("' · '")}' 칸이 없어요. [양식 받기]의 머리글로 맞춰 주세요`); }
       if(hi<0) throw new Error('받는 분 · 전화 · 주소 머리글을 못 찾았어요 — [양식 받기]의 머리글이나 CJ 파일접수 엑셀 머리글을 써 주세요');
       const g=(r,k)=>map[k]==null ? '' : String(r[map[k]] ?? '').trim();
       const rows=[];
       aoa.slice(hi+1).forEach((r,ix)=>{
         if(!r || !(g(r,'nm') || g(r,'addr'))) return;
         rows.push({ln:hi+2+ix, nm:g(r,'nm'), tel:_cjbFixTel(g(r,'tel')), tel2:_cjbFixTel(g(r,'tel2')), zip:_cjbFixZip(g(r,'zip')), addr:g(r,'addr'), detail:g(r,'detail'),
-          gnm:g(r,'gnm'), gopt:g(r,'gopt'), gqty:parseInt(g(r,'gqty'),10)||1, bqty:Math.min(20,Math.max(1,parseInt(g(r,'bqty'),10)||1)), gcd:g(r,'gcd'), ord:g(r,'ord'), memo:g(r,'memo'), box:g(r,'box'), invc:g(r,'invc').replace(/\D/g,''), stat:g(r,'stat'), snm:g(r,'snm'), stel:_cjbFixTel(g(r,'stel'))});
+          gnm:g(r,'gnm'), gopt:g(r,'gopt'), gqty:parseInt(g(r,'gqty'),10)||1, bqty:Math.min(20,Math.max(1,parseInt(g(r,'bqty'),10)||1)), bqtyBad:!!g(r,'bqty') && !/^\s*([1-9]|1\d|20)\s*$/.test(g(r,'bqty')), gcd:g(r,'gcd'), ord:g(r,'ord'), memo:g(r,'memo'), box:g(r,'box'), invc:g(r,'invc').replace(/\D/g,''), stat:g(r,'stat'), snm:g(r,'snm'), stel:_cjbFixTel(g(r,'stel'))});
       });
       if(!rows.length) throw new Error('접수할 줄이 없어요');
       if(rows.length>1000) throw new Error(`줄이 너무 많아요 (${rows.length}줄) — 1,000줄씩 나눠 올려 주세요`);
       _cjb.raw=rows; _cjb.found=Object.keys(map); _cjb.lastFileIds=[];
       await _cjbZipFill(rows, sum);
+      _cjb.autoDone=false;
       cjbFileRender();
+      // 파일 넣으면 바로 접수 (12-03 사장님 — 자체 출력이라 운송장을 뽑아 보내지 않으면 운임이 안 나감)
+      await _cjbDupMark(); _cjbFilePaint();
+      const bad=(_cjb.items||[]).filter(x=>x.err && !x.skip);
+      if(bad.length){
+        // 하나라도 이상하면 자동 접수 멈춤 — 파일을 고쳐 다시 넣거나, 문제 줄 빼고 접수
+        (_cjb.items||[]).forEach(x=>{ if(x.err) x.sel=false; });
+        _cjb.autoDone=true; _cjbFilePaint();
+        const prog=document.getElementById('cjbFProg');
+        if(prog) prog.innerHTML=`<b style="color:#b91c1c">⛔ 자동 접수 멈춤 — 확인 필요 ${bad.length}줄</b> (엑셀 ${bad.slice(0,5).map(x=>x.lns.join(',')+'줄: '+_cjbEsc(x.err)).join(' / ')}${bad.length>5 ? ' …' : ''}) · 엑셀을 고쳐 다시 넣거나, 문제 줄만 빼고 접수`;
+        const go=document.getElementById('cjbFGo'); if(go && !go.hidden) go.textContent=`문제 줄 빼고 ${(_cjb.items||[]).filter(x=>x.sel && x.state!=='ok').length}건 접수하기`;
+      }else{
+        await cjbFileGo(true);
+        _cjb.autoDone=true; _cjbFileCount();
+      }
     }catch(e){ sum.innerHTML=`<div class="cjb-msg err">${_cjbEsc((e && e.message) || String(e))}</div>`; document.getElementById('cjbFWrap').hidden=true; document.getElementById('cjbFAct').hidden=true; }
     const inp=document.getElementById('cjbFile'); if(inp) inp.value='';
   }
@@ -20374,7 +20388,7 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
     rows.forEach(r=>{
       const key=group && r.ord ? `${r.ord}|${r.nm}|${r.tel}` : `#${r.ln}`;
       let it=byKey.get(key);
-      if(!it){ it={key, lns:[], bqty:r.bqty||1, ord:r.ord, nm:r.nm, tel:r.tel, tel2:r.tel2, zip:r.zip, addr:r.addr, detail:r.detail, memo:r.memo, box:r.box, invc:r.invc, stat:r.stat, snm:r.snm, stel:r.stel, goods:[], state:'', res:null}; byKey.set(key,it); items.push(it); }
+      if(!it){ it={key, lns:[], bqty:r.bqty||1, bqtyBad:r.bqtyBad, ord:r.ord, nm:r.nm, tel:r.tel, tel2:r.tel2, zip:r.zip, addr:r.addr, detail:r.detail, memo:r.memo, box:r.box, invc:r.invc, stat:r.stat, snm:r.snm, stel:r.stel, goods:[], state:'', res:null}; byKey.set(key,it); items.push(it); }
       it.lns.push(r.ln);
       if(r.gnm){
         // 대량출고 양식은 품목명 칸에 브랜드(6a · aperi …)만 적음 → 브랜드로 알아보고 운송장엔 브랜드 이름
@@ -20385,8 +20399,7 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
       if(!it.memo && r.memo) it.memo=r.memo;
     });
     items.forEach(it=>{
-      const miss=[!it.nm && '이름', !/^\d{8,12}$/.test(it.tel) && '전화', it.zip.length<5 && '우편번호', !it.addr && '주소', !it.goods.length && '상품명'].filter(Boolean);
-      it.err=miss.length ? miss.join(' · ')+' 비었음' : '';
+      it.err=_cjbErrOf(it);
       it.zipMiss=it.zip.length<5 && !!it.addr;
       it.terr=!it.nm || !it.addr;   // 시험 출력은 이름 · 주소만 있으면 됨
       it.skip=it.invc ? '운송장 있음' : (/취소|환불|반품|교환|배송\s*완료|배송\s*중/.test(it.stat) ? it.stat : '');
@@ -20408,8 +20421,7 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
     try{ await _cjbLoadPost(); }catch(e){ alert(e.message); return; }
     new window.daum.Postcode({ oncomplete(d){
       it.zip=String(d.zonecode||'');
-      const miss=[!it.nm && '이름', !/^\d{8,12}$/.test(it.tel) && '전화', it.zip.length<5 && '우편번호', !it.addr && '주소', !it.goods.length && '상품명'].filter(Boolean);
-      it.err=miss.length ? miss.join(' · ')+' 비었음' : ''; it.zipMiss=it.zip.length<5 && !!it.addr;
+      it.err=_cjbErrOf(it); it.zipMiss=it.zip.length<5 && !!it.addr;
       if(!it.err && !it.skip) it.sel=true;
       _cjbFilePaint();
     } }).open({q:String(it.addr||'').replace(/\s*\d+동\s*\d+호.*$/,'').slice(0,60)});
@@ -20471,24 +20483,47 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
       + (done ? ` · 접수 <b>${done}</b>` : '') + (bad ? ` · 빈 칸 있음 <b>${bad}</b>` : '') + (skip ? ` · 이미 처리 · 취소로 뺌 <b>${skip}</b>` : '')
       + (_cjb.zipWhy && items.some(x=>x.zipMiss) ? ` · <b style="color:#b91c1c">우편번호 자동 찾기 안 됨</b> (${_cjbEsc(_cjb.zipWhy)}) — 줄마다 [우편번호 찾기]` : '')
       + ` · 알아본 칸 ${found}개${_cjb.sender && _cjb.sender.nm ? ` · ${CJB_PLACE[_cjb.place]} · 보내는 분 <b>${_cjbEsc(_cjb.sender.nm)}</b>` : ` · <b style="color:#b91c1c">${CJB_PLACE[_cjb.place]} 보내는 분 기본값 없음</b> (건별접수 탭 아래 '보내는 분'에서 저장)`}</div>`;
-    const go=document.getElementById('cjbFGo'); if(go){ go.textContent=_cjb.busy ? '접수하는 중…' : `${n}건 접수하기`; go.disabled=!n || _cjb.busy; go.hidden=!n && done>0 && !_cjb.busy; }
-    const allN=items.filter(x=>!x.err && !x.skip && x.state!=='ok').length, ab=document.getElementById('cjbFAll');
-    if(ab){ ab.textContent=`전부 ${allN}건 접수하기`; ab.hidden=!allN || allN===n; ab.disabled=_cjb.busy; }
+    // 12-03 사장님 "파일 넣으면 바로 자동으로 접수 · 0건 접수하기 이건 없애고" — 버튼은 남은 줄(실패 · 우편번호 고친 줄 · 직접 고른 줄)이 있을 때만
+    const fails=items.filter(x=>x.sel && x.state==='fail').length;
+    const go=document.getElementById('cjbFGo'); if(go){ go.textContent=fails===n ? `실패 ${n}건 다시 접수` : `남은 ${n}건 접수하기`; go.disabled=_cjb.busy; go.hidden=!n || _cjb.busy || !_cjb.autoDone; }
     const pr=document.getElementById('cjbFPrint'), pn=(_cjb.lastFileIds||[]).length;
     if(pr){ pr.hidden=!pn || _cjb.busy; pr.textContent=`🖨 접수된 ${pn}건 운송장 출력`; pr.classList.toggle('pri',!n); }
   }
-  function cjbFileAll(){
-    if(_cjb.busy || !_cjb.items) return;
-    _cjb.items.forEach(x=>{ if(!x.err && !x.skip && x.state!=='ok') x.sel=true; });
-    _cjbFilePaint(); cjbFileGo();
+  // 줄 검사 (12-03 사장님 "정보가 잘 들어갔는지 확인하고 정보 오류있으면 자동접수안되고 멈추기") — 빈 칸 · 모양이 이상한 값
+  const CJB_SIDO=/^(서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|충청|전북|전남|전라|경북|경남|경상|제주)/;
+  function _cjbErrOf(it){
+    const e=[], nm=String(it.nm||'').trim(), tel=String(it.tel||''), addr=String(it.addr||'').trim();
+    if(!nm) e.push('이름 비었음'); else if(nm.length>20 || /^\d+$/.test(nm) || /\d{6,}/.test(nm)) e.push('이름 이상');
+    if(!tel) e.push('전화 비었음'); else if(!/^0\d{8,11}$/.test(tel) || (/^01/.test(tel) && !/^01[016789]\d{7,8}$/.test(tel))) e.push('전화번호 이상');
+    if(!addr) e.push('주소 비었음'); else if(!CJB_SIDO.test(addr.replace(/^\(?\d{5}\)?\s*/,'')) || addr.length<8) e.push('주소 이상 (시 · 도부터)');
+    if(String(it.zip||'').length<5 && addr) e.push('우편번호 못 찾음');
+    if(!it.goods.length || !it.goods.some(g=>String(g.nm||'').trim())) e.push('품목명 비었음');
+    if(it.bqtyBad) e.push('박스수량 이상');
+    return e.join(' · ');
   }
-  async function cjbFileGo(){
+  // 같은 파일을 두 번 올려 두 번 접수되지 않게 — 최근 7일 접수(파일 · 건별)와 받는 분 · 전화 뒤 4자리 · 첫 상품이 같으면 '이미 접수됨'으로 뺌 (직접 체크하면 접수 가능)
+  async function _cjbDupMark(){
+    try{
+      const now=new Date();
+      const j=await _cjbCall({action:'list',limit:1000,from:_cjbYmd(new Date(now.getTime()-6*864e5)),to:_cjbYmd(now)});
+      if(!j || !j.ok) return;
+      const n=x=>_cjbNorm(x);
+      const seen=(j.rows||[]).filter(r=>r.status==='booked' || r.status==='unknown').map(r=>({nm:n(r.rcvr_nm), t4:String(r.rcvr_tel||'').replace(/\D/g,'').slice(-4), g:n(r.gds_nm), at:r.created_at}));
+      (_cjb.items||[]).forEach(it=>{
+        if(it.err || it.skip || it.state==='ok') return;
+        const nm=n(it.nm), t4=String(it.tel||'').slice(-4), g0=n((it.goods[0]||{}).nm || '');
+        const hit=seen.find(r=>r.nm===nm && r.t4===t4 && (!g0 || r.g.includes(g0)));
+        if(hit){ const k=new Date(new Date(hit.at).getTime()+9*3600e3); it.skip=`이미 접수됨 ${k.getUTCMonth()+1}/${k.getUTCDate()} — 또 보내려면 체크`; it.sel=false; }
+      });
+    }catch(e){ }
+  }
+  async function cjbFileGo(auto){
     if(_cjb.busy) return;
     const list=_cjb.items.map((x,i)=>[x,i]).filter(([x])=>x.sel && x.state!=='ok');
     if(!list.length) return;
     const s=_cjb.sender||{};
     if(!(s.nm && s.tel && s.addr && String(s.zip||'').length>=5)){ document.getElementById('cjbFProg').textContent='보내는 분 기본값이 없어요 — 건별접수 탭 아래 \'보내는 분\'을 넣고 기본값으로 저장해 주세요'; return; }
-    if(!confirm(`[${CJB_PLACE[_cjb.place]}]${_cjbFrtOf('cjbFFrt')==='02' ? ' [착불]' : ''} ${list.length}건을 ${_cjb.env==='prod' ? 'CJ대한통운에 실제로' : '개발 서버(시험)로'} 접수할까요?`)) return;
+    if(auto!==true && !confirm(`[${CJB_PLACE[_cjb.place]}]${_cjbFrtOf('cjbFFrt')==='02' ? ' [착불]' : ''} ${list.length}건을 ${_cjb.env==='prod' ? 'CJ대한통운에 실제로' : '개발 서버(시험)로'} 접수할까요?`)) return;
     _cjb.busy=true; _cjb.stop=false;
     const prog=document.getElementById('cjbFProg'), stopBtn=document.getElementById('cjbFStop');
     if(stopBtn) stopBtn.hidden=false;
