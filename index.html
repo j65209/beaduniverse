@@ -5462,6 +5462,8 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
   .kko-pck input{width:16px;height:16px;margin:0}
   .kko-pck-t{display:flex;margin:6px 2px 0;font-size:12.5px}
   .kko-pck-no{margin:4px 2px 0;font-size:11.5px;color:var(--ink-3,#888)}
+  .kko-trk-act{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+  .kko-trk-act .kko-ret-btn{margin-top:6px;margin-left:auto}
   .kko-trk-one+.kko-trk-one{margin-top:10px}
   .kko-pbar{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 10px;margin-bottom:8px;border:1px solid var(--line);border-radius:10px;background:var(--bg-1,#fff);font-size:12.5px}
   .kko-pbar button{min-height:32px;padding:4px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer}
@@ -19907,7 +19909,9 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
       let bk=null; try{ const j=await _cjbCall({action:'from_invc',invc_no:w}); if(j && j.ok && j.found && j.id) bk=j; }catch(e){}
       const ck=bk ? `<label class="kko-pck kko-pck-t"><input type="checkbox" data-id="${Number(bk.id)}" data-w="${_kkoEsc(w)}" onchange="kkoPrintBar(this)"> 출력할 것으로 고르기 <small>(오피스 택배 접수 건)</small></label>`
         : `<div class="kko-pck-no">이 운송장은 주문 찾기(운송장 번호 · 주문번호)에서 골라 출력할 수 있어요</div>`;
-      return `<div class="kko-trk-one">${h}${ck}</div>`;
+      // 12-03 사장님 "반품접수 버튼 만들어줘" — 이 송장으로 건별 접수 › 반품 회수를 열고 고객 · 상품을 채움
+      const rb=`<button type="button" class="cjb-btn sm kko-ret-btn" onclick="cjbRetFromWbl('${_kkoEsc(w)}')">↩ 반품접수</button>`;
+      return `<div class="kko-trk-one">${h}<div class="kko-trk-act">${ck}${rb}</div></div>`;
     }));
     out.innerHTML=parts.join('');
   }
@@ -20311,6 +20315,50 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
     setTimeout(()=>{ try{ document.getElementById('csTools')?.scrollIntoView({behavior:'smooth',block:'start'}); document.getElementById('cjbCNm')?.focus({preventScroll:true}); }catch(e){ } },150);
   }
   window.cjbFromPickup=cjbFromPickup;
+  /* 운송장 조회 결과 [↩ 반품접수] (2026-12-03 사장님 "반품접수 버튼 만들어줘")
+     건별 접수 › 반품 회수로 열고 그 송장을 불러옴. 오피스 접수 송장이 아니면 주문 찾기(/cs/order) → 받는 분(/cs/label, 사무실 인터넷)으로 채움 */
+  async function cjbRetFromWbl(w){
+    w=String(w||'').replace(/\D/g,'');
+    if(!/^\d{10,14}$/.test(w)) return;
+    csTool('one'); await cjbInit(); cjbSetDv('02'); cjbOneClear(true);
+    _cjbSet('cjbOri',w);
+    setTimeout(()=>{ try{ document.getElementById('csTools')?.scrollIntoView({behavior:'smooth',block:'start'}); }catch(e){ } },150);
+    await cjbRetLoad();
+    if(_cjbV('cjbCNm') && _cjbV('cjbCAddr')) return;   // 오피스 접수 송장 — 다 채워짐
+    const msg=document.getElementById('cjbRetMsg');
+    const say=(h,c)=>{ if(msg) msg.innerHTML=`<div class="cjb-msg ${c||''}">${h}</div>`; };
+    const keep=msg ? msg.innerHTML : '';
+    say('식스샵 주문에서 고객 정보 찾는 중…');
+    try{
+      const base=await loadProxyBase(); if(!base) throw new Error('서버 연결 안 됨');
+      const r=await fetch(`${base}/cs/order?${new URLSearchParams({brand:'all',orderId:w})}`,{headers:{'X-Brightbeed-PIN':ghPin(),'Accept':'application/json'},cache:'no-store'});
+      const j=await r.json().catch(()=>({}));
+      const o=(j && j.ok && (j.results||[])[0]) || null;
+      if(!o){ if(msg) msg.innerHTML=keep; return; }
+      const items=(o.items||[]);
+      if(!_cjbV('cjbGNm')) _cjbSet('cjbGNm', items.map(i=>i.name+(i.option ? ' '+i.option : '')).filter(Boolean).join(', ').slice(0,150));
+      _cjbSet('cjbGQty', items.length===1 ? (items[0].qty||1) : 1);
+      if(o.orderId) _cjbSet('cjbOrd', o.orderId);
+      if(o.brand && CJB_BRANDS.some(b=>b[0]===o.brand)) _cjbSet('cjbBrand', o.brand);
+      let v=null, out=false;
+      if(o.brand && o.orderId){
+        try{
+          const q=new URLSearchParams({items:JSON.stringify([{brand:o.brand,orderId:o.orderId,wbl:w}])});
+          const lr=await fetch(`${base}/cs/label?${q}`,{headers:{'X-Brightbeed-PIN':ghPin(),'Accept':'application/json'},cache:'no-store'});
+          const lj=await lr.json().catch(()=>({}));
+          if(lj && lj.outside) out=true;
+          const x=((lj && lj.labels) || [])[0];
+          if(x && x.rcvr && !x.err) v=x.rcvr;
+        }catch(e){ }
+      }
+      if(v){ _cjbSet('cjbCNm',v.nm); _cjbSet('cjbCTel',v.tel); _cjbSet('cjbCZip',String(v.zip||'').replace(/\D/g,'')); _cjbSet('cjbCAddr',v.addr); _cjbSet('cjbCDet',v.detail); }
+      ['cjbCNm','cjbCTel','cjbCZip','cjbCAddr','cjbGNm'].forEach(id=>{ if(_cjbV(id)) document.getElementById(id)?.classList.remove('bad'); });
+      say(v ? `✅ 주문 ${_cjbEsc(o.orderId||'')}에서 불러왔어요 (${_cjbEsc(v.nm||'')} · ${items.length}개 상품) — 반품 사유만 고르고 [회수 접수하기]`
+            : `주문 ${_cjbEsc(o.orderId||'')} 상품은 채웠어요 — ${out ? '고객 주소는 사무실 인터넷에서만 불러와져요, ' : ''}이름 · 전화 · 주소(쓰고 엔터)를 넣어 주세요`, v ? 'ok' : '');
+      document.getElementById(v ? 'cjbReason' : 'cjbCNm')?.focus({preventScroll:true});
+    }catch(e){ if(msg) msg.innerHTML=keep; }
+  }
+  window.cjbRetFromWbl=cjbRetFromWbl;
   /* 바로 건별 접수 (2026-12-03 사장님 "cs안에서 자동접수, 재배송 접수 이런건 자동으로 건별 접수로 넣어줘야해")
      칸을 채우고 [접수하기]를 또 누르던 것 → CJ 건별 접수(kind single)로 바로. 건별 접수 내역에 그대로 뜸.
      dv '01' 재배송 = 물류에서 보냄(place lg, 보내는 분 = 물류 기본값) · dv '02' 자동수거 = 반품 회수(오피스, 받는 곳 = 회사).
