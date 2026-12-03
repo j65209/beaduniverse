@@ -48,7 +48,7 @@
       + '.rs-clamp{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.c-why .rs-clamp{-webkit-line-clamp:2}'
       + '.rs-tbl .c-ship{min-width:190px;max-width:260px}.rs-who{font-weight:700;color:#1f2a37}.rs-who span{font-weight:500;color:#6b7280;margin-left:6px;font-variant-numeric:tabular-nums}.rs-addr{font-size:12px;color:#6b7280;margin-top:2px}.rs-mute{color:#c0c6cd}'
       + '.rs-tbl .c-order{font-variant-numeric:tabular-nums;color:#4b5563;font-size:12.5px}'
-      + '.rs-st{font-weight:700;border-radius:999px;padding:3px 9px;white-space:nowrap}.rs-st.todo{background:#1f2a37;color:#fff}.rs-st.wait,.rs-st.check{background:#f3f4f6;color:#4b5563}.rs-st.done{background:#f3f4f6;color:#9aa3ad}'
+      + '.rs-st{font-weight:700;border-radius:999px;padding:3px 9px;white-space:nowrap}.rs-st.todo{background:#1f2a37;color:#fff}.rs-st.wait,.rs-st.check{background:#f3f4f6;color:#4b5563}.rs-st.done{background:#f3f4f6;color:#9aa3ad}.rs-st.wd{background:#c62828;color:#fff}'
       + '.rs-tag{background:#f3f4f6;color:#6b7280}.rs-tag.ok{background:#f3f4f6;color:#374151}.rs-tag.dev{background:#fff1f0;color:#c0392b}'
       + '.rs-tbl td.rs-act{position:sticky;right:0;background:#fff;box-shadow:-6px 0 8px -8px rgba(20,30,50,.25);display:table-cell;white-space:nowrap}.rs-tbl tr.rs-row:hover td.rs-act{background:#fafbfc}.rs-tbl th:last-child{position:sticky;right:0;background:#fafbfc}'
       + '.rs-act .rs-go{margin:0 0 4px 4px}.rs-go{border-color:#e3e6eb;color:#374151;padding:3px 9px;font-weight:600}.rs-go:hover{background:#f6f8fb}.rs-cj,.rs-sent{background:#1f2a37;border-color:#1f2a37;color:#fff}.rs-cj:hover,.rs-sent:hover{background:#374151}.rs-refund{color:#b42318;border-color:#f5c2bd}.rs-refund:hover{background:#fff1f0}.rs-acc.on{background:#fff1f0;border-color:#f5c2bd;color:#b42318}.rs-lost{background:#b42318;border-color:#b42318;color:#fff}.rs-lost:hover{background:#912018}.rs-list .rs-row{grid-template-columns:72px 60px minmax(0,1fr) 44px 150px auto}.rs-list .rs-st{justify-self:end}.rs-list .rs-act{display:grid;grid-template-columns:78px 86px 122px 70px 84px 60px;gap:4px}'
@@ -100,6 +100,18 @@
   function pickRows() {
     var y = kst(Date.now() - 86400000), out = [], seen = {}, older = 0;
     ((S.pick || {}).items || []).forEach(function (p) {
+      /* 자동접수 철회 (12-03 사장님 "고객이 안 꺼내놓으면 자동접수 철회 … 꼭 뜨게 해줘야해 실시간으로") — 날짜와 상관없이 맨 위.
+         철회 = 빨강 '자동접수 철회' + [다시 자동접수] · 저절로 다시 접수한 것은 수거될 때까지 '철회 → 다시 접수 n번째' */
+      var wd = p.wd && (p.state === 'withdrawn' ? 'now' : (p.state === 'wait' || p.state === 'asking' || p.state === 'asked') ? 're' : '');
+      if (wd) {
+        var canRe = p.src === 'agent' && !!p.orderId, went = wd === 'now' && p.wd.go;
+        if (p.orderId) seen[p.orderId] = 1;
+        out.push({r: {id: p.id, pick: 1, src: 'kakao', brand: p.brand || '', pkind: p.kind || '', wbl: (p.wbls || [])[0] || '', wbls: p.wbls || [], key: p.pid && p.chatId ? p.pid + ':' + p.chatId : '', label: p.label || '', kind: p.title || '회수', goods: p.goods || '', nm: p.nick || '', orderId: p.orderId || '', day: kst(p.wd.at), at: p.wd.at,
+          stop: false, said: false, wd: wd, canRe: canRe && !went, st: wd === 'now' ? (went ? '다시 자동접수 대기' : '자동접수 철회') : '철회 → 다시 접수 ' + (p.rebook || 1) + '번째',
+          why: String(p.wd.why || '') + (p.why ? ' · ' + String(p.why).slice(0, 60) : ''),
+          summary: '[자동접수 철회' + (p.wd.n > 1 ? ' ' + p.wd.n + '번째' : '') + '] ' + (p.wd.why || '') + '\n' + (wd === 'now' ? (p.why || '') : '대한통운에 다시 자동접수했어요 (' + (p.rebook || 1) + '번째) — 고객께 물건을 내놓아 달라고 안내해 주세요') + '\n' + (p.title || '회수') + ' · 상품: ' + (p.goods || '확인 필요') + '\n주문 ' + (p.orderId || '')}});
+        return;
+      }
       // 고객이 채팅으로 '수거했어요 · 보냈어요' = 수거 완료 → 환불 · 교환 요청 (11-27 사장님), [처리 끝] 전까지 날짜와 상관없이 남김
       var said = p.state === 'picked' && p.custSaid;
       if (p.state !== 'wait' && p.state !== 'stop' && !said) return;
@@ -121,7 +133,7 @@
         stop: false, st: '수거 접수 필요', why: (r.late ? '늦음 · ' : '') + '식스샵프로 ' + (r.claimStatus || '반품') + ' · 회수 운송장 없음',
         summary: '[수거 접수 필요] ' + (r.kind || '반품') + ' · 식스샵프로 ' + (r.claimStatus || '') + '\n' + (r.todoKo || '회수 운송장 없음') + '\n상품: ' + (r.items || []).join(' · ') + '\n주문 ' + (r.orderId || '')}});
     });
-    out.sort(function (a, b) { return (!!b.r.said - !!a.r.said) || (b.r.stop - a.r.stop) || (a.r.at - b.r.at); });
+    out.sort(function (a, b) { return ((b.r.wd === 'now') - (a.r.wd === 'now')) || (!!b.r.wd - !!a.r.wd) || (!!b.r.said - !!a.r.said) || (b.r.stop - a.r.stop) || (a.r.at - b.r.at); });
     return {rows: out, older: older};
   }
   function draw() {
@@ -312,10 +324,11 @@
   function pickView() {
     var pk = pickRows();
     if (!pk.rows.length && !pk.older) return {html: '', rows: []};
-    var stop = pk.rows.filter(function (x) { return !x.r.said; }).length, said = pk.rows.length - stop;
+    var wdN = pk.rows.filter(function (x) { return x.r.wd === 'now'; }).length, reN = pk.rows.filter(function (x) { return x.r.wd === 're'; }).length;
+    var stop = pk.rows.filter(function (x) { return !x.r.said && !x.r.wd; }).length, said = pk.rows.length - stop - wdN - reN;
     var top = '<div class="rs-head"><span class="rs-title">자동수거 필요<small>회수 운송장이 잡히면 저절로 빠져요 · 고객이 채팅으로 보냈다고 하면 수거 완료 · 줄에 마우스를 올리면 대화 · 사진</small></span>'
       + '<span class="rs-nav"><button type="button" data-rs="re" aria-label="다시 불러오기">↻</button></span></div>'
-      + '<div class="rs-cnt">' + (stop ? '<span>수거 접수 필요 ' + stop + '</span>' : '') + (said ? '<span>수거 완료 ' + said + '</span>' : '') + (pk.older ? '<span title="어제 전에 들어온 수거 접수 필요는 반품 현황에서">그 전 수거 ' + pk.older + '건은 반품 현황</span>' : '') + '</div>'
+      + '<div class="rs-cnt">' + (wdN ? '<span style="color:#c62828;font-weight:700">자동접수 철회 ' + wdN + '</span>' : '') + (reN ? '<span>철회 뒤 다시 접수 ' + reN + '</span>' : '') + (stop ? '<span>수거 접수 필요 ' + stop + '</span>' : '') + (said ? '<span>수거 완료 ' + said + '</span>' : '') + (pk.older ? '<span title="어제 전에 들어온 수거 접수 필요는 반품 현황에서">그 전 수거 ' + pk.older + '건은 반품 현황</span>' : '') + '</div>'
       + (S.mkErr ? '<div class="rs-warn">' + esc(S.mkErr) + '</div>' : '');
     var all = byBrand(pk.rows, function (x) { return x.r.label; });
     var nBr = {}; all.forEach(function (x) { var b = x.r.label || '-'; nBr[b] = (nBr[b] || 0) + 1; });
@@ -368,13 +381,16 @@
           if (k === 'zip') return '<td class="c-zip">' + esc(v.zip || '') + '</td>';
           if (k === 'addr') return '<td class="c-addr">' + esc([v.addr, v.detail].filter(Boolean).join(' ')) + '</td>';
           if (k === 'order') return '<td class="c-order">' + esc(r.orderId) + '</td>';
+          if (k === 'status' && r.wd) return '<td><span class="rs-st ' + (r.wd === 'now' ? 'wd' : 'todo') + '" title="' + esc(r.why || '') + '">' + esc(r.st) + '</span></td>';
           if (k === 'status') return '<td><span class="rs-st ' + (r.said ? 'done' : r.stop ? 'wait' : 'todo') + '">' + esc(r.st) + '</span>' + (r.said ? ' <span class="rs-st todo" title="고객이 채팅으로 보냈다고 했어요 — 물건이 오면 ' + esc(AFTER[r.after] || '확인') + ' 처리">' + esc(AFTER[r.after] || '확인 필요') + '</span>' : '') + '</td>';
           if (k === 'inv') return '<td class="c-inv">' + (r.wbl ? '<span class="rs-inv" title="이 택배를 회수해요">' + esc(r.wbl) + '</span><span class="rs-tag">회수할 송장</span>'
-            : r.said ? '' : '<input class="rs-in rs-pkw" data-f="pkwbl" data-id="' + esc(r.id) + '" data-src="' + esc(r.src || '') + '" placeholder="회수할 송장 넣기" inputmode="numeric" aria-label="회수할 송장" title="식스샵프로에 송장이 없는 주문(네이버페이 등)이에요 — 보낸 송장번호를 넣으면 [자동수거 요청]에 채워져요">') + '</td>';
+            : r.said || r.wd ? '' : '<input class="rs-in rs-pkw" data-f="pkwbl" data-id="' + esc(r.id) + '" data-src="' + esc(r.src || '') + '" placeholder="회수할 송장 넣기" inputmode="numeric" aria-label="회수할 송장" title="식스샵프로에 송장이 없는 주문(네이버페이 등)이에요 — 보낸 송장번호를 넣으면 [자동수거 요청]에 채워져요">') + '</td>';
           return '<td></td>';
         }).join('') + '<td class="rs-act">'
+          + (r.wd === 'now' && r.canRe ? '<button type="button" class="rs-go rs-cj rs-pkre" data-id="' + esc(r.id) + '" title="고객께 물건을 내놓아 달라고 안내했으면 눌러요 — 대한통운에 다시 회수 접수해요 (5분 안)">다시 자동접수</button>' : '')
+          + (r.wd === 'now' ? '<button type="button" class="rs-go rs-pkdone" data-id="' + esc(r.id) + '" data-wd="1" title="회수하지 않기로 했거나 따로 처리했으면 표에서 빼요">처리 끝</button>' : '')
           + (r.said ? '<button type="button" class="rs-go rs-pkdone" data-id="' + esc(r.id) + '" title="환불 · 교환까지 끝냈으면 표에서 빼요">처리 끝</button>' : '')
-          + (!r.said && typeof window.cjbFromPickup === 'function' ? '<button type="button" class="rs-go rs-cj rs-pkreq" data-id="' + esc(r.id) + '" title="CS 도구 건별 접수를 반품 회수로 채워요 — 받는 분 · 주소 · 회수할 송장 · 상품">자동수거 요청</button>' : '')
+          + (!r.said && (!r.wd || (r.wd === 'now' && !r.canRe)) && typeof window.cjbFromPickup === 'function' ? '<button type="button" class="rs-go rs-cj rs-pkreq" data-id="' + esc(r.id) + '" title="CS 도구 건별 접수를 반품 회수로 채워요 — 받는 분 · 주소 · 회수할 송장 · 상품">자동수거 요청</button>' : '')
           + (r.key ? '<button type="button" class="rs-go" data-k="' + esc(r.key) + '" title="카카오 채널 대화창 열기">대화</button>' : (r.link ? '<a class="rs-go rs-link" href="' + esc(r.link) + '" target="_blank" rel="noopener">카톡 방</a>' : '')) + '</td></tr>';
   }
   /** 수거 줄 받는 분 정보 — 주문마다 한 번 (실패 · 사무실 밖이면 다시 묻지 않음) */
@@ -393,7 +409,7 @@
   /** 수거 완료(고객이 보냈다고 함) 줄 [처리 끝] — 맥미니 kakao-pickup 에 done (다음 차례에 빠짐, 화면에선 바로 뺌) */
   async function pkDone(b) {
     var id = b.dataset.id;
-    if (!window.confirm('환불 · 교환까지 끝냈나요? 표에서 뺄게요')) return;
+    if (!window.confirm(b.dataset.wd ? '자동접수 철회 건을 표에서 뺄까요? (다시 접수하지 않아요)' : '환불 · 교환까지 끝냈나요? 표에서 뺄게요')) return;
     b.disabled = true;
     try {
       var base = await loadProxyBase(); if (!base) throw new Error('서버 연결 안 됨');
@@ -403,6 +419,21 @@
       try { if (window.CsInbox && CsInbox.settle) CsInbox.settle({pick: id}, '수거 처리 끝'); } catch (x) { /* noop */ }
       S.mkErr = '';
     } catch (e) { S.mkErr = '처리 끝을 저장하지 못했어요 — ' + ((e && e.message) || e); b.disabled = false; }
+    draw();
+  }
+  /** 자동접수 철회 줄 [다시 자동접수] (12-03 사장님 "자동접수 추가로 가능하게끔") — 맥미니 kakao-pickup 이 다음 차례(5분)에 대한통운에 다시 접수 */
+  async function pkRebook(b) {
+    var id = b.dataset.id;
+    if (!window.confirm('대한통운에 다시 회수 접수할까요? 고객께 물건을 내놓아 달라고 안내했는지 먼저 확인해 주세요')) return;
+    b.disabled = true;
+    try {
+      var base = await loadProxyBase(); if (!base) throw new Error('서버 연결 안 됨');
+      var r = await fetch(base + '/cs/kakao-pickup', {method: 'POST', headers: {'X-Brightbeed-PIN': ghPin(), 'Content-Type': 'application/json', Accept: 'application/json'}, body: JSON.stringify({id: id, act: 'rebook', by: meName()})});
+      var j = await r.json().catch(function () { return {}; });
+      if (!r.ok || j.ok === false) throw new Error(j.error || ('HTTP ' + r.status));
+      ((S.pick || {}).items || []).forEach(function (p) { if (p.id === id && p.wd) p.wd.go = Date.now(); });
+      S.mkErr = '';
+    } catch (e) { S.mkErr = '다시 자동접수를 저장하지 못했어요 — ' + ((e && e.message) || e); b.disabled = false; }
     draw();
   }
   async function pkWbl(t) {
@@ -635,6 +666,7 @@
     if (!b) { if (e.target.closest && e.target.closest('.rs-in')) return; var x = rowAt(e.target); if (x) showTip(x.row, x.r); return; }
     if (b.classList.contains('rs-pkreq')) { hideTip(); pkFill(b.dataset.id); return; }
     if (b.classList.contains('rs-pkdone')) { hideTip(); pkDone(b); return; }
+    if (b.classList.contains('rs-pkre')) { hideTip(); pkRebook(b); return; }
     if (b.classList.contains('rs-cj')) { hideTip(); cjFill(b.dataset.id); return; }
     if (b.classList.contains('rs-hand')) {
       hideTip();

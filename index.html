@@ -18733,11 +18733,11 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
   /* ===== 수거 (2026-11-25 사장님 "무상반품이나 교환 요청하면 정보 확인하고 에이전트가 자동으로 자동수거 요청하고 자동수거 완료되면 배지 변경이나 신호를 꼭 보내줘. 물류에 도착한거 체크 후")
      서버 /cs/kakao-pickup = 맥미니 kakao-pickup(10분) — 대한통운 회수 접수 → 기사님 수거 → 물류 도착(배송 완료를 두 번 보고). 에이전트가 접수한 것 + 직원이 CS 도구에서 접수한 운영 회수.
      줄 배지 · [수거] 칩 · 도착하면 기본 목록 맨 위 '수거 완료' 묶음(+ CS팀 알림 check-alert 'pick'). 누르기는 사무실에서만, 고객에게 나가지 않음. */
-  const KKO_COL={wait:['수거 요청 대기',''],asking:['수거 접수 중',''],asked:['수거 요청됨',''],picked:['수거 중',''],arrived:['수거 완료 · 물류 도착','call'],checked:['물건 확인됨',''],stop:['수거 확인 필요','call']};
+  const KKO_COL={wait:['수거 요청 대기',''],asking:['수거 접수 중',''],asked:['수거 요청됨',''],picked:['수거 중',''],arrived:['수거 완료 · 물류 도착','call'],checked:['물건 확인됨',''],stop:['수거 확인 필요','call'],withdrawn:['자동접수 철회','call']};  // 철회 (12-03 사장님 "자동접수 철회 뜨게")
   function _kkoColAll(){ return ((_kko.pickup||{}).items||[]).filter(p=>KKO_COL[p.state]); }
   function _kkoColHot(p){ return p.state==='arrived' || p.state==='stop' || (p.state==='asked' && p.late); }
   function _kkoCol(r){ return r ? _kkoColAll().filter(p=>p.chatId && p.pid===r.pid && p.chatId===r.chatId).sort((a,b)=>b.at-a.at)[0]||null : null; }
-  function _kkoColBadge(p){ if(!p) return ''; const k=KKO_COL[p.state], late=p.state==='asked' && p.late; return `<span class="kko-bd ${late ? 'call' : k[1]}">${late ? '수거 늦음' : k[0]}</span>`; }
+  function _kkoColBadge(p){ if(!p) return ''; const k=KKO_COL[p.state], late=p.state==='asked' && p.late, re=p.wd && p.state!=='withdrawn' && ['wait','asking','asked'].includes(p.state); return `<span class="kko-bd ${late || re ? 'call' : k[1]}">${re ? `철회 → 다시 접수 ${p.rebook||1}번째` : late ? '수거 늦음' : k[0]}</span>`; }
   function _kkoColCard(p){
     const E=_kkoEsc, ord=['asked','picked','arrived','checked'], at=ord.indexOf(p.state), day=t=>{ const d=new Date(t); return t ? `${d.getMonth()+1}/${d.getDate()}` : ''; };
     const step=(i,l,t)=>`<span class="${at>=i ? 'on' : ''}${at===i ? ' now' : ''}">${l}${t ? ` <i>${day(t)}</i>` : ''}</span>`;
@@ -60485,7 +60485,7 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
 <script src="tool-clicks.js?v=2" defer></script><!-- 업무용 툴 누른 기록 — 누구나 기록, 대표 PIN 화면에만 카드 🕒 마우스오버 (tool-clicks.js, tool_clicks · 2026-12-01) --><!-- 업무용 툴 새 도구 표시 — 직원마다 눌러 보기 전까지 (tool-new.js, 슈퍼베이스 tool_news) -->
 <script src="notif-call.js?v=1201b" defer></script><!-- 알림 확인 요청 — 사장님이 보내면 [확인] 창 (notif-call.js) -->
 <script src="office-thumb.js?v=1" defer></script><!-- 작은 사진에 마우스 → 크게 (office-thumb.js) -->
-<script src="check-alert.js?v=1201db" defer></script><!-- 확인 필요 알림 — 전승훈(재고 쪽) · 카톡 직원 호출 · 이미지 · 불량 사진은 CS팀 (check-alert.js) -->
-<script src="cs-inbox.js?v=4" defer></script><script src="float-stack.js?v=1" defer></script><!-- 떠 있는 알림 창 쌓기 — 오른쪽 아래 겹침 막기 (12-01, float-stack.js) --><!-- CS 알림 대화창 — 희선님 전용 플로팅 · 대표 보기 (11-27, cs-inbox.js) --><script src="kko-urgent.js?v=6" defer></script><script src="reship.js?v=24" defer></script><script src="accident.js?v=4" defer></script><!-- 택배 사고접수 (11-27) --><!-- 재배송 · 교환 · 불량 장부 (11-26) --><!-- 카톡 급한 호출 — 희선님 PC 컴퓨터 알림, 해결될 때까지 되풀이 (kko-urgent.js) -->
+<script src="check-alert.js?v=1203wd" defer></script><!-- 확인 필요 알림 — 전승훈(재고 쪽) · 카톡 직원 호출 · 이미지 · 불량 사진은 CS팀 (check-alert.js) -->
+<script src="cs-inbox.js?v=4" defer></script><script src="float-stack.js?v=1" defer></script><!-- 떠 있는 알림 창 쌓기 — 오른쪽 아래 겹침 막기 (12-01, float-stack.js) --><!-- CS 알림 대화창 — 희선님 전용 플로팅 · 대표 보기 (11-27, cs-inbox.js) --><script src="kko-urgent.js?v=6" defer></script><script src="reship.js?v=25" defer></script><script src="accident.js?v=4" defer></script><!-- 택배 사고접수 (11-27) --><!-- 재배송 · 교환 · 불량 장부 (11-26) --><!-- 카톡 급한 호출 — 희선님 PC 컴퓨터 알림, 해결될 때까지 되풀이 (kko-urgent.js) -->
 </body>
 </html>
