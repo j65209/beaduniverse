@@ -28837,7 +28837,7 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
     }
     const inner = ref != null ? (url ? `<img src="${E(url)}" alt="" draggable="false" crossorigin="anonymous" decoding="async">` : '<span class="tp-wait"></span>') : (edit ? '<span class="tp-add">＋ 사진</span>' : '');
     const hb = opt && opt.more ? '<button type="button" class="tp-b" data-act="ph-h" title="이 사진 줄 높이 — QR 은 크게">↕</button>' : '';
-    const tools = edit && ref != null ? '<span class="tp-tools"><button type="button" class="tp-b" data-act="ph-copy" title="사진 복사 → 다른 사진 칸에 붙여넣기 (카톡 · 다른 프로그램에도)">복사</button><button type="button" class="tp-b" data-act="ph-pick" title="다른 사진으로 바꾸기">바꾸기</button>'+hb+'<button type="button" class="tp-b" data-act="ph-del" title="사진 빼기">×</button></span>'
+    const tools = edit && ref != null ? '<span class="tp-tools"><button type="button" class="tp-b" data-act="ph-copy" title="사진 복사 → 다른 사진 칸에 붙여넣기 (카톡 · 다른 프로그램에도)">복사</button><button type="button" class="tp-b" data-act="ph-pick" title="다른 사진으로 바꾸기">바꾸기</button>'+hb+(hb ? '<button type="button" class="tp-b" data-act="ph-qr" title="사진 속 QR 을 깔끔한 새 QR 로 다시 그리기">QR</button>' : '')+'<button type="button" class="tp-b" data-act="ph-del" title="사진 빼기">×</button></span>'
       : edit && opt && opt.more ? '<span class="tp-tools">'+hb+'<button type="button" class="tp-b" data-act="ph-text" title="사진이 없을 때 — 이 칸에 글로 적기">✎ 글</button></span>' : '';
     return `<div class="tp${cls ? ' ' + cls : ''}${ref != null ? ' has-img' : ''}${edit ? ' is-ed' : ''}"${edit ? ` tabindex="0" data-p="${E(path)}" title="${ref != null ? '사진 크게 보기' : '눌러서 사진 고르기 · 끌어다 놓기 · 이 칸을 누른 뒤 Ctrl+V'}"` : ''}>${inner}${tools}</div>`;
   }
@@ -28880,6 +28880,88 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
     const now = document.querySelector(sel);
     if(now && !now.classList.contains('has-cap') && !now.classList.contains('has-txt')) now.outerHTML = _tplPh(path, ref != null ? ref : _tplRefVal(doc, path), true, '', doc.kind === 'linesheet', {more:doc.kind === 'matching'});
     else _tplRenderPaper(true);
+    if(ref != null && doc.kind === 'matching' && !/^colors[.]/.test(path)) _tplQrScan(doc, path, file, true);   // QR 이 있으면 물어본다
+  }
+  /* ── QR 깔끔하게 (2026-12-03 "큐알 올리면 더 깔끔한 큐알로") — 사진 속 QR 을 읽어(zxing-wasm) 같은 내용의 새 QR 로 다시 그린다. 새 QR 을 다시 읽어 내용이 똑같을 때만 바꾼다.
+        사진은 브라우저 안에서만 읽는다. 원본 사진은 '<칸>_o' = {q:새 QR, o:원본} 로 남겨 [QR] → 원본으로 되돌린다 ── */
+  let _tplQrWait = null;
+  function _tplQrLibs(){
+    if(window.ZXingWASM && window.qrcode) return Promise.resolve();
+    if(_tplQrWait) return _tplQrWait;
+    const base = 'https://cdn.jsdelivr.net/npm/zxing-wasm@2.2.4/dist/';
+    _tplQrWait = Promise.all([base + 'iife/reader/index.js', 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js'].map(src => new Promise((res, rej) => {
+      const el = document.createElement('script');
+      el.src = src; el.onload = res; el.onerror = () => rej(new Error('lib'));
+      document.head.appendChild(el);
+    }))).then(() => { ZXingWASM.prepareZXingModule({overrides:{locateFile:f => base + 'reader/' + f}}); }).catch(e => { _tplQrWait = null; throw e; });
+    return _tplQrWait;
+  }
+  // 사진에서 QR 찾기 — 크기 · 밝기 · 부드럽게를 바꿔 가며 몇 번
+  async function _tplQrRead(blob){
+    await _tplQrLibs();
+    const im = await createImageBitmap(blob), big = Math.max(im.width, im.height), opt = {formats:['QRCode'], tryHarder:true, maxNumberOfSymbols:4};
+    let out = [];
+    for(const [max, filter] of [[2000, 'none'], [1200, 'none'], [1200, 'grayscale(1) contrast(2)'], [700, 'grayscale(1) blur(1px) contrast(2)'], [2400, 'grayscale(1) blur(2px) contrast(3)']]){
+      const k = big < max ? Math.min(3, max / big) : max / big, c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k));
+      const g = c.getContext('2d', {willReadFrequently:true});
+      g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+      g.filter = filter;
+      g.drawImage(im, 0, 0, c.width, c.height);
+      const rs = await ZXingWASM.readBarcodes(g.getImageData(0, 0, c.width, c.height), opt);
+      rs.filter(r => r.isValid && r.text).forEach(r => { if(!out.some(x => x.text === r.text)) out.push({text:r.text, bytes:r.bytes}); });
+      if(out.length) break;
+    }
+    if(im.close) im.close();
+    return out;
+  }
+  async function _tplQrDraw(q){
+    for(const bytes of [q.bytes, new TextEncoder().encode(q.text)]){
+      if(!bytes || !bytes.length) continue;
+      const qr = qrcode(0, 'M');
+      qr.addData(Array.from(bytes, b => String.fromCharCode(b)).join(''), 'Byte');
+      qr.make();
+      const n = qr.getModuleCount(), px = Math.max(8, Math.floor(1000 / (n + 8))), c = document.createElement('canvas');
+      c.width = c.height = (n + 8) * px;   // 둘레 흰 여백 4칸 (QR 규격)
+      const g = c.getContext('2d');
+      g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+      g.fillStyle = '#000';
+      for(let y = 0; y < n; y++) for(let x = 0; x < n; x++) if(qr.isDark(y, x)) g.fillRect((x + 4) * px, (y + 4) * px, px, px);
+      const rs = await ZXingWASM.readBarcodes(g.getImageData(0, 0, c.width, c.height), {formats:['QRCode'], tryHarder:true});
+      if(rs.some(r => r.isValid && r.text === q.text)) return new Promise(res => c.toBlob(res, 'image/png'));
+    }
+    throw new Error('verify');
+  }
+  // src = 막 올린 파일 (없으면 저장된 사진). auto = 올리자마자 저절로 — 못 찾으면 조용히
+  async function _tplQrScan(doc, path, src, auto){
+    const ref = _tplRefVal(doc, path), at = () => document.querySelector(`#tplStage [data-doc="${doc.id}"] .tp[data-p="${CSS.escape(path)}"]`);
+    if(ref == null) return;
+    const keep = _tplRefVal(doc, path + '_o'), back = keep && keep.q === ref && keep.o ? {a:'ph-qrback', l:'↩ 원본 사진으로', d:{doc:doc.id, p:path}} : null;
+    if(back && !auto){ const el = at(); if(el) _tplPop(el, [{t:'새로 그린 QR 이에요'}, back]); return; }
+    if(!auto) toast('사진에서 QR 을 찾는 중…', 'info');
+    let list = [];
+    try{ list = await _tplQrRead(src || await (await fetch(_tplImgUrl(ref, false), {mode:'cors'})).blob()); }
+    catch(e){ console.warn('tplQr', e); if(!auto) toast('QR 을 읽는 도구를 불러오지 못했어요 — 잠시 후 다시 해 주세요', 'err'); return; }
+    const el = at();
+    if(!el || _tplRefVal(doc, path) !== ref) return;
+    if(!list.length){ if(!auto) toast('QR 을 읽지 못했어요 — QR 부분만 가까이, 또렷하게 찍어 올려 주세요 (동그란 위챗 미니프로그램 코드는 안 돼요)', 'err'); return; }
+    _tpl.qr = {doc:doc.id, path, ref, list};
+    const short = t => t.length > 34 ? t.slice(0, 34) + '…' : t;
+    _tplPop(el, [{t:'사진에서 QR 을 찾았어요 — 바꾸면 이 칸에는 QR 만 보여요'}, ...list.map((q, i) => ({a:'ph-qrset', l:`✨ 깔끔한 QR 로 바꾸기 — ${short(q.text)}`, d:{doc:doc.id, i}})), {a:'ph-qrno', l:'사진 그대로 두기', d:{doc:doc.id}}]);
+  }
+  async function _tplQrSet(doc, i){
+    const x = _tpl.qr, q = x && x.doc === doc.id && x.list[i];
+    if(!q) return;
+    _tpl.qr = null;
+    let ref;
+    try{ ref = await _tplUpload(await _tplQrDraw(q)); }
+    catch(e){ toast(e && e.message === 'verify' ? '새 QR 이 원본과 똑같이 읽히지 않아 바꾸지 않았어요' : 'QR 을 바꾸지 못했어요 — 인터넷 연결을 확인해 주세요', 'err'); return; }
+    if(_tplRefVal(doc, x.path) !== x.ref){ toast('그 사이 사진이 바뀌어 QR 을 넣지 않았어요', 'info'); return; }
+    const snap = _tplUndoBegin(doc);
+    _tplPathSet(doc, x.path, ref);
+    _tplPathSet(doc, x.path + '_o', {q:ref, o:x.ref});
+    _tplTouch(doc, 'data'); _tplUndoEnd(doc, snap); _tplRenderPaper(true);
+    toast('깔끔한 QR 로 바꿨어요 — [QR] 을 누르면 원본 사진으로 되돌릴 수 있어요', 'ok');
   }
   function _tplPick(path, doc){
     let inp = document.getElementById('tplFile');
@@ -30448,6 +30530,9 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
     // 고치지 않는 단추 (보기 · 내려받기 · 메뉴)
     if(act === 'sec-menu'){ _tplSecMenu(doc, btn); return; }
     if(act === 'sec-add'){ _tplSecAddMenu(doc, btn); return; }
+    if(act === 'ph-qr'){ const tp = btn.closest('.tp[data-p]'); if(tp) _tplQrScan(doc, tp.dataset.p, null, false); return; }
+    if(act === 'ph-qrset'){ _tplQrSet(doc, i); return; }
+    if(act === 'ph-qrno'){ _tpl.qr = null; return; }
     if(act === 'ph-h'){
       const tp = btn.closest('.tp[data-p]'); if(!tp) return;
       const cur = _tplRh(doc, tp.dataset.p);
@@ -30541,6 +30626,7 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
       [ord[a], ord[b]] = [ord[b], ord[a]];
       d.order = ord;
     }
+    else if(act === 'ph-qrback'){ const k = _tplRefVal(doc, btn.dataset.p + '_o'); if(!k || !k.o) return; _tplPathSet(doc, btn.dataset.p, k.o); _tplPathSet(doc, btn.dataset.p + '_o', null); }
     else if(act === 'ph-hset'){ _tplPathSet(doc, _tplRhPath(btn.dataset.p), +btn.dataset.h || 0); }
     else if(/^ex-(add[qpmtl]|rowdel)$/.test(act)){
       const k = btn.dataset.k;
