@@ -16,6 +16,9 @@
 //   POST /due      (pg_cron 'ig-post-due-1m', x-ggul-cron) 예약 시각이 된 것 올리기 · 영상 처리 끝난 것 마무리
 //   POST /regram-scan (pg_cron 'ig-regram-5m')             자동 리그램 — 피드 사진 태그 · 스토리 @언급을 모아 켠 뒤 생긴 것만 스토리로 (15분 간격, 하루 25개)
 //   POST /regram   {pin}                                    리그램 켜기 상태 · 모은 목록     POST /regram-set {pin, brand, on}  브랜드별 켜고 끄기
+//   GET  /hook · POST /hook (메타 웹훅, 12-03)            스토리 @언급을 실시간으로 받아 ig_regram_hook 에 — 식스에이 · 프로덕트피알은 DM 이 많아 대화 목록 조회가 막혀서
+//        확인 토큰 IG_HOOK_VERIFY · 서명 확인 IG_APP_SECRET (secrets/functions.env). 서명 확인된 것만 리그램에 씀
+//   POST /hook-subscribe (x-ggul-cron)                     페이지마다 웹훅 구독 (페이지 열쇠에 pages_manage_metadata 필요)
 //   표: ig_regram(모은 것 · 상태 seen|queued|skipped|failed) · ig_regram_brand(on_, started_at — 켠 시각 전 것은 안 올림)
 //
 // 종류: feed = 사진 1장(또는 영상 1개 → 릴스로 피드 공유) · 2~10장이면 여러 장(캐러셀, 사진 · 영상 섞기 가능)
@@ -343,7 +346,90 @@ async function regramCollect(acc: Acc, pageId: string, skipDm = false): Promise<
         : `스토리 언급: ${errMsg(e)}`);
     }
   }
+  // 웹훅으로 받은 스토리 언급 (서명 확인된 것, 24시간 안 — 그 뒤엔 원본이 지워짐)
+  try {
+    const since = new Date(Date.now() - 23 * 3600_000).toISOString();
+    const { data: hooks } = await sb.from('ig_regram_hook').select('mid, username, taken_at, media_url')
+      .eq('brand', acc.brand).eq('verified', true).gte('created_at', since).order('created_at', { ascending: false }).limit(50);
+    const have = new Set(items.map((i) => `${i.src}:${i.src_id}`));
+    for (const h of hooks ?? []) {
+      if (have.has(`mention:${h.mid}`)) continue;
+      items.push({ src: 'mention', src_id: String(h.mid), username: h.username ?? null, link: null, taken_at: h.taken_at ?? null, media_url: h.media_url ?? null });
+    }
+  } catch (e) { errors.push(`웹훅 언급: ${errMsg(e)}`); }
   return { items, errors };
+}
+
+// ── 메타 웹훅 (12-03) ──
+const HOOK_VERIFY = Deno.env.get('IG_HOOK_VERIFY') ?? '';
+const APP_SECRET = Deno.env.get('IG_APP_SECRET') ?? '';
+
+async function hookSigOk(raw: string, sig: string | null) {
+  if (!APP_SECRET || !sig?.startsWith('sha256=')) return false;
+  const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(APP_SECRET), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const mac = new Uint8Array(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(raw)));
+  const want = [...mac].map((x) => x.toString(16).padStart(2, '0')).join('');
+  const got = sig.slice(7);
+  if (got.length !== want.length) return false;
+  let d = 0;
+  for (let i = 0; i < got.length; i++) d |= got.charCodeAt(i) ^ want.charCodeAt(i);
+  return d === 0;
+}
+
+async function hookBrand(accountId: string) {
+  const { data: p } = await sb.from('ig_feed_pages').select('ig_username, page_token, ig_id, page_id')
+    .or(`ig_id.eq.${accountId},page_id.eq.${accountId}`).not('ig_username', 'is', null).limit(1).maybeSingle();
+  if (!p?.ig_username) return { brand: null, token: null, own: null };
+  const { data: b } = await sb.from('ig_feed_brands').select('brand').ilike('ig_username', p.ig_username).limit(1).maybeSingle();
+  return { brand: b?.brand ?? null, token: p.page_token ?? null, own: String(p.ig_id ?? '') };
+}
+
+async function hookReceive(req: Request) {
+  const raw = await req.text();
+  const verified = await hookSigOk(raw, req.headers.get('x-hub-signature-256'));
+  let body: any = {};
+  try { body = JSON.parse(raw); } catch { return new Response('ok'); }
+  const rows: any[] = [];
+  for (const en of body?.entry ?? []) {
+    const accountId = String(en?.id ?? '');
+    for (const ev of en?.messaging ?? []) {
+      const m = ev?.message;
+      for (const a of m?.attachments ?? []) {
+        if (a?.type !== 'story_mention') continue;
+        rows.push({ accountId, mid: String(m?.mid ?? ''), sender: String(ev?.sender?.id ?? ''), ts: ev?.timestamp, url: a?.payload?.url ?? null, ev });
+      }
+    }
+  }
+  for (const r of rows) {
+    if (!r.mid) continue;
+    const { brand, token, own } = await hookBrand(r.accountId).catch(() => ({ brand: null, token: null, own: null }));
+    if (r.sender && own && r.sender === own) continue;   // 우리가 보낸 것
+    let username: string | null = null;
+    if (token && r.sender) {
+      try { username = (await fb('GET', r.sender, token, { fields: 'username' }, 8_000)).username ?? null; } catch { /* 이름 없이 */ }
+    }
+    await sb.from('ig_regram_hook').upsert({
+      mid: r.mid, account_id: r.accountId, brand, sender_id: r.sender, username,
+      taken_at: r.ts ? new Date(Number(r.ts)).toISOString() : new Date().toISOString(),
+      media_url: r.url, verified, raw: r.ev,
+    }, { onConflict: 'mid', ignoreDuplicates: true });
+  }
+  if (!rows.length && body?.entry) {
+    // 언급이 아닌 알림은 남기지 않음 (DM 내용 저장 안 함)
+  }
+  return new Response('ok');
+}
+
+async function hookSubscribe(req: Request) {
+  const { data: pages } = await sb.from('ig_feed_pages').select('page_id, ig_username, page_token').not('page_token', 'is', null).not('ig_username', 'is', null);
+  const out: any[] = [];
+  for (const p of pages ?? []) {
+    try {
+      const j = await fb('POST', `${p.page_id}/subscribed_apps`, p.page_token, { subscribed_fields: 'messages' }, 20_000);
+      out.push({ ig: p.ig_username, ok: !!j.success });
+    } catch (e) { out.push({ ig: p.ig_username, ok: false, error: errMsg(e) }); }
+  }
+  return reply(req, 200, { ok: true, pages: out });
 }
 
 async function regramSave(url: string): Promise<Media> {
@@ -591,6 +677,17 @@ Deno.serve(async (req) => {
     } catch { /* 로컬 */ }
   };
   try {
+    if (route === 'hook') {
+      if (req.method === 'GET') {
+        const ok = url.searchParams.get('hub.mode') === 'subscribe' && HOOK_VERIFY.length >= 16 && url.searchParams.get('hub.verify_token') === HOOK_VERIFY;
+        return new Response(ok ? (url.searchParams.get('hub.challenge') ?? '') : 'forbidden', { status: ok ? 200 : 403 });
+      }
+      if (req.method === 'POST') return await hookReceive(req);
+    }
+    if (route === 'hook-subscribe') {
+      if (!(await isCron(req))) return reply(req, 403, { ok: false, error: 'cron 전용이에요.' });
+      return await hookSubscribe(req);
+    }
     if (req.method !== 'POST') return reply(req, 405, { ok: false, error: 'POST 만 받아요.' });
     if (route === 'due') {
       if (!(await isCron(req))) return reply(req, 403, { ok: false, error: 'cron 전용이에요.' });
