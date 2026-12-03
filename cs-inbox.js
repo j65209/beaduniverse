@@ -210,6 +210,12 @@
   }
   function kick() { try { if (window.KkoUrgent && window.KkoUrgent.tick) window.KkoUrgent.tick(); } catch (e) { /* noop */ } }
 
+  // 12-03 사장님 "보는것만 저기서하고 직접 대화 버튼도 추가하자" — [대화] = 오피스 안에서 보기, [직접 대화] = 카카오 파트너센터 그 방
+  function direct(c) {
+    var kk = String((c && c.key) || '').split(':');
+    var u = /^_[A-Za-z0-9]{3,20}$/.test(kk[0] || '') && /^\d{6,25}$/.test(kk[1] || '') ? 'https://business.kakao.com/' + kk[0] + '/chats/' + kk[1] : (c && /^https:\/\/business\.kakao\.com\//.test(c.link || '') ? c.link : '');
+    return u ? '<a class="cq-direct" href="' + esc(u) + '" target="_blank" rel="noopener" title="카카오 파트너센터 채팅방에서 직접 대화">직접 대화</a>' : '';
+  }
   function openChat(it) {
     var c = it && it.chat; if (!c) return;
     try {
@@ -253,7 +259,7 @@
       + '#csReqBox .cq-mo{border:0;background:none;color:#2563eb;font:inherit;font-size:12px;padding:2px 0;cursor:pointer}'
       + '#csReqBox .cq-tm{font-size:12px;color:#6b7580;line-height:1.4}#csReqBox .cq-tm b{display:block;color:#b42318;font-size:12px}'
       + '#csReqBox .cq-bt{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}'
-      + '#csReqBox .cq-bt button{font:inherit;font-size:13px;min-height:32px;padding:0 11px;border-radius:8px;border:1px solid #dde2e8;background:#fff;color:#1f2a37;cursor:pointer;white-space:nowrap}'
+      + '#csReqBox .cq-bt .cq-direct{display:inline-flex;align-items:center;font-size:13px;min-height:32px;padding:0 11px;border-radius:8px;border:1px solid #dde2e8;background:#fff;color:#1f2a37;text-decoration:none;white-space:nowrap}.cq-bt button{font:inherit;font-size:13px;min-height:32px;padding:0 11px;border-radius:8px;border:1px solid #dde2e8;background:#fff;color:#1f2a37;cursor:pointer;white-space:nowrap}'
       + '#csReqBox .cq-bt .cq-ok{background:#1f2a37;border-color:#1f2a37;color:#fff;font-weight:700}#csReqBox .cq-bt .cq-del{color:#6b7580}#csReqBox .cq-bt .cq-lost{background:#b42318;border-color:#b42318;color:#fff;font-weight:700}#csReqBox button:disabled{opacity:.5;cursor:default}'
       + '#csReqBox .cq-res{grid-column:2/-1;padding-top:8px;border-top:1px dashed #e3e6eb}#csReqBox .cq-rh{font-size:12px;color:#6b7580;margin-bottom:6px}'
       + '#csReqBox .cq-rs{display:flex;gap:6px;flex-wrap:wrap}#csReqBox .cq-rs button{font:inherit;font-size:12.5px;min-height:30px;padding:0 10px;border-radius:15px;border:1px solid #dde2e8;background:#fff;cursor:pointer}'
@@ -283,7 +289,7 @@
       + '<div class="cq-tm">' + (it.late ? '<b>늦음</b>' : '') + esc(ago(it.at)) + '<br>' + esc(hm(it.at)) + '</div>'
       + '<div class="cq-bt">'
       + (it.order ? '<button type="button" data-a="copy" data-k="' + esc(k) + '" title="주문번호를 복사해요 — 식스샵프로 주문 관리에서 찾기">주문번호 복사</button>' : '')
-      + (it.chat ? '<button type="button" data-a="chat" data-k="' + esc(k) + '">대화</button>' : '')
+      + (it.chat ? '<button type="button" data-a="chat" data-k="' + esc(k) + '" title="대화 보기 — 오피스 안 채팅방">대화</button>' + direct(it.chat) : '')
       + (lostRow(it) ? '<button type="button" class="cq-lost" data-a="lost" data-k="' + esc(k) + '"' + (busy ? ' disabled' : '') + ' title="택배 분실 — 사고접수 내역에 올리고 새 제품 재배송 표로 넘겨요 (고객 안내는 안 나감)">분실 접수 · 재배송</button>' : '')
       + (td ? '' : '<button type="button" class="cq-ok" data-a="done" data-k="' + esc(k) + '"' + (busy ? ' disabled' : '') + '>' + (busy ? '저장 중…' : '완료') + '</button>')
       + '<button type="button" class="cq-del" data-a="del" data-k="' + esc(k) + '"' + (busy ? ' disabled' : '') + ' title="처리할 필요 없는 건 — 목록에서만 빼요">삭제</button></div>'

@@ -53,7 +53,7 @@
       + '.rs-st{font-weight:700;border-radius:999px;padding:3px 9px;white-space:nowrap}.rs-st.todo{background:#1f2a37;color:#fff}.rs-st.wait,.rs-st.check{background:#f3f4f6;color:#4b5563}.rs-st.done{background:#f3f4f6;color:#9aa3ad}.rs-st.wd{background:#c62828;color:#fff}'
       + '.rs-tag{background:#f3f4f6;color:#6b7280}.rs-tag.ok{background:#f3f4f6;color:#374151}.rs-tag.dev{background:#fff1f0;color:#c0392b}'
       + '.rs-tbl td.rs-act{position:sticky;right:0;background:#fff;box-shadow:-6px 0 8px -8px rgba(20,30,50,.25);display:table-cell;white-space:nowrap}.rs-tbl tr.rs-row:hover td.rs-act{background:#fafbfc}.rs-tbl th:last-child{position:sticky;right:0;background:#fafbfc}'
-      + '.rs-act .rs-go{margin:0 0 4px 4px}.rs-go{border-color:#e3e6eb;color:#374151;padding:3px 9px;font-weight:600}.rs-go:hover{background:#f6f8fb}.rs-cj,.rs-sent{background:#1f2a37;border-color:#1f2a37;color:#fff}.rs-cj:hover,.rs-sent:hover{background:#374151}.rs-refund{color:#b42318;border-color:#f5c2bd}.rs-refund:hover{background:#fff1f0}.rs-acc.on{background:#fff1f0;border-color:#f5c2bd;color:#b42318}.rs-lost{background:#b42318;border-color:#b42318;color:#fff}.rs-lost:hover{background:#912018}.rs-list .rs-row{grid-template-columns:72px 60px minmax(0,1fr) 44px 150px auto}.rs-list .rs-st{justify-self:end}.rs-list .rs-act{display:grid;grid-template-columns:78px 86px 122px 70px 84px 60px;gap:4px}'
+      + 'a.rs-direct{display:inline-block;text-decoration:none;color:#374151;text-align:center;white-space:nowrap}.rs-act .rs-go{margin:0 0 4px 4px}.rs-go{border-color:#e3e6eb;color:#374151;padding:3px 9px;font-weight:600}.rs-go:hover{background:#f6f8fb}.rs-cj,.rs-sent{background:#1f2a37;border-color:#1f2a37;color:#fff}.rs-cj:hover,.rs-sent:hover{background:#374151}.rs-refund{color:#b42318;border-color:#f5c2bd}.rs-refund:hover{background:#fff1f0}.rs-acc.on{background:#fff1f0;border-color:#f5c2bd;color:#b42318}.rs-lost{background:#b42318;border-color:#b42318;color:#fff}.rs-lost:hover{background:#912018}.rs-list .rs-row{grid-template-columns:72px 60px minmax(0,1fr) 44px 150px auto}.rs-list .rs-st{justify-self:end}.rs-list .rs-act{display:grid;grid-template-columns:78px 86px 122px 70px 84px 60px;gap:4px}'
       + '.rs-tbl .rs-btns{display:grid;grid-template-columns:64px 64px 118px 78px 64px;gap:4px}.rs-btns .rs-go,.rs-list .rs-act .rs-go{display:block;width:100%!important;margin:0!important;padding:4px 2px;white-space:nowrap;text-align:center}.rs-go:disabled{opacity:.45;cursor:default}.rs-tbl td.rs-act.rs-act3{width:auto!important;min-width:0!important}'
       + '@media (max-width:700px){.rs-list .rs-row{grid-template-columns:auto auto minmax(0,1fr)}.rs-list .rs-pd{grid-column:1/-1;grid-row:2;white-space:normal}.rs-list .rs-st{justify-self:start}.rs-list .rs-act{grid-column:1/-1;grid-template-columns:repeat(3,minmax(0,1fr))}.rs-tbl .rs-btns{width:100%;grid-template-columns:repeat(3,minmax(0,1fr))}}'
       + '.rs-sub{margin:18px 0 8px;padding-top:12px;border-top:1px dashed #e3e6eb;font-size:13.5px;color:#1f2a37}.rs-list{gap:6px}.rs-list .rs-row{padding:8px 10px;border-color:#eceef2}.rs-list .rs-row:hover{background:#fafbfc}'
@@ -64,10 +64,10 @@
       + '.rs-list .rs-row.rs-ck{display:flex;align-items:center;gap:12px;padding:10px 12px}.rs-ckm{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:3px}'
       + '.rs-ck1{display:flex;align-items:center;gap:8px;min-width:0}.rs-ck1 .rs-br,.rs-ck1 .rs-kd,.rs-ck1 .rs-ph{flex:none}.rs-ck1 .rs-pd{min-width:0}'
       + '.rs-ck2{display:flex;gap:8px;min-width:0;font-size:12px;color:#8a94a0;white-space:nowrap}.rs-ck2 b{flex:none;font-weight:700;color:#4a5562}.rs-ck2 span{min-width:0;overflow:hidden;text-overflow:ellipsis}'
-      + '.rs-list .rs-act.rs-ckb{flex:none;display:grid;grid-template-columns:78px 122px 70px 56px 34px;gap:4px;align-items:center}'
+      + '.rs-list .rs-act.rs-ckb{flex:none;display:grid;grid-template-columns:78px 122px 70px 56px 70px 34px;gap:4px;align-items:center}'
       + '.rs-more{position:relative}.rs-more summary{list-style:none;cursor:pointer;border:1px solid #e3e6eb;border-radius:8px;text-align:center;padding:3px 0;font-weight:800;color:#4a5562;background:#fff}.rs-more summary::-webkit-details-marker{display:none}.rs-more[open] summary{background:#f1f3f6}'
       + '.rs-menu{position:absolute;right:0;top:calc(100% + 4px);z-index:20;display:flex;flex-direction:column;gap:4px;min-width:120px;padding:6px;background:#fff;border:1px solid #e3e6eb;border-radius:10px;box-shadow:0 8px 24px rgba(20,30,50,.14)}'
-      + '@media (max-width:700px){.rs-list .rs-row.rs-ck{flex-direction:column;align-items:stretch}.rs-ck2{display:block;white-space:normal}.rs-ck2 span{margin-left:6px}.rs-list .rs-act.rs-ckb{grid-template-columns:1fr 1.5fr 1fr 1fr 40px}}';
+      + '@media (max-width:700px){.rs-list .rs-row.rs-ck{flex-direction:column;align-items:stretch}.rs-ck2{display:block;white-space:normal}.rs-ck2 span{margin-left:6px}.rs-list .rs-act.rs-ckb{grid-template-columns:1fr 1.5fr 1fr 1fr 1.2fr 40px}}';
     document.head.appendChild(st);
   }
   /** 그날 줄 — 장부 + 장부에 없는 불량 사진 건 */
@@ -198,7 +198,7 @@
         + '<span class="rs-act rs-ckb"><button type="button" class="rs-go rs-sent" data-id="' + esc(r.id) + '">보냈어요</button>'
         + lostBtn(r)
         + '<button type="button" class="rs-go rs-re" data-id="' + esc(r.id) + '" title="위 표(발송 대기)로 옮기고, 받는 곳을 알면 CJ 접수 칸을 채워요">재배송</button>'
-        + '<button type="button" class="rs-go" data-k="' + esc(r.key) + '" title="대화 보기 — 오피스 안 채팅방">대화</button>'
+        + '<button type="button" class="rs-go" data-k="' + esc(r.key) + '" title="대화 보기 — 오피스 안 채팅방">대화</button>' + directBtn(r.key) + ''
         + '<details class="rs-more"><summary title="더보기">⋯</summary><div class="rs-menu"><button type="button" class="rs-go rs-notyet" data-id="' + esc(r.id) + '" title="위 표(발송 대기)로 옮겨요">아직 안 보냄</button>' + accBtn(r) + '</div></details></span></div>';
     }).join('') + '</div>' : '';
     BOX.forEach(function (id) {
@@ -406,7 +406,7 @@
           + (r.status === '발송함' ? '' : '<button type="button" class="rs-go rs-sent" data-chk="1" data-id="' + esc(r.id) + '"' + (chkOk(r) ? '' : ' disabled title="고객 확인 답장을 받은 뒤에 눌러요"') + '>발송함</button>')
           + (r.status === '발송함' ? '' : '<button type="button" class="rs-go rs-refund" data-id="' + esc(r.id) + '" title="재배송 대신 환불 — 표에서 빼요">반품처리</button>')
           + (meName() === HAND_BY ? '<button type="button" class="rs-go rs-hand" data-id="' + esc(r.id) + '" title="표에서 빼고 희선님 PC에 알림">희선님께</button>' : '')
-          + '<button type="button" class="rs-go" data-k="' + esc(r.key) + '" title="대화 보기 — 오피스 안 채팅방">대화</button></div></td></tr>';
+          + '<button type="button" class="rs-go" data-k="' + esc(r.key) + '" title="대화 보기 — 오피스 안 채팅방">대화</button>' + directBtn(r.key) + '</div></td></tr>';
   }
   /* 수거 줄 (11-27 사장님 "송장번호에 자동수거해야하는 송장번호 넣어주고 자동수거 요청 배지 우측에 · 연락처 주소 우편번호는 기본적으로 다 문의한 사람들") —
      받는 분 · 연락처 · 우편번호 · 주소 = 식스샵프로 주문 상세(프록시 /cs/label, 사무실 인터넷만, 화면 메모리에만 — 저장 안 함).
@@ -454,7 +454,7 @@
           + (r.wd === 'now' ? '<button type="button" class="rs-go rs-pkdone" data-id="' + esc(r.id) + '" data-wd="1" title="회수하지 않기로 했거나 따로 처리했으면 표에서 빼요">처리 끝</button>' : '')
           + (r.said ? '<button type="button" class="rs-go rs-pkdone" data-id="' + esc(r.id) + '" title="환불 · 교환까지 끝냈으면 표에서 빼요">처리 끝</button>' : '')
           + (!r.said && (!r.wd || (r.wd === 'now' && !r.canRe)) && typeof window.cjbFromPickup === 'function' ? '<button type="button" class="rs-go rs-cj rs-pkreq" data-id="' + esc(r.id) + '" title="CJ 건별 접수(반품 회수)로 바로 넣어요 — 받는 분 · 주소 · 회수할 송장 · 상품">자동수거 요청</button>' : '')
-          + (r.key ? '<button type="button" class="rs-go" data-k="' + esc(r.key) + '" title="대화 보기 — 오피스 안 채팅방">대화</button>' : (r.link ? '<a class="rs-go rs-link" href="' + esc(r.link) + '" target="_blank" rel="noopener">카톡 방</a>' : '')) + '</td></tr>';
+          + (r.key ? '<button type="button" class="rs-go" data-k="' + esc(r.key) + '" title="대화 보기 — 오피스 안 채팅방">대화</button>' + directBtn(r.key) + '' : (r.link ? '<a class="rs-go rs-link rs-direct" href="' + esc(r.link) + '" target="_blank" rel="noopener" title="카카오 파트너센터 채팅방에서 직접 대화">직접 대화</a>' : '')) + '</td></tr>';
   }
   /** 수거 줄 받는 분 정보 — 주문마다 한 번 (실패 · 사무실 밖이면 다시 묻지 않음) */
   async function labLoad(base) {
@@ -617,6 +617,12 @@
      희선님이 [처리 끝] → hand.done (그대로 표에선 안 보임). */
   var HAND_TO = '지희선';
   var HAND_BY = '전승훈';   // [희선님께] 버튼은 사장님 PC에만 (11-30 사장님 "희선님께 버튼은 나한테만 보이게")
+  // 12-03 사장님 "보는것만 저기서하고 직접 대화 버튼도 추가하자" — [대화] = 오피스 안 채팅방(보기), [직접 대화] = 카카오 파트너센터 그 방(답하기, 카카오 로그인)
+  function directBtn(key) {
+    var kk = String(key || '').split(':');
+    if (!/^_[A-Za-z0-9]{3,20}$/.test(kk[0] || '') || !/^\d{6,25}$/.test(kk[1] || '')) return '';
+    return '<a class="rs-go rs-link rs-direct" href="https://business.kakao.com/' + kk[0] + '/chats/' + kk[1] + '" target="_blank" rel="noopener" title="카카오 파트너센터 채팅방에서 직접 대화">직접 대화</a>';
+  }
   function meName() { try { return localStorage.getItem('brightbeed_unlocked') === '1' ? String(localStorage.getItem('brightbeed_diary_me') || '').trim() : ''; } catch (e) { return ''; } }
   function handRows() { return fullRows().filter(function (r) { var h = (r.mark || {}).hand; return h && !h.done; }); }
   function handBox() {
@@ -624,7 +630,7 @@
     var hs = handRows(); if (!hs.length) return '';
     return '<div class="rs-hand-box"><b>희선님 처리 요청 ' + hs.length + '건</b> — 재배송 표에서 빼 둔 건이에요' + hs.map(function (r) {
       return '<div><b>' + esc(r.label || '') + ' ' + esc(r.kind) + '</b> ' + esc(shortWhy(r)) + ' <span class="rs-op">' + esc((r.products || []).join(' / ').slice(0, 60)) + '</span>'
-        + '<button type="button" class="rs-go" data-k="' + esc(r.key) + '" title="대화 보기 — 오피스 안 채팅방">대화</button><button type="button" class="rs-go rs-handdone" data-id="' + esc(r.id) + '">처리 끝</button></div>';
+        + '<button type="button" class="rs-go" data-k="' + esc(r.key) + '" title="대화 보기 — 오피스 안 채팅방">대화</button>' + directBtn(r.key) + '<button type="button" class="rs-go rs-handdone" data-id="' + esc(r.id) + '">처리 끝</button></div>';
     }).join('') + '</div>';
   }
   var notified = {};

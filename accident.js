@@ -9,6 +9,11 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); }
   function md(iso) { var t = Date.parse(iso); if (!t) return ''; var d = new Date(t + 9 * 3600000); return (d.getUTCMonth() + 1) + '/' + d.getUTCDate(); }
   function box() { return document.getElementById('acBoxCs'); }
+  // 12-03 사장님 "직접 대화 버튼도 추가하자" — 카카오 파트너센터 그 방
+  function direct(r) {
+    if (!/^_[A-Za-z0-9]{3,20}$/.test(r.pid || '') || !/^\d{6,25}$/.test(String(r.chatId || ''))) return '';
+    return ' <a class="rs-go rs-link rs-direct ac-direct" href="https://business.kakao.com/' + r.pid + '/chats/' + r.chatId + '" target="_blank" rel="noopener" title="카카오 파트너센터 채팅방에서 직접 대화">직접 대화</a>';
+  }
   function css() {
     if (document.getElementById('acCss')) return;
     var st = document.createElement('style'); st.id = 'acCss';
@@ -46,7 +51,7 @@
           + '<td>' + (r.double ? '<span class="ac-ref need">이중배송 완료</span><div class="ac-err">처음 택배 ' + esc(r.double.step || '배송 완료') + (r.double.at ? ' · ' + esc(r.double.at) : '') + ' → 회수 접수</div>' : '<span class="ac-ref ok ac-wait">미완료</span>') + '</td>'
           + '<td>' + (r.act === '재배송' ? '<span class="ac-ref re">재배송</span>' : '<span class="ac-ref ' + (r.refund === '완료' ? 'ok' : 'need') + '">' + (r.refund === '완료' ? '환불 완료' : '환불 필요') + '</span>')
  + '</td>'
-          + '<td>' + cap + '</td><td><button type="button" class="rs-go" data-ac="chat" data-k="' + esc(r.key) + '">대화</button></td></tr>';
+          + '<td>' + cap + '</td><td><button type="button" class="rs-go" data-ac="chat" data-k="' + esc(r.key) + '" title="대화 보기 — 오피스 안 채팅방">대화</button>' + direct(r) + '</td></tr>';
       });
       h += '</tbody></table></div>';
     }
