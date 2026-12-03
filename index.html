@@ -19920,8 +19920,26 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
     box=document.createElement('div'); box.className='kko-trk'; box.dataset.w=wbl;
     box.innerHTML='<div class="kko-find-msg">조회 중…</div>';
     ord.appendChild(box); btn.setAttribute('aria-expanded','true');
-    try{ box.innerHTML=_kkoTrackHtml(await _kkoTrackGet(wbl), true); }
+    let j0=null;
+    try{ j0=await _kkoTrackGet(wbl); box.innerHTML=_kkoTrackHtml(j0, true); }
     catch(e){ box.innerHTML=`<div class="kko-find-msg err">${_kkoEsc((e && e.message) || String(e))}</div>`; }
+    // 12-03 사장님 "자동수거 요청을 해서 반품운송장이 떴을텐데" — 오피스에서 접수한 반품 회수(cj_bookings, 원 송장 = 이 송장)도 최신 단계까지 바로 아래에
+    try{
+      const L=await _cjbCall({action:'list',limit:20,dv:'02',q:wbl});
+      const seen=new Set(((j0 && j0.returns)||[]).map(r=>String(r.wbl||'')));
+      const rets=((L && L.rows) || []).filter(r=>String(r.ori_invc_no||'')===String(wbl) && /^\d{10,14}$/.test(String(r.invc_no||'')) && !/cancel|fail/.test(r.status||'') && !seen.has(String(r.invc_no)));
+      for(const r of rets.slice(0,3)){
+        if(!box.isConnected) return;
+        seen.add(String(r.invc_no));
+        const d=new Date(r.created_at), ds=isNaN(d) ? '' : `${d.getMonth()+1}/${d.getDate()} `;
+        const el=document.createElement('div');
+        el.innerHTML=`<div class="kko-find-msg">↩ 반품 회수 ${_kkoEsc(r.invc_no)} 조회 중…</div>`;
+        box.appendChild(el);
+        try{ el.innerHTML=_kkoTrackHtml(await _kkoTrackGet(r.invc_no), true, '반품')
+          + `<div class="kko-trk-src">${_kkoEsc(ds)}오피스 자동수거 접수${r.reason ? ' · '+_kkoEsc(r.reason) : ''}</div>`; }
+        catch(e){ el.innerHTML=`<div class="kko-find-msg err">반품 회수 ${_kkoEsc(r.invc_no)} — ${_kkoEsc((e && e.message) || String(e))}</div>`; }
+      }
+    }catch(e){}
   }
   // ---- 고른 운송장 여러 장 출력 (2026-11-26 사장님 "주문 찾기나 운송장 조회에 선택한 운송장 복수출력 가능하게" · 모든 CJ 운송장) ----
   // 주문 찾기 CJ 송장 = 식스샵프로 주문 상세(받는 분 · 상품, 프록시 /cs/label — 사무실 인터넷만)로 다시 그림, 운송장 조회의 오피스 접수 건 = 접수 기록(cj labels).
