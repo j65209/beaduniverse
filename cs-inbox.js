@@ -254,7 +254,7 @@
       + '#csReqBox .cq-tm{font-size:12px;color:#6b7580;line-height:1.4}#csReqBox .cq-tm b{display:block;color:#b42318;font-size:12px}'
       + '#csReqBox .cq-bt{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}'
       + '#csReqBox .cq-bt button{font:inherit;font-size:13px;min-height:32px;padding:0 11px;border-radius:8px;border:1px solid #dde2e8;background:#fff;color:#1f2a37;cursor:pointer;white-space:nowrap}'
-      + '#csReqBox .cq-bt .cq-ok{background:#1f2a37;border-color:#1f2a37;color:#fff;font-weight:700}#csReqBox .cq-bt .cq-del{color:#6b7580}#csReqBox button:disabled{opacity:.5;cursor:default}'
+      + '#csReqBox .cq-bt .cq-ok{background:#1f2a37;border-color:#1f2a37;color:#fff;font-weight:700}#csReqBox .cq-bt .cq-del{color:#6b7580}#csReqBox .cq-bt .cq-lost{background:#b42318;border-color:#b42318;color:#fff;font-weight:700}#csReqBox button:disabled{opacity:.5;cursor:default}'
       + '#csReqBox .cq-res{grid-column:2/-1;padding-top:8px;border-top:1px dashed #e3e6eb}#csReqBox .cq-rh{font-size:12px;color:#6b7580;margin-bottom:6px}'
       + '#csReqBox .cq-rs{display:flex;gap:6px;flex-wrap:wrap}#csReqBox .cq-rs button{font:inherit;font-size:12.5px;min-height:30px;padding:0 10px;border-radius:15px;border:1px solid #dde2e8;background:#fff;cursor:pointer}'
       + '#csReqBox .cq-rs button.on{background:#1f2a37;border-color:#1f2a37;color:#fff;font-weight:700}#csReqBox .cq-rsel{font:inherit;font-size:13px;width:100%;max-width:420px;min-height:32px;border:1px solid #dde2e8;border-radius:8px;background:#fff;padding:0 8px}'
@@ -284,9 +284,21 @@
       + '<div class="cq-bt">'
       + (it.order ? '<button type="button" data-a="copy" data-k="' + esc(k) + '" title="주문번호를 복사해요 — 식스샵프로 주문 관리에서 찾기">주문번호 복사</button>' : '')
       + (it.chat ? '<button type="button" data-a="chat" data-k="' + esc(k) + '">대화</button>' : '')
+      + (lostRow(it) ? '<button type="button" class="cq-lost" data-a="lost" data-k="' + esc(k) + '"' + (busy ? ' disabled' : '') + ' title="택배 분실 — 사고접수 내역에 올리고 새 제품 재배송 표로 넘겨요 (고객 안내는 안 나감)">분실 접수 · 재배송</button>' : '')
       + (td ? '' : '<button type="button" class="cq-ok" data-a="done" data-k="' + esc(k) + '"' + (busy ? ' disabled' : '') + '>' + (busy ? '저장 중…' : '완료') + '</button>')
       + '<button type="button" class="cq-del" data-a="del" data-k="' + esc(k) + '"' + (busy ? ' disabled' : '') + ' title="처리할 필요 없는 건 — 목록에서만 빼요">삭제</button></div>'
       + resBlock(it, busy) + '</div>';
+  }
+  /* [분실 접수 · 재배송] (2026-12-03 사장님 아페티 김지민) — 그 방이 재배송 장부에 아직 안 정한(확인 필요 · 정보 대기) 재발송 줄로 있으면. 처리는 reship.js Reship.lost */
+  var rsKick = 0;
+  function lostRow(it) {
+    try {
+      if (!it || !it.chat || !it.chat.key || !window.Reship || !Reship.lostRowOf) return null;
+      // 재배송 장부는 그 칸이 보일 때만 불러와서 — 안 불러와 있으면 한 번 불러오고 다시 그림 (2분에 한 번)
+      if (!Reship.state.drafts && Date.now() - rsKick > 120000) { rsKick = Date.now(); Promise.resolve(Reship.load(false)).then(function () { draw(); }, function () { /* noop */ }); }
+      var r = Reship.lostRowOf(it.chat.key);
+      return r && /분실|배송\s*확인|택배|못\s*받|안\s*(와|옴|왔)/.test([it.chat.todo, r.problem, r.promise, r.todo, it.title, it.text].join(' ')) ? r : null;
+    } catch (e) { return null; }
   }
   function todoOf(it) { return it.chat && it.chat.todo ? String(it.chat.todo) : ''; }
   /** 처리할 일 → 결과 고르기 · 미리 보기 · [처리함] */
@@ -359,6 +371,14 @@
     if (a === 'undo') { undo(k); return; }
     if (a === 'res' && b.tagName === 'BUTTON') { S.res[k] = S.res[k] === b.dataset.v ? '' : b.dataset.v; draw(); return; }
     if (a === 'resgo') { finish(k); return; }
+    if (a === 'lost') {
+      var lr = lostRow(find(k)); if (!lr) { S.note = '재배송 장부에서 이 건을 못 찾았어요 — 새로고침해 주세요'; draw(); return; }
+      S.busy[k] = 1; draw();
+      Reship.lost(lr.id).then(function (ok) { if (ok) S.note = '분실 접수 · 재배송 요청했어요 — 사고접수 내역(10분 안) · 재배송 표에서 볼 수 있어요'; })
+        .catch(function (x) { S.note = '분실 접수로 적지 못했어요 — ' + ((x && x.message) || x); })
+        .then(function () { delete S.busy[k]; draw(); });
+      return;
+    }
   }
   function onChange(e) {
     var el = e.target; if (!el || !el.dataset || el.dataset.a !== 'res' || el.tagName !== 'SELECT') return;

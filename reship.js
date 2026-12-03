@@ -51,7 +51,7 @@
       + '.rs-st{font-weight:700;border-radius:999px;padding:3px 9px;white-space:nowrap}.rs-st.todo{background:#1f2a37;color:#fff}.rs-st.wait,.rs-st.check{background:#f3f4f6;color:#4b5563}.rs-st.done{background:#f3f4f6;color:#9aa3ad}'
       + '.rs-tag{background:#f3f4f6;color:#6b7280}.rs-tag.ok{background:#f3f4f6;color:#374151}.rs-tag.dev{background:#fff1f0;color:#c0392b}'
       + '.rs-tbl td.rs-act{position:sticky;right:0;background:#fff;box-shadow:-6px 0 8px -8px rgba(20,30,50,.25);display:table-cell;white-space:nowrap}.rs-tbl tr.rs-row:hover td.rs-act{background:#fafbfc}.rs-tbl th:last-child{position:sticky;right:0;background:#fafbfc}'
-      + '.rs-act .rs-go{margin:0 0 4px 4px}.rs-go{border-color:#e3e6eb;color:#374151;padding:3px 9px;font-weight:600}.rs-go:hover{background:#f6f8fb}.rs-cj,.rs-sent{background:#1f2a37;border-color:#1f2a37;color:#fff}.rs-cj:hover,.rs-sent:hover{background:#374151}.rs-refund{color:#b42318;border-color:#f5c2bd}.rs-refund:hover{background:#fff1f0}.rs-acc.on{background:#fff1f0;border-color:#f5c2bd;color:#b42318}.rs-list .rs-act{display:flex;flex-wrap:wrap;gap:0 4px;justify-content:flex-end}.rs-list .rs-act .rs-go{width:auto!important}'
+      + '.rs-act .rs-go{margin:0 0 4px 4px}.rs-go{border-color:#e3e6eb;color:#374151;padding:3px 9px;font-weight:600}.rs-go:hover{background:#f6f8fb}.rs-cj,.rs-sent{background:#1f2a37;border-color:#1f2a37;color:#fff}.rs-cj:hover,.rs-sent:hover{background:#374151}.rs-refund{color:#b42318;border-color:#f5c2bd}.rs-refund:hover{background:#fff1f0}.rs-acc.on{background:#fff1f0;border-color:#f5c2bd;color:#b42318}.rs-lost{background:#b42318;border-color:#b42318;color:#fff}.rs-lost:hover{background:#912018}.rs-list .rs-act{display:flex;flex-wrap:wrap;gap:0 4px;justify-content:flex-end}.rs-list .rs-act .rs-go{width:auto!important}'
       + '@media (max-width:700px){.rs-list .rs-row{grid-template-columns:auto auto minmax(0,1fr)}.rs-list .rs-pd{grid-column:1/-1;grid-row:2;white-space:normal}.rs-list .rs-act{grid-column:1/-1;justify-content:flex-start}}'
       + '.rs-sub{margin:18px 0 8px;padding-top:12px;border-top:1px dashed #e3e6eb;font-size:13.5px;color:#1f2a37}.rs-list{gap:6px}.rs-list .rs-row{padding:8px 10px;border-color:#eceef2}.rs-list .rs-row:hover{background:#fafbfc}'
       + '.rs-warn{background:#fafbfc;color:#4b5563;border:1px solid #eceef2}.rs-hand-box{background:#fff;border-color:#f5c2bd}'
@@ -134,6 +134,7 @@
         + '<span class="rs-pd">' + esc(p.length ? p.join(' / ') : '상품 확인 필요') + '</span><span class="rs-ph">' + (r.photos ? '📷 ' + r.photos : '') + '</span>'
         + (x.stale ? '<span class="rs-st check">출고 확인 · ' + esc(md(r.day)) + ' 약속</span>' : '<span class="rs-st check">확인 필요</span>')
         + '<span class="rs-act"><button type="button" class="rs-go rs-sent" data-id="' + esc(r.id) + '">보냈어요</button><button type="button" class="rs-go rs-notyet" data-id="' + esc(r.id) + '" title="위 표(발송 대기)로 옮겨요">아직 안 보냄</button>'
+        + (lostOk(r) ? '<button type="button" class="rs-go rs-lost" data-id="' + esc(r.id) + '" title="택배 분실 — 사고접수 내역에 올리고 재배송 표로 넘겨요 (사고신고 + 재배송 한 번에)">분실 접수 · 재배송</button>' : '')
         + '<button type="button" class="rs-go rs-re" data-id="' + esc(r.id) + '" title="위 표(발송 대기)로 옮기고, 받는 곳을 알면 CJ 접수 칸을 채워요">재배송</button>' + accBtn(r)
         + '<button type="button" class="rs-go" data-k="' + esc(r.key) + '" title="카카오 채널 대화창 열기">대화</button></span></div>';
     }).join('') + '</div>' : '';
@@ -202,6 +203,25 @@
       var f = cj && findRow(r.id);
       if (f && f.ship && f.ship.nm && !(f.mark || {}).bk && typeof window.cjbFromReship === 'function') cjFill(r.id);
     }).catch(function (x) { saveMsg(x); draw(); });
+  }
+  /* [분실 접수 · 재배송] (2026-12-03 사장님 아페티 김지민 "기사님이랑 통화해서 분실로 합의 · 재배송 진행 — 희선님이 확인하고 분실신고 접수 및 재배송 요청될 수 있게 버튼")
+     = [사고신고] + [재배송] 한 번에: marks.accident(맥미니 cs-accident 10분 → 🚨 사고접수 내역 · 주문 캡처) + notYet · snap(위 재배송 표 = 발송 대기)
+     + 받는 곳을 알면 CJ 건별 접수 칸 채움. 고객에게 따로 안 나감(송장 안내는 CJ 출력 뒤 원래대로). CS 처리 요청 카드(cs-inbox)에서도 부름. */
+  function lostOk(r) { if (!r || r.kind === '불량' || r.kind === '교환' || r.status === '발송함' || r.status === '반품처리') return false; var m = (S.marks || {})[r.id] || {}; return !(m.accident && m.notYet); }
+  function lostRowOf(key) {
+    return checkRows().map(function (x) { return x.r; }).concat(fullRows()).filter(function (r) { return r.key === key && lostOk(r); }).sort(function (a, b) { return (b.at || 0) - (a.at || 0); })[0] || null;
+  }
+  async function lostGo(id) {
+    var r = findRow(id); if (!r) throw new Error('재배송 장부에서 이 건을 못 찾았어요');
+    var nm = (r.ship || {}).nm || '', p = (r.products || []).join(' / ');
+    if (!window.confirm((r.label || '') + (nm ? ' ' + nm : '') + ' 건을 택배 분실로 처리할까요?\n\n· 🚨 사고접수 내역에 올라가요 (주문 화면 캡처 10분 안) — 택배사 분실 접수는 따로 해 주세요\n· 새 제품 재배송 표(발송 대기)로 넘어가요' + (p ? '\n· 상품: ' + p : '') + '\n\n고객에게 따로 안내는 안 나가요 (송장이 나오면 원래대로 안내)')) return false;
+    var m0 = (S.marks || {})[r.id] || {}, me = meName() || '직원';
+    await markSave(r.id, {notYet: m0.notYet || Date.now(), snap: m0.snap || snapOf(r), accident: m0.accident || {at: Date.now(), by: me, key: r.key}});
+    S.mkErr = ''; draw();
+    try { if (window.CsInbox && CsInbox.settle) CsInbox.settle({chat: r.key}, '분실 접수 · 재배송 요청'); } catch (x) { /* noop */ }
+    var f = findRow(r.id);
+    if (f && f.ship && f.ship.nm && !(f.mark || {}).bk && typeof window.cjbFromReship === 'function') cjFill(r.id);
+    return true;
   }
   /** 사유 한 줄 (2026-11-26 사장님 "사유는 대화내용을 보고 간략하게") — 고객 글 · 우리 약속에서 증상과 처리만 뽑음. 긴 대화는 마우스 올리면 */
   var SYM = [[/장식|큐빅|알(이)?\s*빠|떨어져|떨어졌|분리/, '장식 떨어짐'], [/부러|끊어|깨졌|깨져|파손|휘어|찌그러/, '파손'], [/변색|녹(이)?\s*(슬|생|났)|검게|까매|까맣/, '변색'],
@@ -629,6 +649,7 @@
     if (b.classList.contains('rs-notyet')) { hideTip(); toList(b, false); return; }
     if (b.classList.contains('rs-re')) { hideTip(); toList(b, true); return; }
     if (b.classList.contains('rs-acc')) { hideTip(); accClick(b); return; }
+    if (b.classList.contains('rs-lost')) { hideTip(); b.disabled = true; lostGo(b.dataset.id).catch(saveMsg).then(function () { b.disabled = false; draw(); }); return; }
     if (b.dataset.rs === 'copy' || b.dataset.rs === 'csv') {
       if (b.dataset.rs === 'copy') { try { navigator.clipboard.writeText(tsv('\t')).then(function () { b.textContent = '복사했어요'; setTimeout(function () { b.textContent = '표 복사'; }, 1500); }); } catch (x) { /* noop */ } return; }
       var blob = new Blob(['﻿' + tsv(',')], {type: 'text/csv;charset=utf-8'}), u = URL.createObjectURL(blob), a2 = document.createElement('a');
@@ -662,7 +683,7 @@
   function visible() { return BOX.concat(PKBOX).some(function (id) { var b = document.getElementById(id); return b && b.offsetParent; }); }
   setInterval(function () { if (!document.hidden && visible()) load(false); }, 5000);
   document.addEventListener('visibilitychange', function () { if (!document.hidden && visible()) load(false); });
-  window.Reship = {load: load, draw: draw, rows: function () { return openRows(); }, state: S, booked: booked};
+  window.Reship = {load: load, draw: draw, rows: function () { return openRows(); }, state: S, booked: booked, lostRowOf: lostRowOf, lost: lostGo};
   function boot() { if (visible()) load(true); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(boot, 1500); }); else setTimeout(boot, 1500);
 })();
