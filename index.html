@@ -5547,6 +5547,10 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
   .cjb-btn.sm{min-height:26px;padding:2px 9px;font-size:11.5px}
   .cjb-btn.big{min-height:44px;padding:8px 22px;font-size:15px}
   .cjb-fact{margin:12px 0 8px}
+  .cjb-pt{font-size:11px;color:var(--text-3);font-weight:600;white-space:nowrap}   /* 출력 시각 · 단계 시각 (12-04) */
+  .cjb-tbl tr.cjr-bad td{background:#fff6f6}
+  .cs-tools-tabs .cjr-n{font-style:normal;margin-left:4px;padding:0 6px;border-radius:999px;background:#d92d20;color:#fff;font-size:11px;vertical-align:2px}
+  .cjb-seg button b{font-weight:800}
   .cjb-tbl tr.cjb-day td{background:none;border:0;padding:14px 4px 4px;font-weight:800;font-size:13.5px;color:#1f2a37}
   .cjb-tbl tr.cjb-grp td{background:#f6f8fb;border-top:2px solid #e3e7ee;padding-top:8px;padding-bottom:8px}   /* 파일 접수 묶음 줄 (12-03) */
   .cjb-act{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
@@ -15103,6 +15107,7 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
         <button type="button" role="tab" data-t="list" aria-selected="false" tabindex="-1" onclick="csTool('list')" title="CJ 택배 접수 내역 · 운송장 단계 · 출력 · 취소">상세 조회</button>
         <button type="button" role="tab" data-t="one" aria-selected="false" tabindex="-1" onclick="csTool('one')">건별 접수</button>
         <button type="button" role="tab" data-t="file" aria-selected="false" tabindex="-1" onclick="csTool('file')">파일 접수</button>
+        <button type="button" role="tab" data-t="ret" aria-selected="false" tabindex="-1" onclick="csTool('ret')" title="반품 회수 · 자동수거 · 사고접수 — 수거가 됐는지 지켜보고 안 됐으면 다시 요청">회수<em class="cjr-n" id="cjrTabN" hidden></em></button>
         <button type="button" role="tab" data-t="set" aria-selected="false" tabindex="-1" onclick="csTool('set')" class="ic" title="운송장 출력 설정" aria-label="운송장 출력 설정">⚙</button>
       </div>
       <!-- 주문 찾기 · 운송장 조회 (2026-11-23 사장님 "주문찾기랑 운송장조회 또는 택배 번호 조회도 미리 만들어줘. 대한통운 api 연결할거야 추후에") — 같은 칸에서 바꿔 씀.
@@ -15193,8 +15198,11 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
              cj_bookings 가 바뀌면 트리거 zz_office_live → OfficeLive 로 바로 다시 읽음 (끊겨도 1분마다). 오피스 · 물류 모두, 줄에 곳 표시 -->
         <div class="cjb-live" id="cjbOneLive">
           <div class="cjb-row" style="margin-top:16px;align-items:center"><b style="font-size:14px">건별 접수 내역</b> <span class="cjb-sum" id="cjbOLMeta">불러오는 중…</span>
-            <span class="cjb-seg" id="cjbOLPl" role="group" aria-label="접수한 곳" style="margin-left:auto"><button type="button" data-v="" aria-pressed="true" onclick="cjbOneListPl('')">전체</button><button type="button" data-v="office" aria-pressed="false" onclick="cjbOneListPl('office')">오피스</button><button type="button" data-v="lg" aria-pressed="false" onclick="cjbOneListPl('lg')">물류</button></span>
+            <span class="cjb-seg" id="cjbOLPl" role="group" aria-label="출력할 곳" style="margin-left:auto"><button type="button" data-v="" aria-pressed="true" onclick="cjbOneListPl('')">전체</button><button type="button" data-v="office" aria-pressed="false" onclick="cjbOneListPl('office')">오피스</button><button type="button" data-v="lg" aria-pressed="false" onclick="cjbOneListPl('lg')">물류</button></span>
+            <span class="cjb-seg" id="cjbOLPr" role="group" aria-label="출력"><button type="button" data-v="" aria-pressed="true" onclick="cjbOneListPr('')">출력할 것<b></b></button><button type="button" data-v="done" aria-pressed="false" onclick="cjbOneListPr('done')">✅ 출력 완료<b></b></button><button type="button" data-v="all" aria-pressed="false" onclick="cjbOneListPr('all')">전체</button></span>
+            <button type="button" class="cjb-btn pri" onclick="cjbPrintPick('#cjbOLTbl','cjbOLOut')">🖨 선택한 것 출력하기</button>
             <button type="button" class="cjb-btn" onclick="cjbSeeAll('single')">전부 보기</button></div>
+          <div class="cjb-out" id="cjbOLOut"></div>
           <div class="cjb-tbl-wrap" id="cjbOLWrap" hidden><table class="cjb-tbl" id="cjbOLTbl"></table></div>
         </div>
       </div>
@@ -15229,12 +15237,28 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
         <!-- 파일 접수 내역 — 늘 떠 있음, 실시간, 올린 파일(묶음)마다 [출력 전 모두 출력] (2026-12-03 사장님 "파일접수는 접수해놓으면 내가 뽑을 수 있게") -->
         <div class="cjb-live" id="cjbFileLive">
           <div class="cjb-row" style="margin-top:16px;align-items:center"><b style="font-size:14px">파일 접수 내역</b> <span class="cjb-sum" id="cjbFLMeta">불러오는 중…</span>
-            <span class="cjb-seg" id="cjbFLPl" role="group" aria-label="접수한 곳" style="margin-left:auto"><button type="button" data-v="" aria-pressed="true" onclick="cjbOneListPl('',  'file')">전체</button><button type="button" data-v="office" aria-pressed="false" onclick="cjbOneListPl('office','file')">오피스</button><button type="button" data-v="lg" aria-pressed="false" onclick="cjbOneListPl('lg','file')">물류</button></span>
-            <button type="button" class="cjb-btn pri" onclick="cjbPrintIds([...document.querySelectorAll('#cjbFLTbl .cjb-fpck:checked')].map(c=>c.value),'cjbFLOut')">🖨 고른 것 출력</button>
+            <span class="cjb-seg" id="cjbFLPl" role="group" aria-label="출력할 곳" style="margin-left:auto"><button type="button" data-v="" aria-pressed="true" onclick="cjbOneListPl('',  'file')">전체</button><button type="button" data-v="office" aria-pressed="false" onclick="cjbOneListPl('office','file')">오피스</button><button type="button" data-v="lg" aria-pressed="false" onclick="cjbOneListPl('lg','file')">물류</button></span>
+            <span class="cjb-seg" id="cjbFLPr" role="group" aria-label="출력"><button type="button" data-v="" aria-pressed="true" onclick="cjbOneListPr('','file')">출력할 것<b></b></button><button type="button" data-v="done" aria-pressed="false" onclick="cjbOneListPr('done','file')">✅ 출력 완료<b></b></button><button type="button" data-v="all" aria-pressed="false" onclick="cjbOneListPr('all','file')">전체</button></span>
+            <button type="button" class="cjb-btn pri" onclick="cjbPrintPick('#cjbFLTbl','cjbFLOut')">🖨 선택한 것 출력하기</button>
             <button type="button" class="cjb-btn" onclick="cjbSeeAll('file')">전부 보기</button></div>
           <div class="cjb-out" id="cjbFLOut"></div>
           <div class="cjb-tbl-wrap" id="cjbFLWrap" hidden><table class="cjb-tbl" id="cjbFLTbl"></table></div>
         </div>
+      </div>
+
+      <!-- 회수 (2026-12-04 사장님 "회수는 따로 탭을 빼줘 · 회수가 잘 되었는지 모니터링 · 자동수거 추가 요청 버튼 · 사고접수건도 여기탭에 같이") — cjbRetMon.
+           반품 회수 접수(직원 · CS에이전트 자동수거 모두) 최근 30일 + 사고접수 건. 2영업일 넘게 집화가 없거나 미집하 · 취소면 빨강 → [🔁 자동수거 다시 요청](함수 cj rebook) -->
+      <div class="cjb-pane" id="cjbPaneRet" role="tabpanel" hidden>
+        <div class="cjb-row" style="align-items:center"><b style="font-size:14px">반품 회수 · 자동수거</b> <span class="cjb-sum" id="cjrMeta">불러오는 중…</span>
+          <span class="cjb-seg" id="cjrF" role="group" aria-label="거르기" style="margin-left:auto"></span>
+          <button type="button" class="cjb-btn" onclick="cjbRetMon()" title="다시 불러오기">↻</button></div>
+        <p class="cjb-note">기사님이 가져가면(집화) <b>수거됨</b>, 물류에 도착하면 <b>물류 도착</b>. 접수하고 <b>2영업일</b> 넘게 집화가 없거나 미집하 · 취소가 찍히면 <b style="color:#b91c1c">수거 안 됨</b> — [🔁 자동수거 다시 요청]을 누르면 같은 정보로 대한통운에 한 번 더 접수해요. 단계는 30분마다 대한통운에서 가져와요.</p>
+        <div class="cjb-out" id="cjrOut"></div>
+        <div class="cjb-tbl-wrap" id="cjrWrap" hidden><table class="cjb-tbl" id="cjrTbl"></table></div>
+        <div class="cjb-row" style="margin-top:20px;align-items:center"><b style="font-size:14px">🚨 사고접수 건</b> <span class="cjb-sum" id="cjrAcMeta"></span></div>
+        <p class="cjb-note">분실 · 재배송 · 이중 배송 건. 처음 택배가 나중에 도착하면(이중 배송) 회수 접수가 필요해요 — 회수 접수가 있으면 그 진행을 같이 보여 줘요. 고객 정보는 사무실 인터넷에서만 보여요.</p>
+        <div class="cjb-out" id="cjrAcOut"></div>
+        <div class="cjb-tbl-wrap" id="cjrAcWrap" hidden><table class="cjb-tbl" id="cjrAcTbl"></table></div>
       </div>
 
       <!-- 접수 내역 -->
@@ -20161,7 +20185,7 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
     }catch(e){ if(msg) msg.textContent=(e && e.message) || String(e); }
   }
   function cjbTab(t){
-    const map={one:'One',file:'File',list:'List',set:'Set'};
+    const map={one:'One',file:'File',list:'List',ret:'Ret',set:'Set'};
     Object.entries(map).forEach(([k,v])=>{
       const on=k===t, b=document.getElementById('cjbTab'+v), p=document.getElementById('cjbPane'+v);
       if(b){ b.setAttribute('aria-selected',String(on)); b.tabIndex=on ? 0 : -1; }
@@ -20172,6 +20196,7 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
     if(t==='one') cjbOneList();
     if(t==='file') cjbOneList('file');
     if(t==='set') cjbPrintPreview();
+    if(t==='ret') cjbRetMon();
   }
   function cjbSetFrt(id,v){ const g=document.getElementById(id); if(!g) return; g.dataset.v=v==='02' ? '02' : '03'; g.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===g.dataset.v))); }
   const _cjbFrtOf=id=>document.getElementById(id)?.dataset.v==='02' ? '02' : '03';
@@ -20705,6 +20730,26 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
 
   // ---- 접수 내역 ----
   const CJB_ST={booked:['접수','ok'],failed:['실패','bad'],cancelled:['취소됨','gray'],unknown:['확인 필요','wait']};
+  // 12-04 사장님 "담당은 cs에이전트, 등록한 직원명 뜨게" — 에이전트 · 자동 접수는 'CS에이전트', 사람은 이름
+  const _cjbWho=r=>{ const b=String((r && r.created_by)||'').trim(); return !b || /에이전트|클로드|claude|CS\s*자동/i.test(b) ? 'CS에이전트' : b; };
+  const _cjbMD=t=>{ const d=new Date(t); if(!t || isNaN(d)) return ''; const k=new Date(d.getTime()+9*3600e3); return `${k.getUTCMonth()+1}/${k.getUTCDate()} ${String(k.getUTCHours()).padStart(2,'0')}:${String(k.getUTCMinutes()).padStart(2,'0')}`; };
+  const _cjbLive=r=>r.status==='booked' || r.status==='unknown';
+  // 12-04 사장님 "뽑힌건 출력완료 하고 출력시간 작게 적어줘 · 재출력 기능도" — 출력 칸 · 출력/재출력 단추 · 고르기 칸 (data-p = 이미 출력함)
+  const _cjbPrtTag=r=>r.print_count ? ` <span class="cjb-st ok">출력 완료</span> <small class="cjb-pt">${_cjbEsc(_cjbMD(r.printed_at))}${r.print_count>1 ? ` · ${Number(r.print_count)}번` : ''}</small>` : (r.invc_no && _cjbLive(r) ? ' <span class="cjb-st wait">출력 전</span>' : '');
+  const _cjbPrtBtn=(r,out,after)=>!(r.invc_no && _cjbLive(r)) ? '' : r.print_count
+    ? `<button type="button" class="kko-trk-btn" title="이미 출력한 운송장을 한 번 더" onclick="if(confirm('이미 출력한 운송장이에요 (${_cjbEsc(_cjbMD(r.printed_at))}). 다시 출력할까요?'))cjbPrintIds([${Number(r.id)}],'${out}')">재출력</button>`
+    : `<button type="button" class="kko-trk-btn" onclick="cjbPrintIds([${Number(r.id)}],'${out}')">출력</button>`;
+  const _cjbPck=(r,cls)=>r.invc_no && _cjbLive(r) ? `<input type="checkbox" class="${cls||'cjb-ppk'}" value="${Number(r.id)}" data-p="${r.print_count ? 1 : 0}" aria-label="출력 고르기">` : '';
+  // [🖨 선택한 것 출력하기] — 표 안 체크한 줄. 이미 출력한 줄이 섞이면 다시 출력할지 한 번 물음
+  function cjbPrintPick(sel,outId){
+    const cs=[...document.querySelectorAll(sel+' input[type=checkbox][value]:checked')];
+    if(!cs.length){ const o=document.getElementById(outId); if(o) o.innerHTML='<div class="cjb-msg err">출력할 줄을 먼저 체크해 주세요</div>'; return; }
+    const again=cs.filter(c=>c.dataset.p==='1').length;
+    if(again && !confirm(`고른 ${cs.length}건 중 ${again}건은 이미 출력했어요. 같이 다시 출력할까요?`)) return;
+    cjbPrintIds(cs.map(c=>Number(c.value)),outId);
+  }
+  function cjbOneListPr(v,kind){ const pre=kind==='file' ? 'cjbFL' : 'cjbOL'; _cjb[kind==='file' ? 'flpr' : 'olpr']=v; document.querySelectorAll('#'+pre+'Pr button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===v))); cjbOneList(kind); }
+  const _cjbAllBox=sel=>`<input type="checkbox" aria-label="모두 고르기" onchange="document.querySelectorAll('${sel} input[type=checkbox][value]').forEach(c=>c.checked=this.checked)">`;
   async function cjbList(keepMsg){
     const out=document.getElementById('cjbLOut'), wrap=document.getElementById('cjbLWrap'), tbl=document.getElementById('cjbLTbl');
     if(keepMsg!==true) out.innerHTML='<div class="cjb-msg">불러오는 중…</div>';
@@ -20722,16 +20767,16 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
       tbl.innerHTML=`<thead><tr><th class="ck"><input type="checkbox" aria-label="출력할 운송장 모두 고르기" onchange="document.querySelectorAll('#cjbLTbl .cjb-pck').forEach(c=>c.checked=this.checked)"></th><th>접수 시각</th><th>구분</th><th>받는 분</th><th>전화</th><th>상품</th><th>주문번호</th><th>운송장</th><th>상태</th><th>담당</th><th></th></tr></thead><tbody>`
         + rows.map(r=>{
           const st=CJB_ST[r.status]||[r.status,''];
-          const kind=`${r.place==='lg' ? '물류' : '오피스'} · ${r.rcpt_dv==='02' ? '반품 회수' : '발송'} · ${r.kind==='file' ? '파일' : '건별'} · ${r.prt_st==='02' ? '자체 출력' : 'CJ 출력'}`;
+          const kind=`${r.rcpt_dv==='02' ? '반품 회수' : '발송'} · ${r.kind==='file' ? '파일' : '건별'} · ${r.prt_st==='02' ? '자체 출력' : 'CJ 출력'}`;
           const retInfo=r.rcpt_dv==='02' && (r.reason || r.ori_invc_no) ? `<br><small style="color:var(--text-3)">${r.reason ? '사유 '+_cjbEsc(r.reason) : ''}${r.reason && r.ori_invc_no ? ' · ' : ''}${r.ori_invc_no ? '원 송장 '+_cjbEsc(r.ori_invc_no) : ''}</small>` : '';
-          const btns=(canPrint(r) ? `<button type="button" class="kko-trk-btn" onclick="cjbPrintIds([${Number(r.id)}],'cjbLOut')">출력</button>` : '')
+          const btns=_cjbPrtBtn(r,'cjbLOut')
             + (r.invc_no ? `<button type="button" class="kko-trk-btn" aria-expanded="false" onclick="cjbTrk(this,'${_cjbEsc(r.invc_no)}')">단계</button>` : '')
             // 자체 출력으로 접수한 건은 CJ 가 취소를 안 받는다 (가이드 1.4.8.2 — 안 보내면 운임에서 빠짐)
             + ((r.status==='booked' || r.status==='unknown') && r.prt_st!=='02' ? `<button type="button" class="kko-trk-btn" onclick="cjbCancel(${Number(r.id)},this)">취소</button>` : '');
-          return `<tr data-id="${Number(r.id)}"><td class="ck">${canPrint(r) ? `<input type="checkbox" class="cjb-pck" value="${Number(r.id)}" aria-label="출력 고르기">` : ''}</td><td class="n">${md(r.created_at)}${r.env==='dev' ? ' <span class="cjb-st dev">시험</span>' : ''}</td><td>${_cjbEsc(kind)}${retInfo}</td><td>${_cjbEsc(r.rcvr_nm)}</td><td class="n">${_cjbEsc(r.rcvr_tel)}</td>`
+          return `<tr data-id="${Number(r.id)}"><td class="ck">${_cjbPck(r,'cjb-pck')}</td><td class="n">${md(r.created_at)}${r.env==='dev' ? ' <span class="cjb-st dev">시험</span>' : ''}</td><td>${_cjbEsc(kind)}${retInfo}</td><td>${_cjbEsc(r.rcvr_nm)}</td><td class="n">${_cjbEsc(r.rcvr_tel)}</td>`
             + `<td class="w">${_cjbEsc(r.gds_nm)}</td><td>${_cjbEsc(r.cust_use_no)}</td><td class="n">${r.invc_no ? _cjbEsc(r.invc_no) : '<span style="color:var(--text-3)">출력 때</span>'}</td>`
-            + `<td class="w"><span class="cjb-st ${st[1]}" title="${_cjbEsc(r.result_detail)}">${_cjbEsc(st[0])}</span>${r.trk_name ? ` <span class="cjb-st ${r.trk_code==='91' ? 'ok' : ''}" title="CJ 최근 단계 (30분마다 CJ 에서 가져옴)">${_cjbEsc(r.trk_name)} ${_cjbEsc(md(r.trk_at))}</span>` : ''}${r.print_count ? ` <span class="cjb-st gray" title="마지막 출력 ${_cjbEsc(md(r.printed_at))}">출력 ${Number(r.print_count)}</span>` : ''}${r.status==='failed' && r.result_detail ? ` <small>${_cjbEsc(r.result_detail)}</small>` : ''}</td>`
-            + `<td>${_cjbEsc(r.created_by)}</td><td style="white-space:nowrap">${btns}</td></tr>`;
+            + `<td class="w"><span class="cjb-st ${st[1]}" title="${_cjbEsc(r.result_detail)}">${_cjbEsc(st[0])}</span>${r.trk_name ? ` <span class="cjb-st ${r.trk_code==='91' ? 'ok' : ''}" title="CJ 최근 단계 (30분마다 CJ 에서 가져옴)">${_cjbEsc(r.trk_name)} ${_cjbEsc(md(r.trk_at))}</span>` : ''}${_cjbPrtTag(r)}${r.status==='failed' && r.result_detail ? ` <small>${_cjbEsc(r.result_detail)}</small>` : ''}</td>`
+            + `<td>${_cjbEsc(_cjbWho(r))}</td><td style="white-space:nowrap">${btns}</td></tr>`;
         }).join('') + `</tbody>`;
     }catch(e){ out.innerHTML=`<div class="cjb-msg err">${_cjbEsc((e && e.message) || String(e))}</div>`; wrap.hidden=true; }
   }
@@ -20769,7 +20814,7 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
     const kst=t=>{ const d=new Date(t); return isNaN(d) ? '' : new Date(d.getTime()+9*3600e3).toISOString().slice(0,16).replace('T',' '); };
     const stNm=Object.fromEntries(CJB_STG);
     const head=['접수 시각','서버','구분','출력','받는분','받는분전화번호','받는분주소','상품명','박스수량','고객주문번호','운송장번호','원 운송장번호','반품 사유','접수 상태','단계','최근 단계','단계 시각','출력 횟수','담당'];
-    const aoa=[head].concat(rows.map(r=>[kst(r.created_at),r.env==='prod' ? '운영' : '시험',r.rcpt_dv==='02' ? '반품 회수' : '발송',r.prt_st==='02' ? '자체 출력' : 'CJ 출력',r.rcvr_nm||'',r.rcvr_tel||'',r.rcvr_addr||'',r.gds_nm||'',r.box_qty||'',r.cust_use_no||'',r.invc_no||'',r.ori_invc_no||'',r.reason||'',(CJB_ST[r.status]||[r.status])[0],stNm[_cjbStgOf(r)]||'',r.trk_name||'',kst(r.trk_at),r.print_count||0,r.created_by||'']));
+    const aoa=[head].concat(rows.map(r=>[kst(r.created_at),r.env==='prod' ? '운영' : '시험',r.rcpt_dv==='02' ? '반품 회수' : '발송',r.prt_st==='02' ? '자체 출력' : 'CJ 출력',r.rcvr_nm||'',r.rcvr_tel||'',r.rcvr_addr||'',r.gds_nm||'',r.box_qty||'',r.cust_use_no||'',r.invc_no||'',r.ori_invc_no||'',r.reason||'',(CJB_ST[r.status]||[r.status])[0],stNm[_cjbStgOf(r)]||'',r.trk_name||'',kst(r.trk_at),r.print_count||0,_cjbWho(r)]));
     const ws=XLSX.utils.aoa_to_sheet(aoa);
     ws['!cols']=head.map(h=>({wch:/주소/.test(h) ? 40 : /상품/.test(h) ? 28 : 14}));
     const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'택배 접수 내역');
@@ -20809,24 +20854,29 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
       const now=new Date();
       const j=await _cjbCall({action:'list',limit:L.lim,kind,place:_cjb[L.pl]||'',from:_cjbYmd(new Date(now.getTime()-29*864e5)),to:_cjbYmd(now)});
       if(!j.ok) throw new Error(j.error||'못 불러왔어요');
-      const rows=(j.rows||[]).filter(r=>j.env!=='prod' || r.env==='prod');   // 운영이면 예전 시험 서버 건(11-23~)은 안 보임 (12-03)
+      // 12-04 사장님 "이미 출력된건 출력완료로 넘겨줘" — 처음은 출력할 것만, 출력한 줄은 [✅ 출력 완료]로
+      const all=(j.rows||[]).filter(r=>j.env!=='prod' || r.env==='prod'), pr=_cjb[kind==='file' ? 'flpr' : 'olpr']||'';
+      // 12-04 사장님 "건별접수에는 미출력건만 살려두는거야" — 출력할 것 = 운송장 있고 살아 있고 아직 안 뽑은 줄만 (반품 회수는 회수 탭)
+      const todo=r=>!!r.invc_no && _cjbLive(r) && !r.print_count, nDone=all.filter(r=>r.print_count>0).length, nTodo=all.filter(todo).length;
+      document.querySelectorAll('#'+L.pre+'Pr button').forEach(b=>{ const x=b.querySelector('b'); if(x) x.textContent=b.dataset.v==='done' ? ' '+nDone : b.dataset.v==='' ? ' '+nTodo : ''; });
+      const rows=all.filter(r=>pr==='all' || (pr==='done' ? r.print_count>0 : todo(r)));   // 운영이면 예전 시험 서버 건(11-23~)은 안 보임 (12-03)
       const md=t=>{ const d=new Date(t); if(isNaN(d)) return ''; const k=new Date(d.getTime()+9*3600e3); return `${k.getUTCMonth()+1}/${k.getUTCDate()} ${String(k.getUTCHours()).padStart(2,'0')}:${String(k.getUTCMinutes()).padStart(2,'0')}`; };
       const k=new Date(now.getTime()+9*3600e3);
-      if(meta) meta.textContent=`최근 30일 ${rows.length}건${rows.length>=L.lim ? `(최근 ${L.lim}건)` : ''} · 출력 전 ${rows.filter(r=>r.invc_no && !r.print_count && (r.status==='booked' || r.status==='unknown')).length} · ${String(k.getUTCHours()).padStart(2,'0')}:${String(k.getUTCMinutes()).padStart(2,'0')} 기준 실시간`;
+      if(meta) meta.textContent=`최근 30일 ${all.length}건${all.length>=L.lim ? `(최근 ${L.lim}건)` : ''} · 출력 전 ${all.filter(r=>r.invc_no && !r.print_count && (r.status==='booked' || r.status==='unknown')).length} · ${String(k.getUTCHours()).padStart(2,'0')}:${String(k.getUTCMinutes()).padStart(2,'0')} 기준 실시간`;
       wrap.hidden=!rows.length;
-      if(!rows.length){ if(meta) meta.textContent+=` — 아직 ${kind==='file' ? '파일' : '건별'} 접수가 없어요`; tbl.innerHTML=''; return; }
+      if(!rows.length){ if(meta) meta.textContent+=all.length ? (pr==='done' ? ' — 출력한 줄이 아직 없어요' : ' — 출력할 것이 없어요 (모두 출력 완료)') : ` — 아직 ${kind==='file' ? '파일' : '건별'} 접수가 없어요`; tbl.innerHTML=''; return; }
       if(kind==='file'){ _cjbFileLivePaint(tbl,rows,md); return; }
-      tbl.innerHTML=`<thead><tr><th>접수 시각</th><th>곳</th><th>구분</th><th>받는 분</th><th>상품</th><th>운송장</th><th>상태</th><th>담당</th><th></th></tr></thead><tbody>`
+      tbl.innerHTML=`<thead><tr><th class="ck">${_cjbAllBox('#cjbOLTbl')}</th><th>접수 시각</th><th>구분</th><th>받는 분</th><th>상품</th><th>운송장</th><th>상태</th><th>담당</th><th></th></tr></thead><tbody>`
         + rows.map(r=>{
           const st=CJB_ST[r.status]||[r.status,''];
-          const live=r.status==='booked' || r.status==='unknown';
-          const btns=(r.invc_no && live ? `<button type="button" class="kko-trk-btn" onclick="cjbPrintIds([${Number(r.id)}],'cjbOneOut')">출력</button>` : '')
+          const live=_cjbLive(r);
+          const btns=_cjbPrtBtn(r,'cjbOLOut')
             + (r.invc_no ? `<button type="button" class="kko-trk-btn" aria-expanded="false" onclick="cjbTrk(this,'${_cjbEsc(r.invc_no)}')">단계</button>` : '')
             + (live && r.prt_st!=='02' ? `<button type="button" class="kko-trk-btn" onclick="cjbCancel(${Number(r.id)},this).then(cjbOneList)">취소</button>` : '');
-          return `<tr><td class="n">${md(r.created_at)}${r.env==='dev' ? ' <span class="cjb-st dev">시험</span>' : ''}</td><td>${r.place==='lg' ? '물류' : '오피스'}</td><td>${r.rcpt_dv==='02' ? '반품 회수' : '발송'}</td><td>${_cjbEsc(r.rcvr_nm)}</td><td class="w">${_cjbEsc(r.gds_nm)}</td>`
+          return `<tr><td class="ck">${_cjbPck(r)}</td><td class="n">${md(r.created_at)}${r.env==='dev' ? ' <span class="cjb-st dev">시험</span>' : ''}</td><td>${r.rcpt_dv==='02' ? '반품 회수' : '발송'}</td><td>${_cjbEsc(r.rcvr_nm)}</td><td class="w">${_cjbEsc(r.gds_nm)}</td>`
             + `<td class="n">${r.invc_no ? _cjbEsc(r.invc_no) : '<span style="color:var(--text-3)">출력 때</span>'}</td>`
-            + `<td class="w"><span class="cjb-st ${st[1]}" title="${_cjbEsc(r.result_detail)}">${_cjbEsc(st[0])}</span>${r.trk_name ? ` <span class="cjb-st ${r.trk_code==='91' ? 'ok' : ''}">${_cjbEsc(r.trk_name)}</span>` : ''}${r.print_count ? ` <span class="cjb-st gray">출력 ${Number(r.print_count)}</span>` : (r.invc_no && live ? ' <span class="cjb-st wait">출력 전</span>' : '')}</td>`
-            + `<td>${_cjbEsc(r.created_by)}</td><td style="white-space:nowrap">${btns}</td></tr>`;
+            + `<td class="w"><span class="cjb-st ${st[1]}" title="${_cjbEsc(r.result_detail)}">${_cjbEsc(st[0])}</span>${r.trk_name ? ` <span class="cjb-st ${r.trk_code==='91' ? 'ok' : ''}">${_cjbEsc(r.trk_name)}</span>` : ''}${_cjbPrtTag(r)}</td>`
+            + `<td>${_cjbEsc(_cjbWho(r))}</td><td style="white-space:nowrap">${btns}</td></tr>`;
         }).join('') + '</tbody>';
     }catch(e){ if(meta) meta.textContent=(e && e.message) || String(e); }
     finally{ _cjbOLBusyK[kind]=false; }
@@ -20843,36 +20893,133 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
     const WD='일월화수목금토', dayOf=t=>{ const k=new Date(new Date(t).getTime()+9*3600e3); return `${k.getUTCMonth()+1}월 ${k.getUTCDate()}일 (${WD[k.getUTCDay()]})`; };
     const hm=t=>{ const k=new Date(new Date(t).getTime()+9*3600e3); return `${String(k.getUTCHours()).padStart(2,'0')}:${String(k.getUTCMinutes()).padStart(2,'0')}`; };
     let lastDay='';
-    tbl.innerHTML=`<thead><tr><th class="ck"></th><th>접수 시각</th><th>곳</th><th>받는 분</th><th>상품</th><th>운송장</th><th>상태</th><th>담당</th><th></th></tr></thead><tbody>`
+    tbl.innerHTML=`<thead><tr><th class="ck">${_cjbAllBox('#cjbFLTbl')}</th><th>접수 시각</th><th>받는 분</th><th>상품</th><th>운송장</th><th>상태</th><th>담당</th><th></th></tr></thead><tbody>`
       + groups.map(g=>{
         const first=g.rows[g.rows.length-1], day=dayOf(first.created_at);
-        const dayRow=day!==lastDay ? `<tr class="cjb-day"><td colspan="9">${_cjbEsc(day)} · ${groups.filter(x=>dayOf(x.rows[x.rows.length-1].created_at)===day).length}묶음</td></tr>` : '';
+        const dayRow=day!==lastDay ? `<tr class="cjb-day"><td colspan="8">${_cjbEsc(day)} · ${groups.filter(x=>dayOf(x.rows[x.rows.length-1].created_at)===day).length}묶음</td></tr>` : '';
         lastDay=day;
-        const who=[...new Set(g.rows.map(r=>r.created_by).filter(Boolean))].join(', ') || '모름', fname=(g.rows.find(r=>r.file_name)||{}).file_name || '';
+        const who=[...new Set(g.rows.map(_cjbWho))].join(', '), fname=(g.rows.find(r=>r.file_name)||{}).file_name || '';
         const ids=g.rows.filter(canP).map(r=>Number(r.id)), todo=g.rows.filter(r=>canP(r) && !r.print_count).map(r=>Number(r.id));
         const fail=g.rows.filter(r=>r.status==='failed').length, open=!!_cjb.flOpen[g.k];
-        const head=`<tr class="cjb-grp"><td class="ck"></td><td colspan="8"><button type="button" class="kko-trk-btn" aria-expanded="${open}" onclick="_cjb.flOpen['${_cjbEsc(g.k)}']=!_cjb.flOpen['${_cjbEsc(g.k)}'];cjbOneList('file')">${open ? '접기' : '펼치기'}</button> `
-          + `<b>${hm(first.created_at)}</b> 등록 <b>${_cjbEsc(who)}</b>${fname ? ` · 📄 ${_cjbEsc(fname)}` : ''} · ${first.place==='lg' ? '물류' : '오피스'} · <b>${g.rows.length}건</b>${todo.length ? ` · <span class="cjb-st wait">출력 전 ${todo.length}</span>` : ' · <span class="cjb-st gray">모두 출력함</span>'}${fail ? ` · <span class="cjb-st bad">실패 ${fail}</span>` : ''}${first.env==='dev' ? ' <span class="cjb-st dev">시험</span>' : ''} `
+        const head=`<tr class="cjb-grp"><td class="ck">${ids.length && open ? `<input type="checkbox" aria-label="이 묶음 모두 고르기" onchange="this.closest('tr').parentNode.querySelectorAll('tr[data-g=&quot;${_cjbEsc(g.k)}&quot;] input[type=checkbox][value]').forEach(c=>c.checked=this.checked)">` : ''}</td><td colspan="7"><button type="button" class="kko-trk-btn" aria-expanded="${open}" onclick="_cjb.flOpen['${_cjbEsc(g.k)}']=!_cjb.flOpen['${_cjbEsc(g.k)}'];cjbOneList('file')">${open ? '접기' : '펼치기'}</button> `
+          + `<b>${hm(first.created_at)}</b> 등록 <b>${_cjbEsc(who)}</b>${fname ? ` · 📄 ${_cjbEsc(fname)}` : ''} · <b>${g.rows.length}건</b>${todo.length ? ` · <span class="cjb-st wait">출력 전 ${todo.length}</span>` : ' · <span class="cjb-st gray">모두 출력함</span>'}${fail ? ` · <span class="cjb-st bad">실패 ${fail}</span>` : ''}${first.env==='dev' ? ' <span class="cjb-st dev">시험</span>' : ''} `
           + (todo.length ? `<button type="button" class="cjb-btn pri sm" onclick="cjbPrintIds([${todo.join(',')}],'cjbFLOut')">🖨 출력 전 ${todo.length}건 모두 출력</button> ` : '')
           + (ids.length ? `<button type="button" class="cjb-btn sm" onclick="if(confirm('이 묶음 ${ids.length}건을 모두 다시 출력할까요?'))cjbPrintIds([${ids.join(',')}],'cjbFLOut')">묶음 전부 다시 출력</button>` : '')
           + `</td></tr>`;
         if(!open) return dayRow + head;
         return dayRow + head + g.rows.map(r=>{
           const st=CJB_ST[r.status]||[r.status,''];
-          const btns=(canP(r) ? `<button type="button" class="kko-trk-btn" onclick="cjbPrintIds([${Number(r.id)}],'cjbFLOut')">출력</button>` : '')
+          const btns=_cjbPrtBtn(r,'cjbFLOut')
             + (r.invc_no ? `<button type="button" class="kko-trk-btn" aria-expanded="false" onclick="cjbTrk(this,'${_cjbEsc(r.invc_no)}')">단계</button>` : '');
-          return `<tr><td class="ck">${canP(r) ? `<input type="checkbox" class="cjb-fpck" value="${Number(r.id)}" aria-label="출력 고르기">` : ''}</td><td class="n">${md(r.created_at)}</td><td>${r.place==='lg' ? '물류' : '오피스'}</td><td>${_cjbEsc(r.rcvr_nm)}</td><td class="w">${_cjbEsc(r.gds_nm)}</td>`
+          return `<tr data-g="${_cjbEsc(g.k)}"><td class="ck">${_cjbPck(r,'cjb-fpck')}</td><td class="n">${md(r.created_at)}</td><td>${_cjbEsc(r.rcvr_nm)}</td><td class="w">${_cjbEsc(r.gds_nm)}</td>`
             + `<td class="n">${r.invc_no ? _cjbEsc(r.invc_no) : ''}</td>`
-            + `<td class="w"><span class="cjb-st ${st[1]}" title="${_cjbEsc(r.result_detail)}">${_cjbEsc(st[0])}</span>${r.status==='failed' && r.result_detail ? ` <small>${_cjbEsc(r.result_detail)}</small>` : ''}${r.trk_name ? ` <span class="cjb-st ${r.trk_code==='91' ? 'ok' : ''}">${_cjbEsc(r.trk_name)}</span>` : ''}${r.print_count ? ` <span class="cjb-st gray">출력 ${Number(r.print_count)}</span>` : (canP(r) ? ' <span class="cjb-st wait">출력 전</span>' : '')}</td>`
-            + `<td>${_cjbEsc(r.created_by)}</td><td style="white-space:nowrap">${btns}</td></tr>`;
+            + `<td class="w"><span class="cjb-st ${st[1]}" title="${_cjbEsc(r.result_detail)}">${_cjbEsc(st[0])}</span>${r.status==='failed' && r.result_detail ? ` <small>${_cjbEsc(r.result_detail)}</small>` : ''}${r.trk_name ? ` <span class="cjb-st ${r.trk_code==='91' ? 'ok' : ''}">${_cjbEsc(r.trk_name)}</span>` : ''}${_cjbPrtTag(r)}</td>`
+            + `<td>${_cjbEsc(_cjbWho(r))}</td><td style="white-space:nowrap">${btns}</td></tr>`;
         }).join('');
       }).join('') + '</tbody>';
   }
   function cjbListDv(v){ _cjb.ldv=v; document.querySelectorAll('#cjbLDv button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===v))); cjbList(); }
-  function cjbPrintSel(){
-    const ids=[...document.querySelectorAll('#cjbLTbl .cjb-pck:checked')].map(c=>Number(c.value));
-    cjbPrintIds(ids,'cjbLOut');
+  function cjbPrintSel(){ cjbPrintPick('#cjbLTbl','cjbLOut'); }
+
+  // ---- 회수 탭 (2026-12-04 사장님 "회수는 따로 탭 · 잘 되었는지 모니터링 · 자동수거 추가 요청 버튼 · 사고접수건도 같이 꼭") ----
+  // 반품 회수 접수(rcpt_dv 02) 최근 30일 + accident.js 사고접수 건. 상태 판정 _cjrState, 다시 요청 = 함수 cj rebook(새 줄 batch_id 'rebook:<id>')
+  const _cjrBiz=(from,to)=>{ let n=0; const d=new Date(from); d.setHours(0,0,0,0); const end=new Date(to); end.setHours(0,0,0,0); while(d<end){ d.setDate(d.getDate()+1); const w=d.getDay(); if(w!==0 && w!==6) n++; } return n; };
+  function _cjrState(r,kids){
+    const kid=kids.get(r.id);
+    if(kid) return {k:'re',t:`다시 요청함 → #${kid.id}`,c:'gray'};
+    if(r.status==='failed') return {k:'bad',t:'접수 실패 · 다시 요청 필요',c:'bad',re:true};
+    if(r.status==='cancelled') return {k:'end',t:'취소됨',c:'gray'};
+    const nm=String(r.trk_name||'');
+    if(r.trk_code==='91') return {k:'done',t:'물류 도착',c:'ok'};
+    if(/미집|취소|철회|반송/.test(nm)) return {k:'bad',t:`수거 안 됨 (${nm}) · 다시 요청 필요`,c:'bad',re:true};
+    if(r.trk_code) return {k:'move',t:`수거됨 · ${nm||'이동 중'}`,c:''};
+    const b=_cjrBiz(r.created_at,new Date());
+    if(b>=2) return {k:'bad',t:`수거 안 됨 · ${b}영업일째 집화 없음 · 다시 요청 필요`,c:'bad',re:true};
+    return {k:'wait',t:`수거 기다림 · ${b ? b+'영업일째' : '오늘 접수'}`,c:'wait'};
   }
+  const CJR_F=[['','전체'],['bad','⚠ 수거 안 됨'],['wait','수거 기다림'],['move','수거됨 · 이동 중'],['done','물류 도착'],['re','다시 요청함']];
+  async function cjbRetMon(){
+    await cjbInit();
+    const out=document.getElementById('cjrOut'), meta=document.getElementById('cjrMeta'), wrap=document.getElementById('cjrWrap'), tbl=document.getElementById('cjrTbl');
+    if(!out) return;
+    if(!_cjb.retRows) out.innerHTML='<div class="cjb-msg">불러오는 중…</div>';
+    try{
+      const now=new Date();
+      const j=await _cjbCall({action:'list',limit:1000,dv:'02',from:_cjbYmd(new Date(now.getTime()-44*864e5)),to:_cjbYmd(now)});
+      if(!j.ok) throw new Error(j.error||'못 불러왔어요');
+      const rows=(j.rows||[]).filter(r=>j.env!=='prod' || r.env==='prod');
+      _cjb.retRows=rows;
+      const kids=new Map(); rows.forEach(r=>{ const m=/^rebook:(\d+)$/.exec(r.batch_id||''); if(m && _cjbLive(r)) kids.set(Number(m[1]),r); });
+      const reN=new Map(); rows.forEach(r=>{ const m=/^rebook:(\d+)$/.exec(r.batch_id||''); if(m) reN.set(r.id,m[1]); });
+      rows.forEach(r=>r._st=_cjrState(r,kids));
+      const cnt={}; rows.forEach(r=>cnt[r._st.k]=(cnt[r._st.k]||0)+1);
+      const f=_cjb.retF||'';
+      const fe=document.getElementById('cjrF');
+      if(fe) fe.innerHTML=CJR_F.map(([k,nm])=>`<button type="button" aria-pressed="${k===f}" onclick="_cjb.retF='${k}';cjbRetMon()">${nm} <b>${k ? (cnt[k]||0) : rows.length}</b></button>`).join('');
+      const tn=document.getElementById('cjrTabN'); if(tn){ tn.hidden=!cnt.bad; tn.textContent=cnt.bad||''; }
+      const vis=rows.filter(r=>!f || r._st.k===f).sort((a,b)=>(b._st.k==='bad')-(a._st.k==='bad') || b.id-a.id);
+      const k=new Date(now.getTime()+9*3600e3);
+      if(meta) meta.textContent=`최근 45일 ${rows.length}건 · 수거 안 됨 ${cnt.bad||0} · 수거 기다림 ${cnt.wait||0} · 물류 도착 ${cnt.done||0} · ${String(k.getUTCHours()).padStart(2,'0')}:${String(k.getUTCMinutes()).padStart(2,'0')} 기준`;
+      out.innerHTML=vis.length ? '' : '<div class="cjb-msg">해당하는 회수 접수가 없어요</div>';
+      wrap.hidden=!vis.length;
+      tbl.innerHTML=`<thead><tr><th>접수 시각</th><th>담당</th><th>고객</th><th>상품</th><th>사유 · 원 송장</th><th>회수 송장</th><th>진행</th><th></th></tr></thead><tbody>`
+        + vis.map(r=>{
+          const st=r._st, pre=reN.get(r.id);
+          const btns=(r.invc_no ? `<button type="button" class="kko-trk-btn" aria-expanded="false" onclick="cjbTrk(this,'${_cjbEsc(r.invc_no)}')">단계</button>` : '')
+            + (st.re ? `<button type="button" class="cjb-btn pri sm" onclick="cjbRebook(${Number(r.id)},this)">🔁 자동수거 다시 요청</button>` : '');
+          return `<tr class="${st.k==='bad' ? 'cjr-bad' : ''}"><td class="n">${_cjbEsc(_cjbMD(r.created_at))}${pre ? `<br><small class="cjb-pt">#${_cjbEsc(pre)} 다시 요청</small>` : ''}</td><td>${_cjbEsc(_cjbWho(r))}</td><td>${_cjbEsc(r.rcvr_nm)}</td><td class="w">${_cjbEsc(r.gds_nm)}</td>`
+            + `<td class="w">${_cjbEsc(r.reason||'')}${r.ori_invc_no ? `<br><small class="cjb-pt">원 송장 ${_cjbEsc(r.ori_invc_no)}</small>` : ''}</td><td class="n">${r.invc_no ? _cjbEsc(r.invc_no) : '<span style="color:var(--text-3)">집화 때</span>'}</td>`
+            + `<td class="w"><span class="cjb-st ${st.c}">${_cjbEsc(st.t)}</span>${r.trk_at ? ` <small class="cjb-pt">${_cjbEsc(_cjbMD(r.trk_at))}</small>` : ''}</td><td style="white-space:nowrap">${btns}</td></tr>`;
+        }).join('') + '</tbody>';
+    }catch(e){ out.innerHTML=`<div class="cjb-msg err">${_cjbEsc((e && e.message) || String(e))}</div>`; }
+    _cjrAcc();
+    if(!_cjb.retHooked){
+      _cjb.retHooked=true;
+      const re=()=>{ const p=document.getElementById('cjbPaneRet'); if(p && !p.hidden && p.getClientRects().length && document.visibilityState!=='hidden') cjbRetMon(); };
+      try{ if(window.OfficeLive) window.OfficeLive.on(['cj_bookings'],re); }catch(e){}
+      setInterval(re,60000);
+    }
+  }
+  async function cjbRebook(id,btn){
+    const r=(_cjb.retRows||[]).find(x=>x.id===id);
+    if(!confirm(`${r ? r.rcvr_nm+' · '+(r.gds_nm||'') : '이 회수'}\n같은 정보로 대한통운에 자동수거를 다시 요청할까요? (기사님께 새 회수 접수가 들어가요)`)) return;
+    if(btn) btn.disabled=true;
+    const out=document.getElementById('cjrOut');
+    try{
+      const j=await _cjbCall({action:'rebook',id,by:_cjbMe()});
+      if(out) out.innerHTML=`<div class="cjb-msg ${j.ok ? 'ok' : 'err'}">${j.ok ? '✅ ' : ''}${_cjbEsc(j.detail||j.error||'')}</div>`;
+    }catch(e){ if(out) out.innerHTML=`<div class="cjb-msg err">${_cjbEsc((e && e.message) || String(e))}</div>`; }
+    cjbRetMon();
+  }
+  // 사고접수 건 — accident.js 가 받은 것(프록시 /cs/accidents, 사무실 인터넷)에 회수 접수 진행을 붙임 (원 송장 · 주문번호로)
+  async function _cjrAcc(){
+    const meta=document.getElementById('cjrAcMeta'), out=document.getElementById('cjrAcOut'), wrap=document.getElementById('cjrAcWrap'), tbl=document.getElementById('cjrAcTbl');
+    if(!tbl) return;
+    try{ if(window.Accident && Date.now()-(Accident.state.at||0)>60000) await Accident.load(true); }catch(e){}
+    const S=window.Accident && Accident.state;
+    const rows=(S && S.d && S.d.rows) || [];
+    if(S && S.err){ out.innerHTML=`<div class="cjb-msg err">${_cjbEsc(S.err)}</div>`; }
+    else out.innerHTML=rows.length ? '' : `<div class="cjb-msg">${S && S.d ? '사고접수 건이 없어요' : '사고접수 건은 사무실 인터넷에서만 보여요'}</div>`;
+    wrap.hidden=!rows.length;
+    const rets=_cjb.retRows||[];
+    const findRet=a=>rets.filter(r=>(a.inv && r.ori_invc_no===String(a.inv).replace(/\D/g,'')) || (a.orderId && String(r.cust_use_no||'').includes(a.orderId))).sort((x,y)=>y.id-x.id)[0];
+    let need=0;
+    const list=rows.slice().sort((a,b)=>(!!b.double)-(!!a.double) || (b.at||0)-(a.at||0));
+    tbl.innerHTML=`<thead><tr><th>접수</th><th>브랜드</th><th>고객</th><th>주문번호</th><th>처음 택배 · 마지막 단계</th><th>처리</th><th>이중 배송 · 회수</th><th></th></tr></thead><tbody>`
+      + list.map(a=>{
+        const r=a.double ? findRet(a) : null;
+        let ret;
+        if(!a.double) ret='<span class="cjb-st gray">이중 배송 아님 · 지켜보는 중</span>';
+        else if(!r){ need++; ret='<span class="cjb-st bad">이중 배송 · 회수 접수 필요</span>'; }
+        else ret=`<span class="cjb-st ${r._st ? r._st.c : ''}">회수 ${_cjbEsc(r._st ? r._st.t : '')}</span> <small class="cjb-pt">#${Number(r.id)}</small>`;
+        const btn=a.double && !r && a.inv ? `<button type="button" class="cjb-btn pri sm" onclick="cjbRetFromWbl('${_cjbEsc(a.inv)}')">↩ 회수 접수</button>` : (r && r._st && r._st.re ? `<button type="button" class="cjb-btn pri sm" onclick="cjbRebook(${Number(r.id)},this)">🔁 자동수거 다시 요청</button>` : '');
+        return `<tr class="${a.double && (!r || (r._st && r._st.re)) ? 'cjr-bad' : ''}"><td class="n">${_cjbEsc(_cjbMD(a.at))}</td><td>${_cjbEsc(a.label||'')}</td><td>${_cjbEsc(a.nick||'')}</td><td class="n">${_cjbEsc(a.orderId||'-')}</td>`
+          + `<td class="w">${a.inv ? _cjbEsc(a.inv) : '-'}${a.last ? `<br><small class="cjb-pt">${_cjbEsc(a.last)}${a.lastAt ? ' · '+_cjbEsc(a.lastAt) : ''}</small>` : ''}</td>`
+          + `<td>${a.act==='재배송' ? '재배송' : (a.refund==='완료' ? '환불 완료' : '<span class="cjb-st bad">환불 필요</span>')}</td><td class="w">${ret}</td><td style="white-space:nowrap">${btn}</td></tr>`;
+      }).join('') + '</tbody>';
+    if(meta) meta.textContent=rows.length ? `${rows.length}건 · 이중 배송 ${rows.filter(a=>a.double).length} · 회수 접수 필요 ${need}` : '';
+  }
+  window.cjbRetMon=cjbRetMon; window.cjbRebook=cjbRebook;
 
   // ---- 운송장 출력 (2026-11-24 사장님 "오피스에서 바로 출력 가능하다면 기능 넣어주고. 우리가 설정 할 수 있게 해줘") ----
   // 자료 = 함수 cj labels (받는 분 전체 정보 + CJ 주소정제 분류코드), 설정 = cj_config.print (출력 설정 탭, 모든 PC 공통).
@@ -21172,7 +21319,7 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
   // CS 도구 (오른쪽 칸, 2026-11-24 사장님 "좌측은 채팅을 하고 우측에서 주문찾기,운송장조회,상세조회,건별접수,파일접수") —
   // 주문 찾기 · 운송장 조회 = 카카오톡 상담에 있던 찾기 칸(kkoFindForm · kkoLookMode), 상세 조회 = 택배 접수 내역, 건별 · 파일 접수 · ⚙ 출력 설정 = cjb
   function csTool(t, quiet){
-    const CS_TOOLS=['order','wbl','list','one','file','set'];
+    const CS_TOOLS=['order','wbl','list','one','file','ret','set'];
     if(!CS_TOOLS.includes(t)) t='order';
     if(!quiet && window.csIsMob && window.csIsMob() && window.csVTab && !document.getElementById('viewCs')?.classList.contains('cs-tool')) window.csVTab('tool');   // 휴대폰: 재배송 표 [CJ 접수] 등 → CS 도구 탭 (12-03)
     const find=t==='order' || t==='wbl';
