@@ -85,7 +85,11 @@ const MAX_SCHEDULE_DAYS = 75; // 토큰 만료(60일, 자동 연장) 너머로 �
 const STALE_PUBLISHING_MS = 15 * 60_000; // '올리는 중'이 이보다 오래 멈춰 있으면 실패로 돌린다(중복 게시 막으려고 자동 재시도는 안 함)
 const REEL_INLINE_BUDGET_MS = 95_000; // 게시 요청 하나가 릴스 처리를 기다리는 한도(요청 시작부터) — 엣지 함수 150초 안에 답하려고
 const REEL_TIMEOUT_MS = 20 * 60_000; // 인스타가 이보다 오래 영상을 처리 중이면 릴스만 실패로
-const REEL_LOCK_MS = 3 * 60_000; // 한 요청이 릴스를 마무리하는 동안 다른 요청(cron)은 손대지 않는다
+const REEL_LOCK_MS = 3 * 60_000;
+// 릴스가 올라가면 같은 영상을 스토리로도 자동 게시 (2026-12-04 사장님 "릴스 업로드하고 자동으로 스토리 공유까지").
+// 공식 API 로는 '릴스 공유 스티커'(눌러서 릴스로 가기)는 못 붙여서, 같은 영상을 스토리로 따로 올린다. 끄기 = 함수 env SNS_STORY=off
+const STORY_ON = (Deno.env.get('SNS_STORY') ?? 'on') !== 'off';
+const STORY_TIMEOUT_MS = 30 * 60_000; // 이보다 오래 처리 중이면 스토리만 실패로 // 한 요청이 릴스를 마무리하는 동안 다른 요청(cron)은 손대지 않는다
 
 // X(트위터) — 개발자 콘솔 앱 33626420(네이티브 앱 = 공개 클라이언트 · PKCE). 클라이언트 ID 는 sns_accounts.client_id (화면에서 붙여넣음)
 const XAPI = 'https://api.x.com';
@@ -987,6 +991,34 @@ async function startReel(acc: Account, videoUrl: string, caption: string) {
   return String(j.id);
 }
 
+// 스토리 컨테이너 — 릴스와 같은 영상. 릴스 컨테이너와 같이 만들어 두면 인스타가 둘을 같이 처리해서 기다림이 거의 없다
+async function startStory(acc: Account, videoUrl: string) {
+  const j = await graph('POST', `${IG}/${IG_VER}/${acc.platform_user_id}/media`, acc.access_token!, { media_type: 'STORIES', video_url: videoUrl });
+  return String(j.id);
+}
+
+// 스토리 마무리 — 릴스가 올라갔을 때만 게시 (릴스 없이 스토리만 올라가지 않게). results.story 를 고쳐 돌려준다
+async function settleStoryIn(acc: Account | null, results: Record<string, any>, budgetMs: number) {
+  const st = results.story;
+  if (!st?.pending || !st.container_id) return;
+  if (!results.reels?.ok) {
+    if (results.reels?.pending) return; // 릴스가 아직 처리 중이면 같이 기다린다
+    results.story = { ok: false, error: '릴스가 안 올라가서 스토리도 올리지 않았어요', at: new Date().toISOString() };
+    return;
+  }
+  try {
+    acc = acc ?? await accountFor('instagram');
+    if (!acc) throw new ApiError('인스타 계정이 연결되어 있지 않아요.');
+    const fin = await finishReel(acc, String(st.container_id), budgetMs);
+    if (fin) results.story = { ...fin, kind: 'story' };
+    else if (Date.now() - Date.parse(st.at ?? new Date().toISOString()) > STORY_TIMEOUT_MS) {
+      results.story = { ok: false, error: `인스타가 스토리 영상을 ${Math.round(STORY_TIMEOUT_MS / 60_000)}분 넘게 처리하지 못했어요`, at: new Date().toISOString() };
+    }
+  } catch (e) {
+    results.story = { ok: false, error: errMsg(e), at: new Date().toISOString() };
+  }
+}
+
 // 처리가 끝나기를 budget 동안 기다렸다가 게시 — 아직 처리 중이면 null (다음 차례에 다시)
 async function finishReel(acc: Account, container: string, budgetMs: number) {
   const token = acc.access_token!;
@@ -1043,6 +1075,7 @@ async function settleReel(id: number) {
     return 'publishing';
   }
   results.reels = fin;
+  await settleStoryIn(acc, results, 12_000); // 아직이면 publish-due 가 마무리
   const status = finalStatus(row, results);
   await sb.from('sns_queue').update({ status, results, reel_container: null, reel_lock_at: null }).eq('id', id);
   if (fin.ok && acc) try { await collectOne(acc); } catch { /* 통계는 다음 수집 때 */ }
@@ -1078,6 +1111,10 @@ async function publishOne(id: number) {
       const container = await startReel(acc, publicUrl(row.video_path), row.caption ?? '');
       reel = { acc, container };
       results.reels = { ok: false, pending: true, container_id: container, at: new Date().toISOString() };
+      if (STORY_ON && !results.story?.ok) {
+        try { results.story = { ok: false, pending: true, container_id: await startStory(acc, publicUrl(row.video_path)), at: new Date().toISOString() }; }
+        catch (e) { results.story = { ok: false, error: errMsg(e), at: new Date().toISOString() }; } // 스토리가 안 돼도 릴스는 그대로
+      }
       const at = new Date().toISOString(); // 이 요청이 기다리는 동안 cron 이 손대지 않게 잠가 둔다
       await sb.from('sns_queue').update({ reel_container: container, reel_started_at: at, reel_lock_at: at, results }).eq('id', id);
     } catch (e) {
@@ -1114,6 +1151,7 @@ async function publishOne(id: number) {
     } catch (e) {
       results.reels = { ok: false, error: errMsg(e), at: new Date().toISOString() };
     }
+    if (!reelPending) await settleStoryIn(reel.acc, results, Math.max(3_000, startedAt + REEL_INLINE_BUDGET_MS + 20_000 - Date.now()));
   }
   const status = reelPending ? 'publishing' : finalStatus(row, results);
   await sb.from('sns_queue').update({
@@ -1157,6 +1195,29 @@ async function publishDue(req: Request) {
       if (st) done.push({ id: Number(q.id), status: st });
     } catch (e) {
       console.error('settle-reel', q.id, errMsg(e));
+    }
+  }
+  // 릴스는 올라갔는데 스토리가 아직 처리 중이던 것 마무리 (스토리는 상태에 안 셈 — 실패해도 릴스 게시는 그대로)
+  if (STORY_ON) {
+    const { data: sts, error: serr } = await sb
+      .from('sns_queue')
+      .select('id, results')
+      .in('status', ['published', 'partial', 'failed'])
+      .eq('results->story->>pending', 'true')
+      .order('id')
+      .limit(5);
+    if (serr) console.error('story-due', errMsg(serr));
+    for (const q of sts ?? []) {
+      try {
+        const results: Record<string, any> = { ...((q as any).results ?? {}) };
+        const cid = results.story?.container_id;
+        await settleStoryIn(null, results, 15_000);
+        if (results.story?.pending) continue;
+        await sb.from('sns_queue').update({ results }).eq('id', q.id).eq('results->story->>container_id', String(cid));
+        done.push({ id: Number(q.id), status: results.story?.ok ? 'story' : 'story-failed' });
+      } catch (e) {
+        console.error('story-due', q.id, errMsg(e));
+      }
     }
   }
   // '올리는 중'에서 멈춘 것(함수가 중간에 끊김)은 실패로 표시만 한다 — 실제로 올라갔을 수 있어 자동 재시도는 하지 않음
