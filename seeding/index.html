@@ -314,6 +314,7 @@
   .main{min-height:0}
   .pill.sent{background:#fef3c7;color:#92400e}
   .tbl td .pill.sent{margin-left:6px;padding:1px 7px;font-size:11px}
+  .tbl .tag.own{background:#ede9fe;color:#6d28d9;box-shadow:inset 0 0 0 1px #ddd6fe}   /* 전체 보기 — 담당자 인스타 시딩(박시호) 줄 표시 */
   .bd{display:inline-flex;align-items:center;gap:7px;font-weight:600}
   .bd i{flex:none;width:8px;height:8px;border-radius:50%}
   .kpi.gold b{color:#b45309}
@@ -427,11 +428,11 @@
   .srm .dmb:hover{background:#2563eb;color:#fff;border-color:#2563eb}
   .srm select{height:26px;border:1px solid #cbd5e1;border-radius:6px;font-size:12px}
   /* 2026-12-04 인스타 링크에 마우스 올리면 최근 피드 9장 (row.cells.feed = 게시물 코드, 브랜더진에서 받음) */
-  #feedPop{position:fixed;z-index:9000;width:300px;padding:8px;background:#fff;border:1px solid #e2e8f0;border-radius:12px;box-shadow:0 12px 32px rgba(15,23,42,.18)}
-  #feedPop .fp-h{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:700;color:#0f172a;margin:0 2px 6px}
-  #feedPop .fp-h span{font-weight:500;color:#64748b}
-  #feedPop .fp-g{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}
-  #feedPop .fp-g a{display:block;aspect-ratio:1;background:#f1f5f9;border-radius:4px;overflow:hidden}
+  #feedPop{position:fixed;z-index:9000;width:min(560px,calc(100vw - 16px));padding:12px;background:#fff;border:1px solid #e2e8f0;border-radius:12px;box-shadow:0 12px 32px rgba(15,23,42,.18)}
+  #feedPop .fp-h{display:flex;justify-content:space-between;align-items:center;font-size:14px;font-weight:800;color:#0f172a;margin:0 2px 10px}
+  #feedPop .fp-h span{font-size:12.5px;font-weight:600;color:#64748b}
+  #feedPop .fp-g{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+  #feedPop .fp-g a{display:block;aspect-ratio:1;background:#f1f5f9;border-radius:8px;overflow:hidden}
   #feedPop .fp-g img{width:100%;height:100%;object-fit:cover;display:block}
   .tbl.xl td .ferr{color:var(--danger);font-weight:700}
   .tbl.xl td .msk{color:var(--text-3)}
@@ -2096,6 +2097,17 @@
   };
   const vstate = () => S.view[S.cur] || (S.view[S.cur] = {sort: null, kpi: null, cat: null, filters: {}});
   const xTabs = () => tabList().filter(t => t.kind === 'x');
+  // '전체'에 들어가는 탭 = 브랜드 X 시딩 + 담당자 인스타 시딩(박시호). 담당자 탭은 탭 줄에서 빠지고 전체의 칩 · 배지로 본다
+  const allTabs = () => tabList().filter(t => t.kind === 'x' || t.kind === 'insta');
+  // 칸 이름이 달라도 같은 칸으로 묶는다 — 아이디 칸끼리, PRODUCT = 원하는 제품, 메모 = 비고. 담당자 탭의 '브랜드' 칸은 맨 앞 브랜드 칸으로
+  const ALL_ALIAS = {product: '원하는 제품', '메모': '비고'};
+  function allName(t, c) {
+    if (c.key) return '아이디';
+    const ln = low(c.name);
+    if (t.kind === 'insta' && ln === '브랜드') return '';
+    return low(ALL_ALIAS[ln] || c.name);
+  }
+  const cellBrandCol = t => (t && t.kind === 'insta' ? t.cols.find(c => low(c.name) === '브랜드') : null);
   const guideTab = () => tabList().find(t => t.kind === 'guide') || null;
   const curTab = () => (S.cur && S.cur !== ALL ? tabById(S.cur) : null);
   const isGuideView = () => { const t = curTab(); return !!t && t.kind === 'guide'; };
@@ -2111,10 +2123,10 @@
     if (S.cur === ALL) {
       if (S.allCache) return S.allCache;
       const out = [{vk: '__brand', brand: true, name: '브랜드', type: 'brand'}], seen = new Map();
-      xTabs().forEach(t => t.cols.forEach(c => {
-        const ln = low(c.name);
-        if (seen.has(ln)) return;
-        const vc = {vk: 'n:' + ln, lname: ln, name: c.name, type: c.type, key: !!c.key, pii: c.pii || '', opts: c.opts, all: true};
+      allTabs().forEach(t => t.cols.forEach(c => {
+        const ln = allName(t, c);
+        if (!ln || seen.has(ln)) return;
+        const vc = {vk: 'n:' + ln, lname: ln, name: c.key ? '아이디' : ALL_ALIAS[low(c.name)] || c.name, type: c.type, key: !!c.key, pii: c.pii || '', opts: c.opts, all: true};
         seen.set(ln, vc);
         out.push(vc);
       }));
@@ -2129,18 +2141,18 @@
     if (vc.col) return {tab: vc.tab, col: vc.col};
     const tab = tabById(row.tab_id);
     if (!tab) return null;
-    const col = tab.cols.find(c => low(c.name) === vc.lname);
+    const col = tab.cols.find(c => allName(tab, c) === vc.lname);
     return col ? {tab, col} : null;
   }
   function viewRows() {
-    if (S.cur === ALL) { const out = []; xTabs().forEach(t => rowsOf(t.id).forEach(r => out.push(r))); return out; }
+    if (S.cur === ALL) { const out = []; allTabs().forEach(t => rowsOf(t.id).forEach(r => out.push(r))); return out; }
     const t = curTab();
     return t ? rowsOf(t.id) : [];
   }
-  const rowBrand = row => { const t = tabById(row.tab_id); return t ? (brandOf(t.brand, true) || brandOf(t.name, true)) : null; };
+  const rowBrand = row => { const t = tabById(row.tab_id); if (!t) return null; const bc = cellBrandCol(t); if (bc) return brandOf(String(row.cells[bc.k] || ''), true) || null; return brandOf(t.brand, true) || brandOf(t.name, true); };
   const tabRowNo = row => rowsOf(row.tab_id).indexOf(row) + 2;   // 시트처럼 1행 = 머리글
   function valueOf(row, vc) {
-    if (vc.brand) { const b = rowBrand(row), t = tabById(row.tab_id); return b ? b.k : t ? t.name : ''; }
+    if (vc.brand) { const b = rowBrand(row), t = tabById(row.tab_id); if (t && t.kind === 'insta') return t.name; return b ? b.k : t ? t.name : ''; }
     const ref = cellRef(row, vc);
     return ref ? rawValue(ref.tab, row, ref.col) : null;
   }
@@ -2306,7 +2318,7 @@
       const ws = [];
       rows.forEach(row => {
         let w = 0;
-        if (vc.brand) w = tw(textOf(row, vc), F_BOLD) + 16;
+        if (vc.brand) { const t = tabById(row.tab_id), bc = cellBrandCol(t); w = bc ? tw(t.name, F_TAG) + 22 + (row.cells[bc.k] ? 6 + tw(String(row.cells[bc.k]), F_BOLD) + 16 : 0) : tw(textOf(row, vc), F_BOLD) + 16; }
         else {
           const ref = cellRef(row, vc);
           if (!ref) return;
@@ -2371,7 +2383,11 @@
   const brandHtml = (b, t) => `<span class="bd"><i style="background:${b ? b.color : '#94a3b8'}"></i>${hl(t)}</span>`;
   function cellHtml(row, vc, ci, pos) {
     let cls = pos ? pos.cls : '', style = pos ? pos.style : '', inner = '', title = '';
-    if (vc.brand) { const b = rowBrand(row); inner = brandHtml(b, textOf(row, vc)); }
+    if (vc.brand) {
+      const b = rowBrand(row), t = tabById(row.tab_id);
+      if (t && t.kind === 'insta') { const bc = cellBrandCol(t), bt = bc ? String(row.cells[bc.k] || '').trim() : ''; inner = `<span class="tag own">${hl(t.name)}</span>` + (bt ? ' ' + brandHtml(b, bt) : ''); }
+      else inner = brandHtml(b, textOf(row, vc));
+    }
     else {
       const ref = cellRef(row, vc);
       if (!ref) return `<td data-c="${ci}" class="${cls.trim()}" style="${style}background:#f8fafc" title="이 브랜드 탭엔 없는 칸"></td>`;
@@ -2791,10 +2807,10 @@
      순서: 전체 · 브랜드(X 시딩) | 담당자별 | 그 밖의 목록 | 주의사항, 묶음 사이에 세로 줄. 맨 끝 ＋ = 새 탭 */
   function renderNav() {
     const items = [], tabs = tabList().filter(t => !t.hidden_at);   // 숨긴 탭은 탭 줄 끝 '숨김 N'으로 (2026-11-24)
-    if (tabs.some(t => t.kind === 'x')) items.push({id: ALL, sec: 'x', label: '전체', dot: '#22c55e', n: xTabs().reduce((s, t) => s + rowsOf(t.id).filter(hasId).length, 0), title: 'X 시딩 전체 — 브랜드 탭을 한 표로'});
-    if (curTab() && curTab().kind === 'x' && tabs.some(t => t.kind === 'x')) S.cur = ALL;   // 브랜드 탭은 전체 + 브랜드 칩으로 (2026-12-04)
+    if (tabs.some(t => t.kind === 'x')) items.push({id: ALL, sec: 'x', label: '전체', dot: '#22c55e', n: allTabs().reduce((s, t) => s + rowsOf(t.id).filter(hasId).length, 0), title: '시딩 전체 — 브랜드 X 시딩 + 담당자 인스타 시딩(배지)을 한 표로'});
+    if (curTab() && /^(x|insta)$/.test(curTab().kind) && tabs.some(t => t.kind === 'x')) S.cur = ALL;   // 브랜드 탭은 전체 + 브랜드 칩으로 (2026-12-04)
     tabs.forEach(t => {
-      if (t.kind === 'x') return;
+      if (t.kind === 'x' || t.kind === 'insta') return;   // 담당자 인스타 시딩(박시호)도 전체 안 칩으로 (12-04)
       const b = brandOf(t.brand, true) || brandOf(t.name, true), sec = SEC_ORDER.includes(t.kind) ? t.kind : 'list';
       items.push({id: t.id, sec, label: t.name, en: b && low(b.k) !== low(t.name) ? b.k : '', dot: b ? b.color : t.kind === 'guide' ? '#fbbf24' : '', n: t.kind === 'guide' ? null : rowsOf(t.id).filter(hasId).length, title: `${SECS[sec] || ''} — ${t.name}${b && low(b.k) !== low(t.name) ? ' (' + b.k + ')' : ''}`});
     });
@@ -4153,7 +4169,7 @@
   const asCells = edits => edits.map(e => ({id: e.id, k: e.k, before: {v: e.old}, after: {v: e.v}}));
   function targetTab() {
     if (S.cur === ALL) {
-      const v = vstate(), byChip = v.cat != null ? xTabs().find(t => { const b = brandOf(t.brand, true) || brandOf(t.name, true); return (b ? b.k : t.name) === v.cat; }) : null;
+      const v = vstate(), byChip = v.cat != null ? allTabs().find(t => { const b = t.kind === 'insta' ? null : brandOf(t.brand, true) || brandOf(t.name, true); return (b ? b.k : t.name) === v.cat; }) : null;
       if (byChip) return byChip;   // 브랜드 칩을 고른 채로 행 추가 = 그 브랜드 탭에
       const row = S.sel && S.list[S.sel.r]; return (row && tabById(row.tab_id)) || xTabs()[0] || null;
     }
@@ -5151,13 +5167,13 @@
         curRow = row;
         const id = String(row.cells.c1 || '').replace(/^@/, '');
         pop.innerHTML = `<div class="fp-h">@${esc(id)} <span>최근 피드 ${codes.length}</span></div><div class="fp-g">`
-          + codes.map(c => `<a href="https://www.instagram.com/p/${encodeURIComponent(c)}/" target="_blank" rel="noopener"><img loading="lazy" referrerpolicy="no-referrer" src="https://www.instagram.com/p/${encodeURIComponent(c)}/media/?size=m" alt="" onerror="this.style.opacity=0"></a>`).join('') + '</div>';
+          + codes.map(c => `<a href="https://www.instagram.com/p/${encodeURIComponent(c)}/" target="_blank" rel="noopener"><img loading="lazy" referrerpolicy="no-referrer" src="https://www.instagram.com/p/${encodeURIComponent(c)}/media/?size=l" alt="" onerror="this.style.opacity=0"></a>`).join('') + '</div>';
       }
       pop.hidden = false;
-      const r = lnk.getBoundingClientRect(), W = 300, H = pop.offsetHeight || 330;
+      const r = lnk.getBoundingClientRect(), W = pop.offsetWidth || 560, H = pop.offsetHeight || 600;
       let x = r.left, y = r.bottom + 6;
       if (x + W > innerWidth - 8) x = innerWidth - W - 8;
-      if (y + H > innerHeight - 8) y = Math.max(8, r.top - H - 6);
+      if (y + H > innerHeight - 8) y = r.top - H - 6 >= 8 ? r.top - H - 6 : Math.max(8, innerHeight - H - 8);   // 위 · 아래 다 모자라면 화면 안에 붙임
       pop.style.left = x + 'px'; pop.style.top = y + 'px';
     };
     grid.addEventListener('mouseover', e => {
