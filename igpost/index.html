@@ -88,7 +88,7 @@
   .th.story .n { top: auto; bottom: 8px; left: 8px }
   .th.story .x { top: 14px; right: 8px; width: 24px; height: 24px; line-height: 24px; z-index: 2 }
   .th.story .mv { bottom: 8px; left: 40px; right: 8px }
-  .th img, .th video { width: 100%; height: 100%; object-fit: cover; display: block }
+  .th img, .th video { width: 100%; height: 100%; object-fit: contain; display: block; background: #e9edf2 }   /* 12-04 원본은 작은 칸에서도 안 잘라 보이게 */
   .th .n { position: absolute; left: 4px; top: 4px; background: rgba(15,23,42,.7); color: #fff; font-size: 11px; font-weight: 700; border-radius: 9px; padding: 0 6px }
   .th .x { position: absolute; right: 3px; top: 3px; width: 20px; height: 20px; border-radius: 50%; border: 0; background: rgba(15,23,42,.7); color: #fff; cursor: pointer; font-size: 12px; line-height: 20px; padding: 0 }
   .th .mv { position: absolute; bottom: 3px; left: 0; right: 0; display: flex; justify-content: space-between; padding: 0 3px }
@@ -469,7 +469,7 @@
   function capHtml(t) { return esc(t).replace(/(^|\s)([#@][^\s#@]+)/g, '$1<span class="tag">$2</span>'); }
   function mediaHtml(m, fi) {
     if (!m) return '<div class="empty-ph">사진 · 영상을 넣으면 여기 보여요</div>';
-    if (m.type === 'video') return `<video class="vc" src="${esc(m.preview)}" muted playsinline autoplay loop></video>`;
+    if (m.type === 'video') return `<video class="${fi.mode === 'cover' ? 'vc' : 'fit'}" style="background:${fi.mode === 'raw' ? '#f1f1f1' : '#1a1a1a'}" src="${esc(m.preview)}" muted playsinline autoplay loop></video>`;
     if (!m.w) return '<div class="empty-ph">불러오는 중…</div>';
     if (fi.mode === 'cover') { const b = coverBox(m, fi.R); return `<img class="ph" src="${esc(m.preview)}" alt="" style="width:${b.W}%;height:${b.H}%;left:${b.L}%;top:${b.T}%"><div class="grid"></div>`; }
     if (fi.mode === 'story-orig') return `<img class="fit" style="background:#1a1a1a" src="${esc(m.preview)}" alt="">`;
