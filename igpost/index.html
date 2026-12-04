@@ -444,7 +444,7 @@
   }
   $('ratios').onclick = e => { const b = e.target.closest('[data-r]'); if (!b) return; S.ratio[S.kind] = b.dataset.r; paintRatios(); paintSim(); };
 
-  function storyWho() { const st = S.brands.find(x => x.brand === S.brand); return st && st.ig_username ? st.ig_username : (S.brand || '브랜드'); }
+  function storyWho() { const st = S.brands.find(x => x.brand === S.brand); return st && st.ig_username ? st.ig_username : ((BMAP[S.brand] || {}).name || '브랜드'); }
   function paintThumbs() {
     $('thumbs').innerHTML = S.media.map((m, i) => `<div class="th${i === S.cur ? ' cur' : ''}" data-id="${m.id}">
       ${m.type === 'video' ? `<video src="${esc(m.preview)}" muted playsinline></video>` : `<img src="${esc(m.preview)}" alt="">`}
@@ -746,7 +746,7 @@
   async function load() {
     const j = await api('/status');
     S.brands = j.brands || []; S.rows = j.rows || [];
-    paintBrands(); paintBanner(); paintList();
+    paintBrands(); paintBanner(); paintList(); paintSim();
   }
 
   /* ── 잠금 · 시작 ── */
