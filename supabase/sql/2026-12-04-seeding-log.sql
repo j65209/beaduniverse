@@ -24,3 +24,6 @@ drop trigger if exists zz_office_live on seeding_log;
 create trigger zz_office_live after insert or update on seeding_log for each row execute function office_live_tick();
 comment on table seeding_log is '시딩 자동화 기록 — 자동 작업이 kind=run 으로 한 바퀴마다 남기면 모니터가 "마지막 실행"을 보여 줌, 실패는 ok=false';
 select 'ok';
+alter table seeding_log add column if not exists decision text;   -- 사장님 결정 (수락 · 거절) — ask 줄에
+comment on table seeding_log is '시딩 자동화 기록 — run(한 바퀴) · dm(우리 DM, meta.text) · reply(상대 답장, meta.text, 매뉴얼 밖이면 meta.ask) · info · ship · track · upload · error(ok=false) · outbox(보낼 DM, resolved_at 비면 아직 안 보냄). 사장님 확인은 ask 줄의 decision';
+select 'ok';
