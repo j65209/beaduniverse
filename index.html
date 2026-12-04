@@ -20879,7 +20879,11 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
     it.p=it.p.replace(KIND,w=>w.toLowerCase()===pick.toLowerCase() ? w : '').replace(/\s+/g,' ').trim(); it.o=it.o.filter(o=>o!==pick); });
   return items.map(it=>{ const c={}; it.o.filter(x=>x.toLowerCase()!==it.p.toLowerCase()).forEach(x=>c[x]=(c[x]||0)+1); const o=Object.keys(c).map(k=>c[k]>1 ? `${k} ×${c[k]}` : k); return {p:it.p,o}; });
   }
-  const _cjbGdsHtml=t=>{ const it=cjbGdsItems(t); if(!it.length) return _cjbEsc(t); return it.map(i=>`<div>${i.p ? `<b>${_cjbEsc(i.p)}</b>` : '<span class="cjb-pt">옵션</span>'}${i.o.length ? ` <span style="color:var(--text-2)">· ${i.o.map(_cjbEsc).join(' · ')}</span>` : ''}</div>`).join(''); };
+  // 제품이 여러 개면 대한통운 함수가 ", " 로 잇는다 (제품마다 "이름 / 옵션") — 괄호 밖 ", " 로 먼저 나눠 제품마다 따로 정리해야 옵션 짝이 맞음 (12-04)
+  const cjbGdsAll=t=>{ const out=[]; let d=0, cur=''; const str=String(t||'');
+    for(let i=0;i<str.length;i++){ const ch=str[i]; if(ch==='(') d++; else if(ch===')') d=Math.max(0,d-1); if(!d && str.startsWith(', ',i)){ out.push(cur); cur=''; i+=1; continue; } cur+=ch; }
+    out.push(cur); return out.filter(x=>x.trim()).flatMap(cjbGdsItems); };
+  const _cjbGdsHtml=t=>{ const it=cjbGdsAll(t); if(!it.length) return _cjbEsc(t); return it.map(i=>`<div>${i.p ? `<b>${_cjbEsc(i.p)}</b>` : '<span class="cjb-pt">옵션</span>'}${i.o.length ? ` <span style="color:var(--text-2)">· ${i.o.map(_cjbEsc).join(' · ')}</span>` : ''}</div>`).join(''); };
   async function cjbOneList(kind){
     kind=kind==='file' ? 'file' : 'single'; const L=_CJB_LV[kind];
     if(!_cjbOLHooked){
