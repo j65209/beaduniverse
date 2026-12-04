@@ -387,9 +387,19 @@ async function intake(req: Request) {
     platforms = [...new Set((data ?? []).filter((a: any) => !String(a.platform_user_id ?? '').startsWith('pending:')).map((a: any) => String(a.platform)))];
     if (videoPath && platforms.includes('instagram')) platforms.push('reels');
   }
+  // 스레드도 같이 (2026-12-04 사장님 "자동 업로드 같이 인스타랑") — 릴스를 올릴 때 스레드 계정이 연결돼 있으면 카드 사진 묶음으로 같이 올린다.
+  // 연결 전(pending · 토큰 없음)이면 그냥 릴스만. 스레드는 해시태그가 1개만 먹어서 문구의 해시태그는 빼고 보낸다.
+  let threadsText = body?.threads_text ? String(body.threads_text) : '';
+  if (platforms.includes('reels') && !platforms.includes('threads') && paths.length) {
+    const { data: th } = await sb.from('sns_accounts').select('platform_user_id').eq('platform', 'threads').not('access_token', 'is', null).limit(1);
+    if (th?.length && !String(th[0].platform_user_id ?? '').startsWith('pending:')) {
+      platforms.push('threads');
+      if (!threadsText) threadsText = String(body?.caption ?? '').replace(/#[^\s#]+/g, '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+    }
+  }
   const j = await callSns('/queue', {
     draft: true, source: 'agent', platforms, image_paths: paths, ...(videoPath ? { video_path: videoPath } : {}),
-    caption: body?.caption ?? '', ...(body?.threads_text ? { threads_text: body.threads_text } : {}), ...(body?.x_text ? { x_text: body.x_text } : {}),
+    caption: body?.caption ?? '', ...(threadsText ? { threads_text: threadsText } : {}), ...(body?.x_text ? { x_text: body.x_text } : {}),
   });
   if (!j?.ok) return reply(req, 400, { ok: false, error: j?.error || '임시저장하지 못했어요.' });
   if (body?.auto === true) return reply(req, 200, { ok: true, id: j.id, telegram: false, auto: true });
