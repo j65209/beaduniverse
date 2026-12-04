@@ -55,7 +55,8 @@ const SAMPLE_IMAGE = 'https://j65209.github.io/beaduniverse/sns/sample/test-1.jp
 
 class ApiError extends Error {
   code?: number;
-  constructor(m: string, code?: number) { super(m); this.code = code; }
+  raw?: string;
+  constructor(m: string, code?: number, raw?: string) { super(m); this.code = code; this.raw = raw; }
 }
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -103,10 +104,10 @@ async function isCron(req: Request) {
 }
 
 // ── 페이스북 그래프 ──
-async function fb(method: 'GET' | 'POST', path: string, token: string, params: Record<string, string> = {}, timeoutMs = 60_000) {
+async function fb(method: 'GET' | 'POST' | 'DELETE', path: string, token: string, params: Record<string, string> = {}, timeoutMs = 60_000) {
   const u = new URL(`${FB}/${path}`);
   let init: RequestInit = { method };
-  if (method === 'GET') {
+  if (method !== 'POST') {
     for (const [k, v] of Object.entries(params)) u.searchParams.set(k, v);
     u.searchParams.set('access_token', token);
   } else {
@@ -117,7 +118,7 @@ async function fb(method: 'GET' | 'POST', path: string, token: string, params: R
   const j = await r.json().catch(() => ({}));
   if (!r.ok || j?.error) {
     const e = j?.error ?? {};
-    throw new ApiError(koError(e) || `HTTP ${r.status}`, e.code);
+    throw new ApiError(koError(e) || `HTTP ${r.status}`, e.code, String(e.message ?? ''));
   }
   return j;
 }
@@ -140,28 +141,38 @@ async function account(brand: string): Promise<Acc> {
   return { brand, ig_id: String(p.ig_id), ig_username: u, token: String(p.page_token) };
 }
 
-// 게시 권한 확인 (10분 기억)
-const scopeCache = new Map<string, { at: number; ok: boolean }>();
-async function canPublish(acc: Acc) {
+// 토큰 권한 목록 (10분 기억) — 확인 요청 자체가 실패(시간 초과 · 호출 한도 등)하면 null(모름), '없음'으로 기억하지 않는다 — 12-04 아페티 오표시
+const scopeCache = new Map<string, { at: number; s: string[] | null }>();
+async function scopesOf(acc: Acc): Promise<string[] | null> {
   const c = scopeCache.get(acc.token);
-  if (c && Date.now() - c.at < 600_000) return c.ok;
-  let ok = false;
-  try {
-    const d = (await fb('GET', 'debug_token', acc.token, { input_token: acc.token })).data ?? {};
-    ok = !!d.is_valid && Array.isArray(d.scopes) && d.scopes.includes('instagram_content_publish');
-  } catch { ok = false; }
-  scopeCache.set(acc.token, { at: Date.now(), ok });
-  return ok;
+  if (c && Date.now() - c.at < (c.s ? 600_000 : 60_000)) return c.s;
+  for (let i = 0; i < 2; i++) {
+    try {
+      const d = (await fb('GET', 'debug_token', acc.token, { input_token: acc.token }, 15_000)).data ?? {};
+      const sc = d.is_valid && Array.isArray(d.scopes) ? d.scopes.map(String) : [];
+      scopeCache.set(acc.token, { at: Date.now(), s: sc });
+      return sc;
+    } catch (e) {
+      console.log(`ig-post scopes ${acc.brand} 확인 실패 ${i + 1}: ${errMsg(e)}`);
+    }
+  }
+  scopeCache.set(acc.token, { at: Date.now(), s: null }); // 1분만 기억
+  return null;
 }
+// 두 번 다 확인 실패 → 막지 않고 통과(진짜 권한 문제면 게시 · 삭제 때 오류로 알려 줌)
+async function canPublish(acc: Acc) { const s = await scopesOf(acc); return s === null || s.includes('instagram_content_publish'); }
+async function canDelete(acc: Acc) { const s = await scopesOf(acc); return s === null || s.includes('instagram_manage_contents'); }
+const DELETE_SCOPE_MSG = '삭제 권한이 아직 없어요 — 피드 시뮬레이터 [인스타 연결]에서 instagram_manage_contents 권한을 넣어 다시 연결하면 바로 돼요.';
 
 const publicUrl = (path: string) => `${PUBLIC_URL}/storage/v1/object/public/${BUCKET}/${path.split('/').map(encodeURIComponent).join('/')}`;
 
 type Media = { path: string; type: 'image' | 'video' };
 type Row = {
+  updated_at?: string;
   id: number; brand: string; kind: 'feed' | 'story' | 'reel'; media: Media[]; caption: string | null;
   scheduled_at: string; status: string; steps: any; permalinks: string[]; error: string | null; attempts: number; created_at: string;
 };
-const ROW_FIELDS = 'id, created_at, updated_at, brand, kind, media, caption, scheduled_at, status, steps, permalinks, error, attempts, by_name, source';
+const ROW_FIELDS = 'id, created_at, updated_at, brand, kind, media, caption, scheduled_at, status, steps, permalinks, error, attempts, by_name, source, deleted_ig_at, deleted_by';
 
 // ── 컨테이너 ──
 async function createContainer(acc: Acc, params: Record<string, string>) {
@@ -571,9 +582,9 @@ async function status(req: Request) {
   for (const [k, name] of Object.entries(BRANDS)) {
     try {
       const acc = await account(k);
-      out.push({ brand: k, name, ig_username: acc.ig_username, connected: true, can_publish: await canPublish(acc) });
+      out.push({ brand: k, name, ig_username: acc.ig_username, connected: true, can_publish: await canPublish(acc), can_delete: await canDelete(acc) });
     } catch (e) {
-      out.push({ brand: k, name, connected: false, can_publish: false, error: errMsg(e) });
+      out.push({ brand: k, name, connected: false, can_publish: false, can_delete: false, error: errMsg(e) });
     }
   }
   const { data } = await sb.from('ig_post_queue').select(ROW_FIELDS).is('deleted_at', null)
@@ -645,6 +656,53 @@ async function cancel(req: Request, body: any) {
   return reply(req, 200, { ok: true });
 }
 
+// 올라간 게시물 지우기 (12-04 사장님 "올린거 삭제") — 인스타 공식 DELETE /{media-id}, instagram_manage_contents 필요.
+// 캐러셀은 묶음 통째로만 지울 수 있음. 광고로 쓴 게시물은 못 지움.
+async function remove(req: Request, body: any) {
+  const id = Number(body?.id);
+  const { data: got } = await sb.from('ig_post_queue').select(ROW_FIELDS).eq('id', id).is('deleted_at', null).maybeSingle();
+  if (!got) return reply(req, 404, { ok: false, error: '없는 게시물이에요.' });
+  const row = got as unknown as Row & { source?: string };
+  if (!['published', 'partial'].includes(row.status)) return reply(req, 400, { ok: false, error: '올라간 것만 지울 수 있어요.' });
+  let acc: Acc;
+  try { acc = await account(row.brand); } catch (e) { return reply(req, 400, { ok: false, error: errMsg(e) }); }
+  if (!(await canDelete(acc))) return reply(req, 400, { ok: false, error: DELETE_SCOPE_MSG });
+  const s = row.steps && typeof row.steps === 'object' ? { ...row.steps } : {};
+  const units: any[] = s.parent ? [s.parent] : ((s.items ?? []) as any[]).filter((x) => !x.child);
+  const storyOld = row.kind === 'story' && Date.now() - Date.parse(row.updated_at ?? row.scheduled_at) > 86_400_000;
+  const hasScope = !!(await scopesOf(acc))?.includes('instagram_manage_contents');
+  const errs: string[] = [];
+  for (const u of units) {
+    if (!u.done || !u.media_id || u.deleted) continue;
+    try {
+      const j = await fb('DELETE', String(u.media_id), acc.token, {}, 30_000);
+      if (j?.success === false) throw new ApiError('인스타가 지우기를 거절했어요.');
+      u.deleted = true;
+    } catch (e) {
+      const raw = e instanceof ApiError ? `${e.raw ?? ''} ${e.message}` : errMsg(e);
+      // 24시간 지나 사라진 스토리 · 인스타 앱에서 이미 지운 것은 지운 걸로 친다
+      // 인스타 답 'does not exist, cannot be loaded due to missing permissions' 는 권한 · 이미 지움 둘 다 뜸 → 권한이 확인된 토큰이면 이미 지운 것
+      const amb = /does not exist|cannot be loaded/i.test(raw);
+      if (amb && (storyOld || hasScope)) { u.deleted = true; u.gone = true; continue; }
+      if (amb || (e instanceof ApiError && (e.code === 10 || e.code === 200)) || /manage_contents/i.test(raw)) { errs.push(DELETE_SCOPE_MSG); break; }
+      if (/2207073|not supported/i.test(raw)) { errs.push(`이 게시물은 지울 수 없어요 — 광고로 쓴 게시물은 인스타 앱에서 지워 주세요 (${e instanceof ApiError ? e.raw : ''})`); continue; }
+      errs.push(errMsg(e));
+    }
+  }
+  const now = new Date().toISOString();
+  if (errs.length) {
+    await sb.from('ig_post_queue').update({ steps: s, updated_at: now }).eq('id', id);
+    return reply(req, 400, { ok: false, error: errs.join(' / ') });
+  }
+  await sb.from('ig_post_queue').update({ status: 'deleted', steps: s, deleted_ig_at: now, deleted_by: String(body?.by ?? '').slice(0, 40) || null, updated_at: now }).eq('id', id);
+  // 화면에서 올린 원본 파일도 보관함에서 지움 (리그램 원본은 리그램 목록이 같이 쓰니 둠)
+  if (row.source !== 'regram') {
+    const paths = (row.media ?? []).map((m) => m.path).filter(Boolean);
+    if (paths.length) { const { error } = await sb.storage.from(BUCKET).remove(paths); if (error) console.log('ig-post remove files', id, error.message); }
+  }
+  return reply(req, 200, { ok: true });
+}
+
 async function retry(req: Request, body: any, bg: (p: Promise<unknown>) => void) {
   const id = Number(body?.id);
   const { data } = await sb.from('ig_post_queue').update({ status: 'scheduled', steps: {}, error: null, lock_at: null, scheduled_at: new Date().toISOString(), updated_at: new Date().toISOString() })
@@ -709,6 +767,7 @@ Deno.serve(async (req) => {
     if (route === 'queue') return await queue(req, body, bg);
     if (route === 'cancel') return await cancel(req, body);
     if (route === 'retry') return await retry(req, body, bg);
+    if (route === 'delete') return await remove(req, body);
     if (route === 'check') return await check(req, body);
     if (route === 'regram') return await regramList(req);
     if (route === 'regram-set') return await regramSet(req, body);

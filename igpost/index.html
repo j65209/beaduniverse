@@ -226,7 +226,7 @@
     <div class="sim-note" id="simNote"></div>
   </div>
   <div class="card lst">
-    <div class="tabs" id="tabs"><button type="button" data-t="todo" class="on">예약</button><button type="button" data-t="done">올라감</button><button type="button" data-t="bad">실패 · 취소</button></div>
+    <div class="tabs" id="tabs"><button type="button" data-t="todo" class="on">예약</button><button type="button" data-t="done">올라감</button><button type="button" data-t="bad">실패 · 취소 · 삭제</button></div>
     <div class="list" id="list"></div>
   </div>
 </div>
@@ -630,7 +630,7 @@
   };
 
   /* ── 목록 ── */
-  const STATUS = {scheduled: ['예약됨', ''], processing: ['올리는 중', ''], published: ['올라감', 'ok'], partial: ['일부만 올라감', 'bad'], failed: ['실패', 'bad'], canceled: ['취소함', '']};
+  const STATUS = {scheduled: ['예약됨', ''], processing: ['올리는 중', ''], published: ['올라감', 'ok'], partial: ['일부만 올라감', 'bad'], failed: ['실패', 'bad'], canceled: ['취소함', ''], deleted: ['삭제함', '']};
   /* ── 자동 리그램 (12-03) — 우리를 태그한 피드 사진 · 스토리 @언급을 모아 스토리로 다시 올림 ──
      업무용 툴 '리그램 에이전트'(regram/ → igpost/?mode=regram)는 이 칸만 넓게 보여 준다. */
   async function loadRg() { const j = await api('/regram'); S.rg = j; if (S.tab === 'rg') paintList(); }
@@ -671,7 +671,7 @@
   function paintList() {
     [...$('tabs').children].forEach(b => b.classList.toggle('on', b.dataset.t === S.tab));
     if (S.tab === 'rg') return paintRg();
-    const pick = S.tab === 'todo' ? ['scheduled', 'processing'] : S.tab === 'done' ? ['published', 'partial'] : ['failed', 'canceled'];
+    const pick = S.tab === 'todo' ? ['scheduled', 'processing'] : S.tab === 'done' ? ['published', 'partial'] : ['failed', 'canceled', 'deleted'];
     let rows = S.rows.filter(r => pick.includes(r.status));
     if (S.tab === 'todo') rows = rows.slice().sort((a, b) => a.scheduled_at.localeCompare(b.scheduled_at));
     $('list').innerHTML = rows.length ? rows.map(r => {
@@ -680,14 +680,14 @@
       const links = (r.permalinks || []).map((u, i) => `<a href="${esc(u)}" target="_blank" rel="noopener">보기${r.permalinks.length > 1 ? ' ' + (i + 1) : ''}</a>`).join(' · ');
       return `<div class="it"><div class="pic">${pic}</div><div style="min-width:0">
         <div class="h">${esc((BMAP[r.brand] || {}).name || r.brand)} · ${KIND[r.kind]}${(r.media || []).length > 1 ? ` ${r.media.length}개` : ''} <span class="st ${stc}">${stt}</span></div>
-        <div class="s">${esc(whenText(new Date(r.scheduled_at)))}${r.by_name ? ' · ' + esc(r.by_name) : ''}${r.caption ? ' · ' + esc(r.caption.split('\n')[0]) : ''}</div>
+        <div class="s">${esc(whenText(new Date(r.scheduled_at)))}${r.by_name ? ' · ' + esc(r.by_name) : ''}${r.status === 'deleted' && r.deleted_ig_at ? ' · ' + esc(whenText(new Date(r.deleted_ig_at))) + ' 삭제' + (r.deleted_by ? '(' + esc(r.deleted_by) + ')' : '') : ''}${r.caption ? ' · ' + esc(r.caption.split('\n')[0]) : ''}</div>
         ${r.error ? `<div class="e">${esc(r.error)}</div>` : ''}${links ? `<div class="s">${links}</div>` : ''}</div>
-        <div class="acts">${r.status === 'scheduled' ? `<button class="btn sm danger" type="button" data-cancel="${r.id}">취소</button>` : ''}${r.status === 'failed' ? `<button class="btn sm" type="button" data-retry="${r.id}">다시</button>` : ''}</div></div>`;
-    }).join('') : `<div class="empty">${S.tab === 'todo' ? '예약된 게 없어요' : S.tab === 'done' ? '아직 올라간 게 없어요' : '실패 · 취소한 게 없어요'}</div>`;
+        <div class="acts">${r.status === 'scheduled' ? `<button class="btn sm danger" type="button" data-cancel="${r.id}">취소</button>` : ''}${r.status === 'failed' ? `<button class="btn sm" type="button" data-retry="${r.id}">다시</button>` : ''}${r.status === 'published' || r.status === 'partial' ? `<button class="btn sm danger" type="button" data-del="${r.id}">삭제</button>` : ''}</div></div>`;
+    }).join('') : `<div class="empty">${S.tab === 'todo' ? '예약된 게 없어요' : S.tab === 'done' ? '아직 올라간 게 없어요' : '실패 · 취소 · 삭제한 게 없어요'}</div>`;
   }
   $('tabs').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; S.tab = b.dataset.t; paintList(); if (S.tab === 'rg') loadRg().catch(err => toast(err.message, true)); };
   $('list').onclick = async e => {
-    const c = e.target.closest('[data-cancel]'), r = e.target.closest('[data-retry]'), g = e.target.closest('[data-rg]'), f = e.target.closest('[data-rgf]');
+    const c = e.target.closest('[data-cancel]'), r = e.target.closest('[data-retry]'), d = e.target.closest('[data-del]'), g = e.target.closest('[data-rg]'), f = e.target.closest('[data-rgf]');
     if (f) { S.rgf = f.dataset.rgf; paintRg(); return; }
     try {
       if (g) {
@@ -696,6 +696,13 @@
         await api('/regram-set', {brand: g.dataset.rg, on}); toast(on ? '켰어요' : '껐어요'); await loadRg(); return;
       }
       if (c) { if (!confirm('이 예약을 취소할까요?')) return; await api('/cancel', {id: Number(c.dataset.cancel)}); toast('취소했어요'); }
+      else if (d) {
+        const row = S.rows.find(x => x.id === Number(d.dataset.del)) || {}, nm = (BMAP[row.brand] || {}).name || '';
+        if (!confirm(`${nm} 인스타에 올라간 ${KIND[row.kind] || '게시물'}을 지울까요?\n인스타에서 바로 사라지고 되돌릴 수 없어요.${row.kind === 'feed' && (row.media || []).length > 1 ? '\n(여러 장 묶음은 통째로 지워져요)' : ''}`)) return;
+        d.disabled = true; d.textContent = '지우는 중…';
+        try { await api('/delete', {id: row.id, by: ME()}); } catch (err) { d.disabled = false; d.textContent = '삭제'; throw err; }
+        toast('인스타에서 지웠어요');
+      }
       else if (r) { await api('/retry', {id: Number(r.dataset.retry)}); toast('다시 올리는 중이에요'); S.tab = 'todo'; }
       else return;
       await load();
@@ -705,6 +712,14 @@
   function paintBanner() {
     const need = S.brands.filter(b => !b.can_publish);
     const ban = $('banner');
+    const noDel = S.brands.filter(b => b.connected && b.can_publish && !b.can_delete);
+    if (!need.length && noDel.length) {   // 12-04 삭제는 instagram_manage_contents 권한이 따로 필요
+      ban.hidden = false;
+      ban.innerHTML = `<b>[삭제] 버튼이 아직 안 되는 브랜드: ${esc(noDel.map(b => b.name).join(' · '))}</b> — 페이스북 연결에 <code>instagram_manage_contents</code>(게시물 삭제) 권한이 없어요. 올리기는 그대로 돼요.
+        <ol><li>메타 앱 이용 사례 'Instagram에서 메시지 및 콘텐츠 관리'에 <code>instagram_manage_contents</code> 추가</li>
+        <li>인스타 피드 시뮬레이터 → <b>인스타 연결</b> 안내대로 토큰을 만들 때 이 권한도 체크 → 연장한 토큰 붙여넣기</li></ol>`;
+      return;
+    }
     if (!need.length) { ban.hidden = true; return; }
     const names = need.map(b => b.name).join(' · ');
     ban.hidden = false;
