@@ -56,6 +56,11 @@ const OPT = {
   leadSec: num(args['lead-sec'], 2.2, 1, 5),
 };
 let LEAD = null; // { ref, title, price, was, pct, kicker, file, crop }
+// 밈 모드 (기본, --classic 이면 예전 카드 넘기기) — 딜마다 쓸 사진 후보 [{file, crop}]
+let MEME_SRC = [];
+const MEME_ON = !args.classic;
+// 에이전트가 밈 자막 · 반응을 안 적었을 때 쓰는 말 (딜마다 돌려 씀)
+const REACT_POOL = ['실화냐?!', '이건 못 참지', '통장 살았다 💸', '줍줍 각 🐷', '미쳤다 🔥', '바로 장바구니', '이 가격 맞아?', '쟁여 각!'];
 // 카드(template.html won · discount)와 같은 할인율 계산 — 썸네일 숫자가 카드 숫자와 어긋나지 않게
 const won = (s) => {
   s = String(s || '').replace(/정가|판매가|\s/g, '');
@@ -77,6 +82,30 @@ if (args.data && args.data !== '1') {
     const d = JSON.parse(fs.readFileSync(path.resolve(args.data), 'utf8'));
     if (d?.cover?.title) OPT.hook = { kicker: String(d.cover.kicker ?? '').slice(0, 40), title: String(d.cover.title).slice(0, 80) };
     if (String(d?.cta ?? '').trim()) OPT.dmPopup = '💬 댓글 남겨 주시면 링크 바로 보내 드려요!';
+    if (Array.isArray(d?.deals) && d.deals.length && MEME_ON) {
+      const base = path.dirname(path.resolve(args.data));
+      OPT.meme = true;
+      OPT.outroMeme = String(d?.outro?.meme ?? '').slice(0, 60);
+      OPT.memeDeals = d.deals.slice(0, 10).map((x, i) => {
+        const brand = String(x.brand ?? '').trim(), nm = String(x.short || x.name || '').replace(/\s+/g, ' ').trim();
+        const wasN = won(x.was), nowN = won(x.price), pct = pctOf(x), m = x.meme && typeof x.meme === 'object' ? x.meme : {};
+        const ref = String(x.ref ?? '');
+        MEME_SRC[i] = [
+          x.image ? { file: path.resolve(base, String(x.image)), crop: Array.isArray(x.imageCrop) && x.imageCrop.length === 4 ? x.imageCrop.map(Number) : null } : null,
+          args.ph && args.ph !== '1' && ref ? { file: path.join(path.resolve(args.ph), ref.replace(/[^\w-]+/g, '-') + '.jpg'), crop: null } : null,
+        ].filter((c) => c && fs.existsSync(c.file));
+        return {
+          title: brand && !nm.startsWith(brand) ? brand + ' ' + nm : nm,
+          price: String(x.price ?? '').trim(), was: wasN ? String(x.was).trim() : '', wasN, nowN, pct,
+          nowLabel: String(x.nowLabel ?? '').trim().slice(0, 8), emoji: String(x.emoji ?? '').trim().slice(0, 4),
+          top: String(m.top ?? x.hook ?? '').replace(/\s+$/, '').slice(0, 44),
+          react: String(m.react ?? '').trim().slice(0, 14) || (pct >= 50 ? '반값 실화?!' : REACT_POOL[(i * 3 + new Date().getHours()) % REACT_POOL.length]),
+        };
+      });
+      OPT.leadSec = num(args['lead-sec'], 1.8, 1, 5); // 첫 장면은 짧게 — 바로 가격 장면으로
+      OPT.xfade = 0.16;
+      if (!args.mbps) OPT.bitrate = 9_000_000; // 화면이 계속 움직여서 조금 더
+    }
     if (Array.isArray(d?.deals) && d.deals.length) {
       OPT.count = Math.min(10, d.deals.length); // 카드와 같이 10개까지 (template.html render)
       const best = Math.max(0, ...d.deals.slice(0, 10).map((x) => pctOf(x) ?? 0));
@@ -180,6 +209,8 @@ window.setIntro = (src) => new Promise(async (res, rej) => {
   v.onerror = () => rej(new Error('인트로 영상을 열지 못했어요 (' + (v.error && v.error.code) + ')'));
   v.src = URL.createObjectURL(await (await fetch(src)).blob());
 });
+window.photos = [];
+window.addPhoto = async (i, src) => { const bmp = await createImageBitmap(await (await fetch(src)).blob()); photos[i] = bmp; return [bmp.width, bmp.height]; };
 window.setLead = async (src) => { window.leadImg = await createImageBitmap(await (await fetch(src)).blob()); return [leadImg.width, leadImg.height]; };
 window.setMusic = async (src) => { window.musicBuf = await (await fetch(src)).arrayBuffer(); return musicBuf.byteLength; };
 
@@ -188,6 +219,10 @@ window.build = async (o) => {
   const holds = cards.map((_, i) => (i === 0 ? o.coverSec : i === n - 1 ? o.lastSec : o.sec));
   const starts = []; let t = 0;
   for (let i = 0; i < n; i++) { starts.push(t); t += holds[i] + (i < n - 1 ? T : 0); }
+  // 밈 모드 (--meme, 기본): 딜마다 장면 mD 초 + 끝장면 mOut 초
+  const MEME = o.meme && Array.isArray(o.memeDeals) && o.memeDeals.length && (window.photos || []).filter(Boolean).length >= o.memeDeals.length ? o.memeDeals : null;
+  const mD = MEME ? (MEME.length <= 5 ? 2.6 : 2.3) : 0, mOut = 2.0;
+  if (MEME) t = MEME.length * mD + mOut;
   const iv = document.getElementById('iv');
   const introDur = o.lead && window.leadImg ? o.leadSec
     : iv.src ? Math.min(o.introSec, Math.floor(iv.duration * FPS) / FPS - 1 / FPS) : 0; // 마지막 프레임은 빼고
@@ -555,6 +590,337 @@ window.build = async (o) => {
     ctx.restore();
     ctx.restore();
   };
+  // ── 밈 장면 (2026-12-04 사장님 "토큰 10배 더 써도 되니까 재밌고 후킹 제대로") ─────────────────────────
+  // 카드 사진을 옆으로 넘기던 것(평균 1초 시청) 대신 딜마다 장면을 새로 그린다:
+  //   흐린 제품 사진 바탕 + 실제 제품 사진 크게(천천히 확대) + 맨 위 밈 자막(타자 치듯) + 정가 '탕!' 빨간 줄 → 가격 촤르륵 떨어짐 →
+  //   '카칭' 번쩍 + 할인 도장 쾅 + 이모지 터짐 → 반응 스티커('실화냐?!') 쾅, 장면마다 화면 흔들림 · 효과음(소리 트랙에 직접 만들어 섞음).
+  // 끝장면은 오늘 딜 모아 보기 → 마지막 0.25초에 첫 장면(썸네일)으로 겹쳐 바뀐다 (릴스가 다시 돌 때 끊김 없이 = 다시 보기).
+  const clamp01 = (x) => Math.max(0, Math.min(1, x));
+  const easeOutBack = (x) => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
+  const easeOut = (x) => 1 - Math.pow(1 - x, 3);
+  const slamS = (s, at, len) => { const x = clamp01((s - at) / (len || 0.24)); return x <= 0 ? 0 : 2.3 - 1.3 * easeOutBack(x); }; // 크게 → 제자리 (살짝 넘침)
+  const shakeOf = (s, evs) => { let a = 0; for (const [at, amp] of evs) { const d = s - at; if (d >= 0 && d < 0.32) a += amp * Math.pow(1 - d / 0.32, 2); } return a; };
+  const fmtWon = (n) => Math.round(n).toLocaleString('ko-KR') + '원';
+  const MF = (px) => '900 ' + px + 'px Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
+  const outline = (s, x, y, size, fill, stroke, lw, align) => {
+    ctx.font = MF(size); ctx.textAlign = align || 'left'; ctx.lineJoin = 'round';
+    if (lw) { ctx.lineWidth = lw; ctx.strokeStyle = stroke; ctx.strokeText(s, x, y); }
+    ctx.fillStyle = fill; ctx.fillText(s, x, y);
+  };
+  const wrapLines = (text, size, maxW, maxLines) => { // '\n' 은 그대로, 넘치면 띄어쓰기에서 자름
+    ctx.font = MF(size);
+    const out = [];
+    for (const para of String(text).split('\n')) {
+      let cur = '';
+      for (const w of para.split(' ')) {
+        const nx = cur ? cur + ' ' + w : w;
+        if (cur && ctx.measureText(nx).width > maxW) { out.push(cur); cur = w; } else cur = nx;
+      }
+      if (cur) out.push(cur);
+    }
+    return out.slice(0, maxLines);
+  };
+  const fitWrap = (text, big, small, maxW, maxLines) => {
+    let size = big, lines = wrapLines(text, size, maxW, 9);
+    while (size > small && (lines.length > maxLines || lines.some((l) => ctx.measureText(l).width > maxW))) { size -= 4; lines = wrapLines(text, size, maxW, 9); }
+    return { size, lines: lines.slice(0, maxLines) };
+  };
+  const SFX = []; // [시각(초), 종류] — 소리 트랙에 섞는다
+  const leadEndCv = new OffscreenCanvas(W, H); // 끝 → 첫 장면 이어 붙이기용
+  if (MEME) {
+    const texts = MEME.map((d) => [d.top, d.react, d.title, d.price, d.was, d.nowLabel, d.emoji].join('')).join('') + (o.outroMeme || '') + '정가원#0123456789,%할인놓치면손해지금저장📌💬댓글달면링크DM!오늘의꿀딜💸🔥💰🤑';
+    await document.fonts.load(MF(100), texts).catch(() => null);
+    await document.fonts.load('800 40px Pretendard', texts).catch(() => null);
+  }
+  const photos = window.photos || [];
+  const prep = MEME ? MEME.map((d, i) => {
+    const im = photos[i];
+    if (!im) return null;
+    const c = Array.isArray(d.crop) && d.crop.length === 4 && d.crop.every((v) => v >= 0 && v <= 1) && d.crop[2] > d.crop[0] && d.crop[3] > d.crop[1] ? d.crop : [0, 0, 1, 1];
+    const sx = c[0] * im.width, sy = c[1] * im.height, sw = (c[2] - c[0]) * im.width, sh = (c[3] - c[1]) * im.height;
+    const bw = 270, bh = 480, bgc = new OffscreenCanvas(bw, bh), g = bgc.getContext('2d');
+    const k = Math.max(bw / sw, bh / sh), vw = bw / k, vh = bh / k;
+    g.fillStyle = '#2a1d17'; g.fillRect(0, 0, bw, bh);
+    g.filter = 'blur(9px) saturate(1.35)';
+    g.drawImage(im, sx + (sw - vw) / 2, sy + (sh - vh) / 2, vw, vh, -24, -24, bw + 48, bh + 48);
+    g.filter = 'none';
+    const vg = g.createLinearGradient(0, 0, 0, bh);
+    vg.addColorStop(0, 'rgba(20,12,8,0.72)'); vg.addColorStop(0.3, 'rgba(20,12,8,0.30)'); vg.addColorStop(0.62, 'rgba(20,12,8,0.30)'); vg.addColorStop(1, 'rgba(20,12,8,0.78)');
+    g.fillStyle = vg; g.fillRect(0, 0, bw, bh);
+    return { im, sx, sy, sw, sh, bg: bgc };
+  }) : [];
+  // 소리 시각 — 첫 장면(썸네일) 효과
+  if (MEME && introDur) {
+    SFX.push([0.02, 'boom'], [0.12, 'pop'], [0.3, 'hit'], [0.66, 'cash'], [Math.max(0, introDur - 0.14), 'whoosh']);
+  }
+  const sceneT = { cap: 0.04, was: 0.34, slash: 0.6, c0: 0.7, c1: 1.2, cash: 1.24, react: 1.56 };
+  if (MEME) {
+    MEME.forEach((d, k) => {
+      const S = introDur + k * mD, hasWas = d.wasN && d.nowN && d.nowN < d.wasN;
+      if (k) SFX.push([S - 0.06, 'whoosh']);
+      SFX.push([S + 0.05, 'pop']);
+      if (hasWas) {
+        SFX.push([S + sceneT.was, 'tick'], [S + sceneT.slash, 'hit']);
+        for (let q = sceneT.c0; q < sceneT.c1; q += 0.07) SFX.push([S + q, 'tick']);
+        SFX.push([S + sceneT.cash, 'cash']);
+      } else SFX.push([S + 0.5, 'cash']);
+      SFX.push([S + sceneT.react, 'boom']);
+    });
+    const O = introDur + MEME.length * mD;
+    SFX.push([O - 0.06, 'whoosh'], [O + 0.1, 'boom']);
+    MEME.slice(0, 6).forEach((_, i) => SFX.push([O + 0.42 + i * 0.09, 'pop']));
+    SFX.push([O + 1.15, 'cash']);
+  }
+  const accent = (THEMES[o.lead && o.lead.theme] || {}).bg || HONEY;
+  const fitContain = (P, maxW, maxH) => { const k = Math.min(maxW / P.sw, maxH / P.sh); return [P.sw * k, P.sh * k]; };
+  const memeBars = (k, fill) => {
+    const n = MEME.length, x0 = 60, gap = 8, w = (W - x0 * 2 - gap * (n - 1)) / n, y = 236;
+    for (let i = 0; i < n; i++) {
+      const x = x0 + i * (w + gap);
+      ctx.fillStyle = 'rgba(255,255,255,0.32)'; ctx.beginPath(); ctx.roundRect(x, y, w, 8, 4); ctx.fill();
+      const f = i < k ? 1 : i === k ? fill : 0;
+      if (f > 0) { ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.roundRect(x, y, Math.max(8, w * f), 8, 4); ctx.fill(); }
+    }
+  };
+  const burstShape = (r1, r2, ox, oy, spikes) => {
+    ctx.beginPath();
+    for (let i = 0; i < spikes * 2; i++) { const a = (i / (spikes * 2)) * Math.PI * 2, r = i % 2 ? r1 : r2; ctx.lineTo(ox + Math.cos(a) * r, oy + Math.sin(a) * r); }
+    ctx.closePath();
+  };
+  const particles = (s, at, ox, oy, emo, seed) => {
+    const d = s - at;
+    if (d < 0 || d > 1.1) return;
+    const list = [emo || '💸', '💸', '🔥', '💰', '✨'];
+    ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (let i = 0; i < 22; i++) {
+      const r1 = Math.sin(seed * 13.1 + i * 7.7) * 0.5 + 0.5, r2 = Math.sin(seed * 5.3 + i * 3.1) * 0.5 + 0.5;
+      const ang = -Math.PI * (0.08 + 0.84 * r1), sp = 900 + 900 * r2;
+      const x = ox + Math.cos(ang) * sp * d, y = oy + Math.sin(ang) * sp * d + 1800 * d * d;
+      ctx.globalAlpha = clamp01(1.25 - d * 1.2);
+      ctx.font = (54 + 40 * r2) + 'px "Apple Color Emoji", "Segoe UI Emoji", sans-serif';
+      ctx.fillText(list[i % list.length], x, y);
+    }
+    ctx.restore();
+  };
+  const drawScene = (k, s) => {
+    const d = MEME[k], P = prep[k], T = sceneT;
+    const hasWas = d.wasN && d.nowN && d.nowN < d.wasN;
+    const tCash = hasWas ? T.cash : 0.5;
+    const sh = shakeOf(s, hasWas ? [[T.slash, 14], [T.cash, 26], [T.react, 18]] : [[tCash, 26], [T.react, 18]]);
+    ctx.save();
+    ctx.translate(sh * Math.sin(s * 97 + k * 3), sh * Math.cos(s * 131 + k * 5));
+    // ① 흐린 제품 사진 바탕 (천천히 확대)
+    const bz = 1.08 + 0.05 * (s / mD);
+    ctx.drawImage(P.bg, (W - W * bz) / 2 - 30, (H - H * bz) / 2 - 30, W * bz + 60, H * bz + 60);
+    // ② 제품 사진 — 원본 그대로(잘라 내지 않음), 들어올 때 크게 → 제자리, 머무는 동안 안에서 천천히 확대
+    const [pw, ph] = fitContain(P, 900, 700), px = (W - pw) / 2, py = 560 + (700 - ph) / 2;
+    const ent = clamp01(s / 0.24), z = 1.22 - 0.22 * easeOut(ent), rot = (k % 2 ? 1 : -1) * 0.022 * (0.4 + 0.6 * ent);
+    ctx.save();
+    ctx.translate(W / 2, py + ph / 2); ctx.rotate(rot); ctx.scale(z, z); ctx.translate(-W / 2, -(py + ph / 2));
+    ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = 50; ctx.shadowOffsetY = 22;
+    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.roundRect(px - 14, py - 14, pw + 28, ph + 28, 34); ctx.fill();
+    ctx.shadowColor = 'transparent';
+    ctx.save(); ctx.beginPath(); ctx.roundRect(px, py, pw, ph, 22); ctx.clip();
+    const kb = 1 + 0.07 * (s / mD), vw = P.sw / kb, vh = P.sh / kb;
+    ctx.drawImage(P.im, P.sx + (P.sw - vw) / 2, P.sy + (P.sh - vh) / 2, vw, vh, px, py, pw, ph);
+    ctx.restore();
+    // 순위 딱지
+    const rk = '#' + (k + 1);
+    ctx.font = MF(66);
+    const rw = ctx.measureText(rk).width + 52;
+    ctx.fillStyle = INK; ctx.beginPath(); ctx.roundRect(px - 30, py - 40, rw, 96, 30); ctx.fill();
+    ctx.fillStyle = accent; ctx.textAlign = 'left'; ctx.fillText(rk, px - 4, py + 31);
+    // 상품 이름 — 사진 아래 테두리에 걸친 진한 알약
+    let ns = 48, name = d.title;
+    ctx.font = MF(ns);
+    while (ns > 36 && ctx.measureText(name).width > 760) { ns -= 2; ctx.font = MF(ns); }
+    while (name.length > 4 && ctx.measureText(name).width > 760) name = name.slice(0, -2).trimEnd() + '…';
+    const nw = ctx.measureText(name).width + 56;
+    ctx.fillStyle = INK; ctx.beginPath(); ctx.roundRect(W / 2 - nw / 2, py + ph - 10, nw, 80, 40); ctx.fill();
+    ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.fillText(name, W / 2, py + ph + 30 + ns * 0.36);
+    ctx.restore();
+    // ③ 할인 도장 — 가격이 다 떨어지는 순간 쾅
+    if (d.pct >= 10 && d.pct < 100) {
+      const sc = slamS(s, tCash, 0.26);
+      if (sc > 0) {
+        ctx.save();
+        ctx.translate(Math.min(px + pw - 40, W - 175), py + 40); ctx.rotate(0.14); ctx.scale(sc, sc);
+        ctx.fillStyle = 'rgba(42,29,23,0.9)'; burstShape(128, 152, 7, 11, 18); ctx.fill();
+        ctx.fillStyle = RED; burstShape(128, 152, 0, 0, 18); ctx.fill();
+        ctx.lineJoin = 'round'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 9; ctx.stroke();
+        ctx.textAlign = 'center'; ctx.fillStyle = '#ffffff'; ctx.font = MF(104); ctx.fillText(d.pct + '%', 0, 26, 230);
+        ctx.fillStyle = HONEY; ctx.font = MF(48); ctx.fillText('할인', 0, 86);
+        ctx.restore();
+      }
+    }
+    // ④ 맨 위 밈 자막 — 흰 글자 · 검은 테두리, 타자 치듯 나온다
+    const cap = String(d.top || '').trim();
+    if (cap) {
+      let fw = fitWrap(cap, 92, 70, 940, 1); // 한 줄에 들어가면 한 줄로 (어색한 줄바꿈 방지)
+      ctx.font = MF(fw.size);
+      if (cap.includes('\n') || fw.lines.length > 1 || ctx.measureText(fw.lines[0] || '').width > 940) fw = fitWrap(cap, 92, 58, 930, 2);
+      const { size, lines } = fw;
+      const total = lines.join('').length, shown = Math.ceil(total * clamp01((s - T.cap) / 0.32));
+      let used = 0;
+      lines.forEach((ln, li) => {
+        const part = ln.slice(0, Math.max(0, shown - used)); used += ln.length;
+        if (part) outline(part, W / 2, 330 + size * 0.9 + li * size * 1.16, size, '#ffffff', '#111111', Math.round(size * 0.2), 'center');
+      });
+    }
+    // ⑤ 정가 → '탕!' 빨간 줄 → 가격 촤르륵 → 카칭
+    const left = 84;
+    if (hasWas) {
+      const a = clamp01((s - T.was) / 0.12);
+      if (a > 0) {
+        ctx.save(); ctx.globalAlpha = a;
+        const lab = (d.wasLabel || '정가') + ' ';
+        ctx.font = MF(56);
+        const lw = ctx.measureText(lab).width, ww = ctx.measureText(d.was).width;
+        outline(lab + d.was, left, 1396, 56, '#ffffff', '#111111', 12, 'left');
+        const sl = clamp01((s - T.slash) / 0.1);
+        if (sl > 0) {
+          ctx.save(); ctx.translate(left + lw - 8, 1376); ctx.rotate(-0.08);
+          ctx.fillStyle = RED; ctx.fillRect(0, -6, (ww + 24) * sl, 12);
+          ctx.restore();
+        }
+        if (d.nowLabel && s > T.c0) {
+          ctx.font = MF(44);
+          const tw = ctx.measureText(d.nowLabel).width + 40, xx = left + lw + ww + 40;
+          ctx.fillStyle = accent; ctx.beginPath(); ctx.roundRect(xx, 1338, tw, 70, 35); ctx.fill();
+          ctx.fillStyle = INK; ctx.textAlign = 'left'; ctx.fillText(d.nowLabel, xx + 20, 1389);
+        }
+        ctx.restore();
+      }
+    }
+    let priceText = null, ps = 1;
+    if (hasWas && s >= T.c0) {
+      const p = clamp01((s - T.c0) / (T.c1 - T.c0));
+      priceText = p >= 1 ? d.price : fmtWon(d.wasN - (d.wasN - d.nowN) * easeOut(p));
+      ps = s >= tCash ? slamS(s, tCash, 0.22) : 1;
+    } else if (!hasWas && s >= tCash) { priceText = d.price; ps = slamS(s, tCash, 0.24); }
+    if (priceText && ps > 0) {
+      let size = 176;
+      ctx.font = MF(size);
+      while (size > 100 && ctx.measureText(d.price).width > 800) { size -= 6; ctx.font = MF(size); }
+      ctx.save();
+      ctx.translate(left, 1580); ctx.scale(ps, ps);
+      outline(priceText, 0, 0, size, s >= tCash ? RED : '#ffffff', s >= tCash ? '#ffffff' : '#111111', 20, 'left');
+      ctx.restore();
+    }
+    particles(s, tCash, left + 330, 1500, d.emoji, k + 1);
+    // ⑥ 반응 스티커 — 쾅
+    const react = String(d.react || '').trim();
+    const rs = slamS(s, T.react, 0.24);
+    if (react && rs > 0) {
+      let size = 104;
+      ctx.font = MF(size);
+      while (size > 64 && ctx.measureText(react).width > 760) { size -= 4; ctx.font = MF(size); }
+      const tw = ctx.measureText(react).width, bw2 = tw + 80, bh2 = size + 56;
+      ctx.save();
+      ctx.translate(W / 2 + (k % 2 ? 60 : -60), py + ph * 0.62); ctx.rotate(k % 2 ? 0.07 : -0.08); ctx.scale(rs, rs);
+      ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.beginPath(); ctx.roundRect(-bw2 / 2 + 9, -bh2 / 2 + 13, bw2, bh2, 30); ctx.fill();
+      ctx.fillStyle = HONEY; ctx.beginPath(); ctx.roundRect(-bw2 / 2, -bh2 / 2, bw2, bh2, 30); ctx.fill();
+      ctx.lineWidth = 8; ctx.strokeStyle = INK; ctx.stroke();
+      ctx.fillStyle = INK; ctx.textAlign = 'center'; ctx.font = MF(size); ctx.fillText(react, 0, size * 0.36);
+      ctx.restore();
+    }
+    // ⑦ 댓글 → 링크 DM 약속 (DM 이 될 때만)
+    if (o.dmPopup) {
+      const msg = '💬 댓글 달면 링크 DM!';
+      ctx.font = '800 ' + popFont(40);
+      const tw = ctx.measureText(msg).width, bw3 = tw + 60;
+      const sc = 0.6 + 0.4 * easeOutBack(clamp01((s - 0.1) / 0.3));
+      ctx.save(); ctx.translate(left + bw3 / 2 - 10, 1700); ctx.scale(sc, sc);
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.roundRect(-bw3 / 2, -40, bw3, 80, 40); ctx.fill();
+      ctx.fillStyle = INK; ctx.textAlign = 'center'; ctx.fillText(msg, 0, 14);
+      ctx.restore();
+    }
+    ctx.restore();
+    memeBars(k, clamp01(s / mD));
+    // 번쩍 — 들어올 때 · 카칭
+    const fl = Math.max(0.6 * (1 - clamp01(s / 0.14)), 0.4 * (1 - clamp01((s - tCash) / 0.12)) * (s >= tCash ? 1 : 0));
+    if (fl > 0) { ctx.fillStyle = 'rgba(255,255,255,' + fl.toFixed(3) + ')'; ctx.fillRect(0, 0, W, H); }
+  };
+  const drawOutro = (s) => {
+    ctx.save();
+    const sh = shakeOf(s, [[0.1, 22], [1.15, 14]]);
+    ctx.translate(sh * Math.sin(s * 97), sh * Math.cos(s * 131));
+    ctx.fillStyle = accent; ctx.fillRect(-40, -40, W + 80, H + 80);
+    const gap = 46, drift = (s * 30) % gap;
+    ctx.fillStyle = 'rgba(42,29,23,0.08)';
+    for (let yy = -gap; yy < H + gap; yy += gap) for (let xx = -gap; xx < W + gap; xx += gap) { ctx.beginPath(); ctx.arc(xx + drift, yy + drift, 7, 0, Math.PI * 2); ctx.fill(); }
+    // 큰 글자 (== 는 빨간 상자)
+    const title = String(o.outroMeme || '놓치면 ==손해!==\n지금 저장 📌');
+    const lines = title.split('\n').slice(0, 2);
+    const ts = slamS(s, 0.06, 0.26);
+    if (ts > 0) {
+      ctx.save(); ctx.translate(W / 2, 470); ctx.scale(ts, ts); ctx.rotate(-0.03);
+      lines.forEach((ln, li) => {
+        const segs = ln.split(/(==[^=]+==)/).filter(Boolean).map((p) => (/^==.*==$/.test(p) ? { hi: true, s: p.slice(2, -2) } : { hi: false, s: p }));
+        let size = 120; ctx.font = MF(size);
+        const wOf = () => segs.reduce((a, g) => a + ctx.measureText(g.s).width + (g.hi ? 44 : 0), 0);
+        while (size > 70 && wOf() > 920) { size -= 4; ctx.font = MF(size); }
+        let x = -wOf() / 2; const y = (li - (lines.length - 1) / 2) * size * 1.2 + size * 0.36;
+        for (const g of segs) {
+          const w = ctx.measureText(g.s).width;
+          if (g.hi) {
+            ctx.fillStyle = 'rgba(42,29,23,0.9)'; ctx.beginPath(); ctx.roundRect(x + 6, y - size * 0.86 + 9, w + 44, size * 1.08, 20); ctx.fill();
+            ctx.fillStyle = RED; ctx.beginPath(); ctx.roundRect(x, y - size * 0.86, w + 44, size * 1.08, 20); ctx.fill();
+            ctx.fillStyle = '#ffffff'; ctx.textAlign = 'left'; ctx.fillText(g.s, x + 22, y);
+            x += w + 44;
+          } else { ctx.fillStyle = INK; ctx.textAlign = 'left'; ctx.fillText(g.s, x, y); x += w; }
+        }
+      });
+      ctx.restore();
+    }
+    // 오늘 딜 모아 보기 (3 × 2, 차례로 톡톡)
+    const show = MEME.slice(0, 6), cols = 3, cw2 = 290, chh = 290, gx = (W - cols * cw2 - (cols - 1) * 24) / 2;
+    show.forEach((d, i) => {
+      const P = prep[i]; if (!P) return;
+      const sc = 0.4 + 0.6 * easeOutBack(clamp01((s - 0.42 - i * 0.09) / 0.26));
+      if (s < 0.42 + i * 0.09) return;
+      const cxx = gx + (i % cols) * (cw2 + 24) + cw2 / 2, cyy = 820 + Math.floor(i / cols) * (chh + 96) + chh / 2;
+      ctx.save(); ctx.translate(cxx, cyy); ctx.rotate(((i * 37) % 7 - 3) * 0.012); ctx.scale(sc, sc);
+      ctx.fillStyle = 'rgba(42,29,23,0.9)'; ctx.beginPath(); ctx.roundRect(-cw2 / 2 + 6, -chh / 2 + 9, cw2, chh, 26); ctx.fill();
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.roundRect(-cw2 / 2, -chh / 2, cw2, chh, 26); ctx.fill();
+      ctx.save(); ctx.beginPath(); ctx.roundRect(-cw2 / 2 + 10, -chh / 2 + 10, cw2 - 20, chh - 20, 18); ctx.clip();
+      const k2 = Math.max((cw2 - 20) / P.sw, (chh - 20) / P.sh), vw = (cw2 - 20) / k2, vh = (chh - 20) / k2;
+      ctx.drawImage(P.im, P.sx + (P.sw - vw) / 2, P.sy + (P.sh - vh) / 2, vw, vh, -cw2 / 2 + 10, -chh / 2 + 10, cw2 - 20, chh - 20);
+      ctx.restore();
+      let fs = 50; ctx.font = MF(fs);
+      while (fs > 30 && ctx.measureText(d.price).width > cw2 - 10) { fs -= 2; ctx.font = MF(fs); }
+      outline(d.price, 0, chh / 2 + 52, fs, RED, '#ffffff', 12, 'center');
+      ctx.restore();
+    });
+    const msg = o.dmPopup ? '💬 댓글 달면 링크 DM!' : '📌 저장해 두고 천천히 보기';
+    const ms = slamS(s, 1.15, 0.24);
+    if (ms > 0) {
+      ctx.font = MF(62);
+      const bw3 = ctx.measureText(msg).width + 80;
+      ctx.save(); ctx.translate(W / 2, 1520); ctx.scale(ms, ms);
+      ctx.fillStyle = 'rgba(42,29,23,0.9)'; ctx.beginPath(); ctx.roundRect(-bw3 / 2 + 6, -56, bw3, 112, 56); ctx.fill();
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.roundRect(-bw3 / 2, -62, bw3, 112, 56); ctx.fill();
+      ctx.lineWidth = 7; ctx.strokeStyle = INK; ctx.stroke();
+      ctx.fillStyle = INK; ctx.textAlign = 'center'; ctx.fillText(msg, 0, 16);
+      ctx.restore();
+    }
+    ctx.restore();
+    const fl = 0.55 * (1 - clamp01(s / 0.14));
+    if (fl > 0) { ctx.fillStyle = 'rgba(255,255,255,' + fl.toFixed(3) + ')'; ctx.fillRect(0, 0, W, H); }
+    // 마지막 0.25초: 첫 장면으로 겹쳐 바뀜 (다시 돌 때 끊김 없이)
+    const lp = clamp01((s - (mOut - 0.25)) / 0.25);
+    if (lp > 0 && o.lead && window.leadImg) { ctx.globalAlpha = lp; ctx.drawImage(leadEndCv, 0, 0); ctx.globalAlpha = 1; }
+  };
+  const drawMeme = (time) => {
+    ctx.textBaseline = 'alphabetic';
+    const k = Math.floor(time / mD);
+    if (k < MEME.length) drawScene(k, time - k * mD);
+    else drawOutro(time - MEME.length * mD);
+  };
+  if (MEME) {
+    if (o.lead && window.leadImg) { drawLead(0); leadEndCv.getContext('2d').drawImage(cv, 0, 0); }
+    drawMeme(0); first.getContext('2d').drawImage(cv, 0, 0); // 첫 장면 → 첫 딜로 넘어갈 때 쓰는 그림
+  }
   const seekTo = (s) => new Promise((res) => {
     if (Math.abs(iv.currentTime - s) < 1e-6 && iv.readyState >= 2) return res();
     const done = () => { iv.removeEventListener('seeked', done); res(); };
@@ -565,7 +931,13 @@ window.build = async (o) => {
     const p = time > introDur - o.xfade ? ease(Math.min(1, (time - (introDur - o.xfade)) / o.xfade)) : 0;
     ctx.save();
     ctx.translate(-p * W, 0);
-    if (o.lead && window.leadImg) drawLead(time);
+    if (o.lead && window.leadImg) {
+      const sh = MEME ? shakeOf(time, [[0.02, 18], [0.3, 14], [0.66, 20]]) : 0;
+      if (sh) ctx.translate(sh * Math.sin(time * 97), sh * Math.cos(time * 131));
+      drawLead(time);
+      const fl = MEME ? 0.5 * (1 - clamp01(time / 0.1)) * (time > 0 ? 1 : 0) : 0; // 첫 프레임(썸네일)은 깨끗하게
+      if (fl > 0) { ctx.fillStyle = 'rgba(255,255,255,' + fl.toFixed(3) + ')'; ctx.fillRect(0, 0, W, H); }
+    }
     else {
       await seekTo(time);
       const vw = iv.videoWidth, vh = iv.videoHeight, k = Math.max(W / vw, H / vh); // 꽉 채움 (넘치는 쪽은 잘림)
@@ -590,7 +962,7 @@ window.build = async (o) => {
   for (let f = 0; f < frames; f++) {
     if (err) throw err;
     const time = f / FPS;
-    if (time < introDur) await drawIntro(time); else draw(time - introDur);
+    if (time < introDur) await drawIntro(time); else if (MEME) drawMeme(time - introDur); else draw(time - introDur);
     const fr = new VideoFrame(cv, { timestamp: Math.round((f * 1e6) / FPS), duration: Math.round(1e6 / FPS) });
     venc.encode(fr, { keyFrame: f % (FPS * 2) === 0 });
     fr.close();
@@ -606,18 +978,48 @@ window.build = async (o) => {
   try {
     const SR = 48000, total_s = Math.round(total * SR);
     let pcm = null; // [왼쪽, 오른쪽] Float32Array
-    if (window.musicBuf) {
+    if (window.musicBuf || SFX.length) {
       try {
         const off = new OfflineAudioContext(2, total_s, SR);
+        const comp = off.createDynamicsCompressor(); comp.threshold.value = -12; comp.ratio.value = 4; comp.attack.value = 0.003; comp.release.value = 0.15;
+        comp.connect(off.destination);
+        // 효과음 — 파일 없이 여기서 만든다 (휙 · 톡 · 틱 · 탕 · 카칭 · 쿵)
+        const nb = off.createBuffer(1, SR, SR), nd = nb.getChannelData(0);
+        let sd = 11; for (let i = 0; i < nd.length; i++) { sd = (sd * 1103515245 + 12345) & 0x7fffffff; nd[i] = (sd / 0x7fffffff) * 2 - 1; }
+        const env = (g, at, peak, a, d) => { g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(peak, at + a); g.gain.exponentialRampToValueAtTime(0.0001, at + a + d); };
+        const noise = (at, dur, type, f0, f1, peak, q) => {
+          const s = off.createBufferSource(); s.buffer = nb;
+          const f = off.createBiquadFilter(); f.type = type; f.Q.value = q || 1; f.frequency.setValueAtTime(f0, at); if (f1) f.frequency.exponentialRampToValueAtTime(f1, at + dur);
+          const g = off.createGain(); env(g, at, peak, Math.min(0.12, dur * 0.4), dur);
+          s.connect(f).connect(g).connect(comp); s.start(at); s.stop(at + dur + 0.2);
+        };
+        const tone = (at, type, f0, f1, dur, peak, a) => {
+          const os = off.createOscillator(); os.type = type; os.frequency.setValueAtTime(f0, at); if (f1) os.frequency.exponentialRampToValueAtTime(f1, at + dur);
+          const g = off.createGain(); env(g, at, peak, a || 0.004, dur);
+          os.connect(g).connect(comp); os.start(at); os.stop(at + dur + 0.1);
+        };
+        for (const [at0, kind] of SFX) {
+          const at = Math.max(0.001, at0);
+          if (at > total - 0.05) continue;
+          if (kind === 'whoosh') noise(at, 0.26, 'bandpass', 350, 5200, 0.55, 1.4);
+          else if (kind === 'pop') tone(at, 'sine', 520, 1250, 0.09, 0.45);
+          else if (kind === 'tick') tone(at, 'square', 1700, 0, 0.025, 0.07);
+          else if (kind === 'hit') { tone(at, 'sine', 170, 42, 0.32, 0.9); noise(at, 0.06, 'highpass', 2500, 0, 0.5); }
+          else if (kind === 'cash') { noise(at, 0.05, 'highpass', 4000, 0, 0.45); tone(at + 0.03, 'triangle', 2093, 0, 0.5, 0.32); tone(at + 0.1, 'triangle', 2637, 0, 0.6, 0.3); tone(at + 0.03, 'sine', 4186, 0, 0.3, 0.1); }
+          else if (kind === 'boom') { tone(at, 'sine', 110, 34, 0.55, 1.0); noise(at, 0.22, 'lowpass', 900, 120, 0.5); }
+        }
+        if (SFX.length) music = { sfx: SFX.length };
+        if (window.musicBuf) try { // 음악을 못 읽어도 효과음은 남긴다
         const buf = await off.decodeAudioData(musicBuf.slice(0)); // 48kHz 로 바꿔 준다
         const src = off.createBufferSource(); src.buffer = buf; src.loop = buf.duration < total;
-        const g = off.createGain(), end = total, vol = o.volume;
+        const g = off.createGain(), end = total, vol = SFX.length ? o.volume * 0.6 : o.volume; // 효과음이 있으면 음악은 조금 낮게
         g.gain.setValueAtTime(0, 0); g.gain.linearRampToValueAtTime(vol, 0.25);
         g.gain.setValueAtTime(vol, Math.max(0.3, end - 1.5)); g.gain.linearRampToValueAtTime(0, end);
-        src.connect(g).connect(off.destination); src.start(0);
+        src.connect(g).connect(comp); src.start(0);
+        music = { seconds: +buf.duration.toFixed(2), looped: src.loop, sfx: SFX.length };
+        } catch (e) { music = SFX.length ? { sfx: SFX.length, music_error: String(e && e.message || e) } : { error: String(e && e.message || e) }; }
         const r = await off.startRendering();
         pcm = [r.getChannelData(0), r.getChannelData(1)];
-        music = { seconds: +buf.duration.toFixed(2), looped: src.loop };
       } catch (e) { music = { error: String(e && e.message || e) }; }
     }
     const aenc = new AudioEncoder({
@@ -644,7 +1046,7 @@ window.build = async (o) => {
   for (const p of parts) { buf.set(p, off); off += p.length; }
   window.outBuf = buf;
   return {
-    fps: FPS, frames, total, cards: n, bytes: size, intro: introDur ? +introDur.toFixed(2) : 0, music,
+    fps: FPS, frames, total, cards: n, meme: MEME ? { deals: MEME.length, scene_s: mD, outro_s: mOut, sfx: SFX.length } : null, bytes: size, intro: introDur ? +introDur.toFixed(2) : 0, music,
     avcC: [...avcC], vSizes: vch.map((c) => c.d.length), vKeys: vch.map((c, i) => (c.k ? i : -1)).filter((i) => i >= 0),
     audio,
   };
@@ -851,11 +1253,36 @@ async function main() {
       const [w, h] = await js(`addCard(${JSON.stringify('data:image/jpeg;base64,' + b64)})`);
       if (w !== 1080 || h !== 1350) console.error(`⚠ ${f} 크기가 ${w}×${h} 예요 (1080×1350 기준으로 늘이거나 줄여 넣음).`);
     }
+    if (OPT.meme) { // 딜마다 진짜 제품 사진 — 원본(판매처) → 카드에서 찍은 사진 → 그 딜 카드 통째로
+      let miss = 0;
+      for (let i = 0; i < OPT.memeDeals.length; i++) {
+        const cand = [...(MEME_SRC[i] || []), files[i + 1] ? { file: path.join(dir, files[i + 1]), crop: null, card: true } : null].filter(Boolean);
+        let ok = false;
+        for (const c of cand) {
+          try {
+            const ext = path.extname(c.file).toLowerCase(), mt = ext === '.png' ? 'image/png' : ext === '.webp' ? 'image/webp' : 'image/jpeg';
+            const [pw, ph] = await js(`addPhoto(${i}, ${JSON.stringify(`data:${mt};base64,` + fs.readFileSync(c.file).toString('base64'))})`);
+            const cr = c.crop ?? [0, 0, 1, 1];
+            if (!c.card && Math.min((cr[2] - cr[0]) * pw, (cr[3] - cr[1]) * ph) < 280) continue; // 너무 작으면 다음 후보
+            OPT.memeDeals[i].crop = c.crop; OPT.memeDeals[i].photo = c.card ? 'card' : path.basename(c.file); ok = true; break;
+          } catch { /* 다음 후보 */ }
+        }
+        if (!ok) miss++;
+      }
+      if (miss) { console.error(`⚠ 밈 장면: 사진을 못 찾은 딜 ${miss}개 — 예전 카드 넘기기로 만들어요.`); OPT.meme = false; OPT.leadSec = num(args['lead-sec'], 2.2, 1, 5); OPT.xfade = 0.4; }
+    }
     if (use.length !== files.length) OPT.coverSec = OPT.sec; // 첫 장도 제품 카드라 같은 시간
     if (!OPT.count && files.length >= 3) OPT.count = Math.min(10, files.length - 2); // cards.json 이 없으면 표지 · 마무리 빼고 센다
     if (MUSIC) await js(`setMusic(${JSON.stringify(`data:${mime(MUSIC_NAME)};base64,` + MUSIC.toString('base64'))})`);
     const t0 = Date.now();
-    const meta = await js(`build(${JSON.stringify(OPT)})`);
+    let meta;
+    try { meta = await js(`build(${JSON.stringify(OPT)})`); }
+    catch (e) {
+      if (!OPT.meme) throw e;
+      console.error(`⚠ 밈 장면 만들기 실패 (${e.message}) — 예전 카드 넘기기로 다시 만들어요.`);
+      OPT.meme = false; OPT.leadSec = num(args['lead-sec'], 2.2, 1, 5); OPT.xfade = 0.4;
+      meta = await js(`build(${JSON.stringify(OPT)})`);
+    }
     if (meta.audio?.error) console.error(`⚠ 소리 트랙을 못 만들었어요 (${meta.audio.error}) — 영상만 넣어요. 인스타가 거절하면 이게 원인일 수 있어요.`);
     if (meta.music?.error) console.error(`⚠ 배경음악을 못 넣었어요 (${meta.music.error}) — 무음으로 만들어요.`);
     // 데이터 받기 (4MB 씩)
@@ -882,6 +1309,7 @@ async function main() {
       thumb_count: meta.intro && OPT.count ? OPT.count : null, // 썸네일(첫 장면)의 '꿀딜 N개'
       thumb_max_off: meta.intro && OPT.count && OPT.maxOff ? OPT.maxOff : null, // 그 옆 '최대 N%↓'
       lead: OPT.lead ? { theme: OPT.lead.theme || null, ref: OPT.lead.ref, title: OPT.lead.title, price: OPT.lead.price, pct: OPT.lead.pct, hook: OPT.lead.hook || '이 가격\n==실화?!==' } : null, // 첫 장면이 1등 딜이면 (--lead)
+      meme: meta.meme ? { ...meta.meme, photos: OPT.memeDeals.map((x) => x.photo), react: OPT.memeDeals.map((x) => x.react) } : null, // 밈 장면으로 만들어졌으면
       dm_popup: !!OPT.dmPopup, // 제품 카드 내내 '💬 댓글 → 링크' 말풍선 (cards.json cta 가 있을 때만)
       media: { intro: meta.intro && !OPT.lead ? MEDIA.intro : null, music: meta.music && !meta.music.error ? MEDIA.music : null },
       took_s: Math.round((Date.now() - t0) / 1000),
