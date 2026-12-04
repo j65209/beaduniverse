@@ -21187,10 +21187,10 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
     const det=x=>x && x!=='.' ? ' '+e(x) : '';
     const ymd=String(lb.rcpt_ymd||''), d=ymd.length===8 ? `${ymd.slice(0,4)}-${ymd.slice(4,6)}-${ymd.slice(6)}` : '';
     const frt=CJB_FRT_NM[lb.frt_dv]||'신용';
-    // 12-04 사장님 "에이전트(화면)에 적힌 거랑 출력이 다름 · 1+1 다 뜸" — 운송장 상품도 화면과 같은 [제품 · 옵션] 정리(cjbGdsItems)로 찍음, 정리가 비면 원래 글자
-    const gdsTxt=g=>{ const raw=String(g.nm||'')+(g.opt && !String(g.nm||'').includes(g.opt) ? ' / '+g.opt : ''); let it=[]; try{ it=cjbGdsItems(raw); }catch(_){ }
-      const t=it.filter(i=>i.p || i.o.length).map(i=>[i.p, ...i.o].filter(Boolean).join(' · ')).join(' + '); return t || raw; };
-    const goods=lb.goods||[], gl=goods.slice(0,12).map((g,i)=>`<div>${i+1}. ${e(gdsTxt(g))} -${Number(g.qty)||1}개</div>`).join('')+(goods.length>12 ? `<div>… 외 ${goods.length-12}건</div>` : '');
+    // 12-04 사장님 "에이전트(화면)에 적힌 거랑 출력이 다름 · 1+1 다 뜸" → "적힌 그대로 출력" — 운송장 상품 줄 = 접수 내역 화면 상품 칸과 같은 줄 · 같은 글자(cjbGdsItems), 번호 안 붙임, 수량은 2개 이상일 때만 ×N
+    const gLine=g=>{ const raw=String(g.nm||''); let it=[]; try{ it=cjbGdsItems(raw); }catch(_){ } const q=Number(g.qty)||1, qs=q>1 ? ` ×${q}` : '';
+      return it.length ? it.map(i=>(i.p || '옵션')+(i.o.length ? ' · '+i.o.join(' · ') : '')+qs) : [raw+qs]; };
+    const goods=lb.goods||[], gls=goods.flatMap(gLine), gl=gls.slice(0,12).map(x=>`<div>${e(x)}</div>`).join('')+(gls.length>12 ? `<div>… 외 ${gls.length-12}줄</div>` : '');
     const memo=[p.show_memo ? lb.memo : '', p.note].filter(x=>String(x||'').trim()).join(' · ');
     const mks=[lb.env==='dev' ? '<span class="mk r">시험</span>' : lb.env==='sample' ? '<span class="mk r">견본</span>' : '',
       lb.rcpt_dv==='02' ? '<span class="mk">반품</span>' : '',
