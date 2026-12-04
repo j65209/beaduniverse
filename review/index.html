@@ -74,6 +74,11 @@
   .card textarea { width: 100%; margin-top: 8px; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; min-height: 58px; resize: vertical; outline: none; font-size: 13px } .card textarea:focus { border-color: #4f7fcf }
   .by { font-size: 12px; color: var(--t3); margin-top: 4px; min-height: 18px } .by.err { color: var(--red) }
   .badge { font-size: 12px; font-weight: 700; border: 1px solid var(--line2); border-radius: 999px; padding: 0 8px; color: var(--t2) }
+  .abs { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 7px }
+  .ab { font-size: 12px; font-weight: 700; border-radius: 999px; padding: 2px 9px; background: #eef2ff; color: #3446a8; white-space: nowrap; border: 1px solid #d7defc }
+  .ab.see { background: #eef4ff; color: #1e40af; border-color: #cddcfb } .ab.call { background: #ecfdf3; color: #047857; border-color: #bfeccf } .ab.wait { background: #fff7e6; color: #b45309; border-color: #f8d9a0 } .ab.last { background: #f4f5f7; color: #475569; border-color: #e2e5ea } .ab.none { background: #fff1f3; color: #be123c; border-color: #fbc8d2 }
+  .bsum { background: #fff; border: 1px solid #f1d58a; border-radius: 10px; padding: 9px 12px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: 13px } .bsum b { margin-right: 4px }
+  .alog { margin-top: 6px; font-size: 12.5px } .alog summary { cursor: pointer; color: var(--t2); font-weight: 600 } .alog summary span { color: #b45309; font-weight: 600; font-size: 11.5px; margin-left: 4px } .alog ol { list-style: none; margin: 6px 0 0; padding: 0; max-height: 180px; overflow: auto } .alog li { padding: 3px 0; border-top: 1px solid #f0f2f5 } .alog time { color: var(--t3); font-variant-numeric: tabular-nums }
   .empty { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 44px 20px; text-align: center; color: var(--t3) } .more { align-self: center; height: 40px; padding: 0 22px; margin-top: 4px }
   .ov { position: fixed; inset: 0; z-index: 200; background: rgba(15, 23, 42, .72); display: flex; align-items: center; justify-content: center; padding: 20px } .ov > img { max-width: 100%; max-height: calc(100dvh - 40px); border-radius: 8px; object-fit: contain } .ov .box { background: #fff; border-radius: 16px; padding: 22px; width: min(560px, 100%); max-height: calc(100dvh - 40px); overflow: auto } .ov h3 { margin: 0 0 10px; font-size: 17px } .ov .box p, .ov .box li { color: var(--t2); margin: 5px 0 } .ov ul { padding-left: 18px; margin: 0 0 12px }
   .ov .x { position: absolute; right: 18px; top: 18px; width: 42px; height: 42px; border-radius: 50%; border: 0; background: #fff; font-size: 20px; line-height: 1 }
@@ -81,7 +86,7 @@
   .lock { position: fixed; inset: 0; z-index: 400; background: var(--bg); display: flex; align-items: center; justify-content: center; padding: 16px } .lock-box { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 26px; width: min(340px, 100%); display: flex; flex-direction: column; gap: 10px; text-align: center } .lock-box input { height: 42px; border: 1px solid var(--line); border-radius: 10px; text-align: center; font-size: 18px; letter-spacing: 4px; outline: none } .lock-box .err { color: var(--red); font-size: 12.5px; min-height: 18px }
   .ios-top { display: none }
   @media (min-width: 1600px) { .list { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: stretch } .card { grid-template-columns: minmax(0, 1fr) 276px 226px } .card > div { padding: 14px } .st button { font-size: 12px } }
-  @media (max-width: 1080px) { .card { grid-template-columns: minmax(0, 1fr) 280px } .card > div:last-child { grid-column: 1 / -1; border-left: 0; border-top: 1px solid #f0f2f5 } .st { grid-template-columns: repeat(5, 1fr) } }
+  @media (max-width: 1080px) { .card { grid-template-columns: minmax(0, 1fr) 280px } .card > div:last-child { grid-column: 1 / -1; border-left: 0; border-top: 1px solid #f0f2f5 } .st { grid-template-columns: repeat(6, 1fr) } }
   @media (max-width: 720px) {
     .top { padding: 6px 10px; gap: 6px } .stamp { flex: 1 } #app { padding: 10px 10px 30px } .card { grid-template-columns: minmax(0, 1fr) } .card > div { padding: 12px } .card > div + div { border-left: 0; border-top: 1px solid #f0f2f5 }
     .tools .inp { flex: 1 1 100% } .cnt { margin-left: 0 } .seg { width: 100% } .seg button { flex: 1; padding: 0 8px } .inp, .card textarea { font-size: 16px } .st button { font-size: 12px } .xl { display: none }
@@ -116,6 +121,7 @@
     <input class="inp" id="q" placeholder="글 · 상품 · 이름 · 번호 찾기" aria-label="찾기">
     <span class="cnt" id="cnt"></span>
   </div>
+  <div id="bsum" hidden></div>
   <div class="notice" id="notice" hidden></div>
   <div class="list" id="list"></div>
   <div class="empty" id="empty" hidden></div>
@@ -137,7 +143,14 @@
   const BR = { kop: ['코페리', '#1d4ed8'], apt: ['아페티', '#b45309'], koz: ['코즈미', '#0f766e'] };
   // 2026-12-01 사장님 "기존 1점 리뷰 관리는 플랫폼만" — 식스샵 프로(홈페이지) 리뷰는 악성 리뷰 감지기(badreview/)로. 자료(/cs/reviews)엔 그대로 있고 화면에서만 뺌
   const MALL = { ably: '에이블리', zigzag: '지그재그', '29cm': '29CM' };
-  const STS = [['', '연락 전'], ['try', '연락함'], ['done', '삭제됨'], ['no', '거절'], ['skip', '제외']];
+  const STS = [['', '연락 전'], ['wait', '연락 중'], ['try', '연락함'], ['done', '삭제됨'], ['no', '거절'], ['skip', '제외']];
+  /* 누가 언제 무엇을 눌렀나 — 대표만 본다 (2026-12-04 사장님 "희선님이 언제 확인하고 연락했는지 컨텍중인지 … 버튼클릭 같은거 누른거 대표들만 확인 가능하게, 배지로 잘 보이게")
+     · 기록 = 맥미니 cs_review.py marks[id].log [{t, by, a}] (POST /cs/review-mark 에 act). 고객에게 나가는 것 없음
+     · '확인' = 대표 아닌 사람 화면에 카드가 1.5초 넘게 보이면 사람마다 한 번 · 번호 복사 · 전화 · 문자 · 안내 글 복사 · 상태 · 메모 · 후보 고르기
+     · 화면에서만 가림(자료엔 이름 · 시각만 있음): 대표 이름 + 관리자 PIN 일 때만 그린다 */
+  const ACT = { see: ['👀', '확인'], copy: ['📋', '번호 복사'], call: ['📞', '전화'], sms: ['✉️', '문자'], msg: ['📝', '안내 글 복사'], pick: ['👤', '주문 고름'], memo: ['🗒️', '메모'], 'st:': ['↩️', '연락 전으로'], 'st:wait': ['⏳', '연락 중'], 'st:try': ['✅', '연락함'], 'st:done': ['🗑️', '삭제됨'], 'st:no': ['🚫', '거절'], 'st:skip': ['➖', '제외'] };
+  const isBossView = () => { try { return !!(window.BossGuard && BossGuard.isBoss(ME()) && lsGet('brightbeed_role') === 'master'); } catch (e) { return false; } };
+  const hm = t => { const d = new Date(t), n = new Date(), p = x => String(x).padStart(2, '0'); return (d.toDateString() === n.toDateString() ? '오늘 ' : `${d.getMonth() + 1}/${d.getDate()} `) + `${p(d.getHours())}:${p(d.getMinutes())}`; };
   const DAY = 864e5, S = { d: null, base: '', marks: {}, view: 'todo', brand: '', mall: '', days: Number(lsGet('review_days') || 90), q: '', n: PAGE };
   const DIRTY = 'review_dirty_v1';
   let dirty = {}; try { dirty = JSON.parse(lsGet(DIRTY) || '{}') || {}; } catch (e) { dirty = {}; }
@@ -185,14 +198,58 @@
     if (Object.keys(dirty).length) { clearTimeout(flushT); flushT = setTimeout(flush, 300); }
   }
   function mark(id, patch, wait) { dirty[id] = Object.assign({}, dirty[id], patch); saveDirty(); S.marks[id] = Object.assign({}, S.marks[id], patch); note(id, '저장 중…'); clearTimeout(flushT); flushT = setTimeout(flush, wait || 0); }
+  /* 행동 기록 — 저장 못 해도 일은 막지 않는다 (한 번 더 해 보고 그만) */
+  function act(id, a, tries) {
+    if (!S.d || S.d.outside || !ME()) return;
+    api('/cs/review-mark', { method: 'POST', body: JSON.stringify({ id, by: ME(), act: a }) })
+      .then(j => { if (j.mark && j.mark.log) S.marks[id] = Object.assign({}, S.marks[id], { log: j.mark.log }); })
+      .catch(e => { if (!tries && e.status !== 400 && e.status !== 403) setTimeout(() => act(id, a, 1), 5000); });
+  }
+  const SEEN = 'review_seen_v1';
+  let seen = {}; try { seen = JSON.parse(lsGet(SEEN) || '{}') || {}; } catch (e) { seen = {}; }
+  const seeT = new Map();
+  const seeIO = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => {
+    const id = e.target.dataset.id;
+    if (e.isIntersecting && e.intersectionRatio >= .5) { if (!seeT.has(id)) seeT.set(id, setTimeout(() => { seeT.delete(id); if (document.hidden) return; const k = ME() + '|' + id; if (seen[k]) return; seen[k] = 1; lsSet(SEEN, JSON.stringify(seen)); act(id, 'see'); }, 1500)); }
+    else { clearTimeout(seeT.get(id)); seeT.delete(id); }
+  }), { threshold: [0, .5] }) : null;
+  function watchSee() {
+    if (!seeIO) return; seeIO.disconnect(); seeT.forEach(clearTimeout); seeT.clear();
+    if (!ME() || isBossView() || (S.d && S.d.outside)) return;   // 대표가 본 것은 '확인'으로 치지 않는다
+    document.querySelectorAll('#list .card').forEach(c => { if (!seen[ME() + '|' + c.dataset.id]) seeIO.observe(c); });
+  }
+  /* 대표용 배지 · 이력 */
+  const LOGA = r => (M(r).log || []).filter(x => x && ACT[x.a]);
+  function bossBadges(r) {
+    const lg = LOGA(r), staff = lg.filter(x => !(window.BossGuard && BossGuard.isBoss(x.by)));
+    if (!staff.length) return '<span class="ab none">👀 아직 아무도 안 봄</span>';
+    const firstSee = staff.find(x => x.a === 'see') || staff[0], last = staff[staff.length - 1];
+    const contact = staff.filter(x => /^(call|sms|copy|msg)$/.test(x.a)), st = M(r).st || '';
+    const out = [`<span class="ab see">👀 ${esc(firstSee.by)} ${hm(firstSee.t)} 확인</span>`];
+    if (contact.length) { const c = contact[contact.length - 1]; out.push(`<span class="ab call">${ACT[c.a][0]} ${ACT[c.a][1]} ${hm(c.t)}${contact.length > 1 ? ` · ${contact.length}회` : ''}</span>`); }
+    if (st === 'wait') out.push(`<span class="ab wait">⏳ 연락 중${M(r).stAt ? ' · ' + hm(M(r).stAt) + '부터' : ''}</span>`);
+    if (last !== firstSee && !(contact.length && last === contact[contact.length - 1])) out.push(`<span class="ab last">마지막 ${ACT[last.a][1]} ${hm(last.t)}</span>`);
+    return out.join('');
+  }
+  function bossLog(r) {
+    const lg = LOGA(r); if (!lg.length) return '';
+    return `<details class="alog"><summary>누른 기록 ${lg.length}건 <span>대표만 보여요</span></summary><ol>${lg.slice().reverse().map(x => `<li><time>${hm(x.t)}</time> <b>${esc(x.by || '이름 없음')}</b> ${ACT[x.a][0]} ${ACT[x.a][1]}</li>`).join('')}</ol></details>`;
+  }
+  function bossSum(all) {
+    const day = new Date().toDateString(), who = {};
+    all.forEach(r => LOGA(r).forEach(x => { if (new Date(x.t).toDateString() !== day || (window.BossGuard && BossGuard.isBoss(x.by))) return; const w = who[x.by] = who[x.by] || { see: 0, contact: 0, st: 0, last: 0 }; if (x.a === 'see') w.see++; else if (/^(call|sms|copy|msg)$/.test(x.a)) w.contact++; else if (x.a.startsWith('st:')) w.st++; w.last = Math.max(w.last, x.t); }));
+    const unseen = all.filter(r => viewOf(r) === 'todo' && !LOGA(r).some(x => !(window.BossGuard && BossGuard.isBoss(x.by)))).length;
+    const ppl = Object.entries(who).map(([n, w]) => `<span class="ab see">${esc(n)} · 오늘 확인 ${w.see} · 연락 ${w.contact} · 상태 ${w.st} · 마지막 ${hm(w.last).replace('오늘 ', '')}</span>`);
+    return `<div class="bsum"><b>👑 대표만 보기</b>${ppl.length ? ppl.join('') : '<span class="ab none">오늘 직원이 누른 기록 없음</span>'}${unseen ? `<span class="ab none">연락 전 중 아무도 안 본 리뷰 ${unseen}건</span>` : ''}</div>`;
+  }
   function note(id, t, err) { const c = document.querySelector(`.card[data-id="${CSS.escape(id)}"] .by`); if (c) { c.textContent = t; c.className = 'by' + (err ? ' err' : ''); } }
 
   /* ── 거르기 ── */
   const M = r => S.marks[r.id] || {};
   const msOf = t => Date.parse(String(t).replace(' ', 'T') + ':00+09:00');
   const isGone = r => !!r.gone;
-  const viewOf = r => { const st = M(r).st || ''; if (st === 'done' || isGone(r)) return 'done'; if (st === 'no' || st === 'skip') return 'no'; return st === 'try' ? 'try' : 'todo'; };
-  const VIEWS = [['todo', '연락 전'], ['try', '연락함'], ['done', '삭제됨'], ['no', '거절 · 제외']];
+  const viewOf = r => { const st = M(r).st || ''; if (st === 'done' || isGone(r)) return 'done'; if (st === 'no' || st === 'skip') return 'no'; return st === 'try' || st === 'wait' ? st : 'todo'; };
+  const VIEWS = [['todo', '연락 전'], ['wait', '연락 중'], ['try', '연락함'], ['done', '삭제됨'], ['no', '거절 · 제외']];
   const base = () => { const q = S.q.trim().toLowerCase(); return S.d.rows.filter(r => (!S.brand || r.b === S.brand) && (!S.mall || r.m === S.mall) && Date.now() - msOf(r.at) <= S.days * DAY && (!q || [r.text, r.product, r.opt, r.name, r.tel, String(r.tel).replace(/-/g, ''), r.orderNo, M(r).memo].join(' ').toLowerCase().includes(q))); };
   const cur = () => base().filter(r => viewOf(r) === S.view).sort((a, b) => (a.at < b.at ? 1 : -1));
   const seg = (id, list, on, count) => { $(id).innerHTML = list.map(([v, t]) => `<button type="button" data-v="${v}" class="${String(on) === String(v) ? 'on' : ''}">${t}${count ? `<em>${count(v)}</em>` : ''}</button>`).join(''); };
@@ -214,6 +271,7 @@
     const m = M(r), b = BR[r.b] || [r.b, '#64748b'], st = m.st || '', img = safe(r.pimg), url = safe(r.url);
     return `<article class="card" data-id="${esc(r.id)}"><div>
       <div class="meta"><span class="dot" style="background:${b[1]}"></span><b>${esc(b[0])}</b><span>${esc(MALL[r.m] || r.m)}</span><span>${esc(r.at)}</span><span class="badge">${r.m === 'ably' ? '별로예요' : '★ 1점'}</span>${r.gone ? `<span class="badge">${r.hidden ? '쇼핑몰이 숨김' : '목록에서 사라짐'}</span>` : ''}</div>
+      ${S.boss ? `<div class="abs">${bossBadges(r)}</div>` : ''}
       <div class="prod">${img ? `<img src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}<div>${url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(r.product)}</a>` : `<span class="n">${esc(r.product)}</span>`}${r.opt ? `<span class="o">${esc(r.opt)}</span>` : ''}</div></div>
       <div class="txt${r.text ? '' : ' no'}">${r.text ? esc(r.text) : '글 없이 별점만 남겼어요'}</div>
       ${r.imgs.length ? `<div class="pics">${r.imgs.map(safe).filter(Boolean).map(u => `<button type="button" data-img="${esc(u)}" aria-label="사진 크게"><img src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer"></button>`).join('')}</div>` : ''}
@@ -221,6 +279,7 @@
       <div class="st">${STS.map(([v, t]) => `<button type="button" data-st="${v}" class="${v === st ? 'on' : ''}">${t}</button>`).join('')}</div>
       <textarea maxlength="1000" placeholder="${S.d.outside ? '메모는 사무실에서만 보여요' : '통화 내용 · 메모'}"${S.d.outside ? ' disabled' : ''} aria-label="메모">${esc(m.memo || '')}</textarea>
       <div class="by">${m.at ? esc((m.by ? m.by + ' · ' : '') + new Date(m.at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })) : ''}</div>
+      ${S.boss ? bossLog(r) : ''}
     </div></article>`;
   }
   function paint() {
@@ -229,11 +288,14 @@
     seg('brandSeg', [['', '전체'], ...Object.entries(BR).map(([k, v]) => [k, v[0]])], S.brand);
     seg('mallSeg', [['', '모든 곳'], ...Object.entries(MALL)], S.mall);
     seg('daySeg', [[30, '30일'], [90, '90일'], [365, '1년']], S.days);
+    S.boss = isBossView();
     const list = cur(); S.list = list;
     $('cnt').textContent = `${list.length}건`;
     $('list').innerHTML = list.slice(0, S.n).map(card).join('');
     $('empty').hidden = !!list.length; $('empty').textContent = S.view === 'todo' ? '연락할 1점 리뷰가 없어요' : '여기에 해당하는 리뷰가 없어요';
     $('more').hidden = list.length <= S.n;
+    $('bsum').hidden = !S.boss; if (S.boss) $('bsum').innerHTML = bossSum(S.d.rows);
+    watchSee();
     const bad = Object.entries(S.d.sources || {}).filter(([, s]) => !s.ok), n = $('notice'), nm = k => { const [m, b] = k.split(':'); return `${(BR[b] || [b])[0]} ${MALL[m] || m}`; };
     n.hidden = !(S.d.outside || bad.length); n.className = 'notice' + (bad.length ? ' bad' : '');
     n.innerHTML = [S.d.outside ? '<b>사무실 밖이라</b> 이름 · 연락처 · 메모는 안 보이고 저장도 안 돼요.' : '', bad.length ? '이번에 못 읽은 곳: ' + esc(bad.map(([k]) => nm(k)).join(', ')) + ' — 다음 차례에 다시 읽어요 (지난 자료는 그대로)' : ''].filter(Boolean).join('<br>');
@@ -241,10 +303,12 @@
   const guide = r => `안녕하세요, ${(BR[r.b] || ['저희'])[0]}입니다.\n${MALL[r.m] || ''}에서 구매하신 '${r.product}' 상품으로 불편을 드려 정말 죄송합니다.\n남겨 주신 리뷰를 보고 직접 사과드리고 해결해 드리고 싶어 연락드렸습니다.\n어떤 점이 불편하셨는지 말씀해 주시면 교환 · 반품 등 가능한 방법으로 도와드리겠습니다.\n문제가 잘 해결되셨다면, 괜찮으실 때 리뷰를 한 번 다시 살펴봐 주시면 감사하겠습니다.`;
   const rowOf = e => { const c = e.target.closest('.card'); return c && S.d.rows.find(r => r.id === c.dataset.id); };
   $('list').addEventListener('click', e => {
-    const r = rowOf(e), t = e.target.closest('button'); if (!r || !t) return;
+    const r = rowOf(e), ln = e.target.closest('a[href^="tel:"], a[href^="sms:"]');
+    if (r && ln) return void act(r.id, ln.getAttribute('href').startsWith('tel:') ? 'call' : 'sms');
+    const t = e.target.closest('button'); if (!r || !t) return;
     if (t.dataset.img) return void overlay(`<img src="${esc(t.dataset.img)}" alt="리뷰 사진" referrerpolicy="no-referrer">`);
-    if (t.dataset.copy) return copy(t.dataset.copy, '번호를 복사했어요');
-    if ('msg' in t.dataset) return copy(guide(r), '안내 글을 복사했어요');
+    if (t.dataset.copy) { act(r.id, 'copy'); return copy(t.dataset.copy, '번호를 복사했어요'); }
+    if ('msg' in t.dataset) { act(r.id, 'msg'); return copy(guide(r), '안내 글을 복사했어요'); }
     if (S.d.outside && ('st' in t.dataset)) return toast('저장은 사무실에서만 할 수 있어요', true);
     if (t.dataset.pick) { mark(r.id, { pick: t.dataset.pick }); paint(); }
     if ('unpick' in t.dataset) { mark(r.id, { pick: '' }); paint(); }
