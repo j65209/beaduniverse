@@ -591,6 +591,10 @@
   .gc-f{padding:0 14px 10px;font-size:11px;color:var(--text-4)}
   .gadd{min-height:150px;border:2px dashed #cbd5e1;border-radius:14px;display:grid;place-items:center;align-content:center;gap:4px;color:var(--text-3);font-size:14px;font-weight:800;background:transparent}
   .gadd small{font-size:12px;font-weight:500;color:var(--text-4)}
+  .prop-l{display:grid;gap:8px;margin:12px 0}
+  .prop-i{display:grid;grid-template-columns:auto auto 1fr;align-items:center;gap:4px 10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font-size:13px}
+  .prop-i span{color:var(--text-3);font-size:12.5px}
+  .prop-i em{grid-column:2/-1;font-style:normal;font-size:12px;font-weight:700;color:#9a3412}
   /* 2026-12-04 주의사항 → 브랜드별 시딩 매뉴얼 (카드에서 만들어 보여 줌, 카드 고치면 같이 바뀜) */
   .gmode{display:flex;gap:6px;align-items:center;padding:14px 18px 0}
   .gmode button{height:32px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:#fff;font-size:12.5px;font-weight:800;color:var(--text-3)}
@@ -5122,7 +5126,7 @@
     return f;
   }
   function manTpl(c, title) {
-    return `<div class="man-tpl"><div class="mth">${esc(title)}<span class="sp2"></span><button type="button" data-gact="medit" data-id="${c.row.id}">✎ 고치기</button><button type="button" class="pri" data-gact="mcopy" data-id="${c.row.id}">복사</button></div><div class="mtb">${linkify(c.text)}</div></div>`;
+    return `<div class="man-tpl"><div class="mth">${esc(title)}<span class="sp2"></span>${/DM|가이드/i.test(c.kind) ? `<button type="button" data-gact="mprop" data-id="${c.row.id}" title="이 글로 나머지 브랜드 카드도 똑같이 (브랜드 정보 값만 바꿈)">↻ 나머지도</button>` : ''}<button type="button" data-gact="medit" data-id="${c.row.id}">✎ 고치기</button><button type="button" class="pri" data-gact="mcopy" data-id="${c.row.id}">복사</button></div><div class="mtb">${linkify(c.text)}</div></div>`;
   }
   function manWarns(c, b) {
     const w = manChecks(c.text, b);
@@ -5152,10 +5156,66 @@
     steps.push(['출고 · 보냄 표시', `<ul><li>보낸 사람은 아이디 칸을 <b>노란색</b>으로 (📨 단추) — 보냄 완료 표시</li><li>신청 내역에서 상태를 <b>출고</b>로</li>${rules.map(c => `<li>${linkify(c.text)}</li>`).join('')}</ul>`]);
     steps.push(['업로드 확인', `<p>업로드 일정에 올라왔는지 확인하고 신청 내역에서 <b>업로드</b>로 바꾸면 며칠 만에 올렸는지 남아요. 안 올린 사람은 한 번 더 연락해요.</p>`]);
     h += steps.map(([t, body], i) => `<div class="man-st"><div class="mn">${i + 1}</div><div class="mbd"><h4>${esc(t)}</h4>${body}</div></div>`).join('');
-    if (etc.length) h += '<div class="man-st"><div class="mn">＋</div><div class="mbd"><h4>그 밖</h4>' + etc.map(c => manTpl(c, c.kind)).join('') + '</div></div>';
+    if (etc.length) h += '<div class="man-st"><div class="mn">＋</div><div class="mbd"><h4>그 밖</h4>' + etc.map(c => manTpl(c, /브랜드s*정보/.test(c.kind) ? '브랜드 정보 — ↻ 나머지도 누를 때 이 값으로 바뀌어 들어가요' : c.kind)).join('') + '</div></div>';
     grid.innerHTML = h + '</div>';
     grid.scrollTop = keep && keep.t ? keep.t : 0;
     paintCount();
+  }
+  /* ── 하나 만들고 나머지 브랜드도 똑같이 (2026-12-04 사장님 "하나를 만들고 나머지 동일하게 변경") ──
+     브랜드마다 '브랜드 정보' 카드(브랜드 · 소개 · 담당자 · 공홈 · 베스트1~3 · 링크1~3, "키: 값" 줄)를 두고,
+     고른 카드 글에서 그 브랜드 값을 다른 브랜드 값으로 바꿔 같은 종류 카드에 넣는다 (없으면 새로). 한 번에 되돌리기 */
+  const PROP_KEYS = ['브랜드', '소개', '담당자', '공홈', '베스트1', '링크1', '베스트2', '링크2', '베스트3', '링크3'];
+  const kindKey = k => String(k || '').replace(/\s*\(초안\)\s*/g, '').trim();
+  function brandInfos() {
+    const out = new Map();
+    guideCards().filter(c => /브랜드\s*정보/.test(c.kind)).forEach(c => {
+      const b = brandOf(c.brand, true) || brandOf(c.brand, false);
+      if (!b) return;
+      const v = {};
+      String(c.text).split(/\r?\n/).forEach(l => { const m = l.match(/^\s*([^:：]+?)\s*[:：]\s*(.*?)\s*$/); if (m && m[2]) v[m[1]] = m[2]; });
+      out.set(b, {card: c, v});
+    });
+    return out;
+  }
+  function propPlan(row) {
+    const g = curTab(), C = guideColsOf(g), src = {brand: row.cells[C.b.k] || '', kind: row.cells[C.k.k] || '', text: String(row.cells[C.t.k] || '')};
+    const sb = brandOf(src.brand, true) || brandOf(src.brand, false), infos = brandInfos(), si = sb && infos.get(sb);
+    if (!si) return {err: `${src.brand || '이 브랜드'} '브랜드 정보' 카드가 없어요 — 먼저 만들어 주세요 (브랜드: · 담당자: · 공홈: · 베스트1: · 링크1: …)`};
+    const plan = [], cards = guideCards();
+    infos.forEach((ti, tb) => {
+      if (tb === sb) return;
+      const pairs = PROP_KEYS.filter(k => si.v[k] && ti.v[k] && si.v[k] !== ti.v[k]).map(k => [si.v[k], ti.v[k]]).sort((a, b) => b[0].length - a[0].length);
+      const miss = PROP_KEYS.filter(k => si.v[k] && !ti.v[k] && src.text.includes(si.v[k]));
+      let text = src.text;
+      if (pairs.length) { const map = new Map(pairs); text = text.replace(new RegExp(pairs.map(p => p[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g'), m => map.get(m)); }
+      const dst = cards.find(c => c.row !== row && manOf(c, tb) && kindKey(c.kind) === kindKey(src.kind));
+      plan.push({tb, label: ti.card.brand, dst, text, miss, same: dst && dst.text === text});
+    });
+    return {src, sb, plan};
+  }
+  function openPropagate(row) {
+    const p = propPlan(row);
+    if (p.err) { toast(p.err, true); return; }
+    if (!p.plan.length) { toast('브랜드 정보 카드가 있는 다른 브랜드가 없어요', true); return; }
+    const kk = kindKey(p.src.kind);
+    openModal(`<h3>↻ 나머지 브랜드도 똑같이</h3><p class="sub"><b>${esc(p.src.brand)} ${esc(p.src.kind)}</b> 글을 그대로 쓰고, 브랜드 이름 · 소개 · 담당자 · 공홈 · 베스트 상품 · 링크만 각 브랜드의 '브랜드 정보' 값으로 바꿔 넣어요. 한 번에 되돌릴 수 있어요.</p>
+      <div class="prop-l">${p.plan.map((x, i) => `<label class="prop-i"><input type="checkbox" data-i="${i}"${x.same ? '' : ' checked'}><b>${esc(x.label)}</b><span>${esc(kk)} — ${x.same ? '이미 똑같아요' : x.dst ? '고침' : '새로 만듦'}</span>${x.miss.length ? `<em>⚠ ${esc(x.miss.join(' · '))} 정보가 없어 ${esc(p.src.brand)} 값 그대로</em>` : ''}</label>`).join('')}</div>
+      <div class="mact"><span class="sp"></span><button type="button" class="btn" data-x>취소</button><button type="button" class="btn pri" id="propOk">바꾸기</button></div>`, () => {
+      $('mbox').classList.add('wide');
+      $('propOk').onclick = () => {
+        const g = curTab(), C = guideColsOf(g), cells = [], ins = [];
+        let pos = (rowsOf(g.id).slice(-1)[0] || {pos: 0}).pos;
+        $('mbox').querySelectorAll('input[data-i]:checked').forEach(el => {
+          const x = p.plan[+el.dataset.i];
+          if (x.dst) { cells.push(cellEdit(x.dst.row, C.t, x.text)); if (x.dst.kind !== kk && /초안/.test(x.dst.kind)) cells.push(cellEdit(x.dst.row, C.k, kk)); }
+          else { pos += 1024; const nr = newRowObj(g, pos); nr.cells[C.b.k] = x.label; nr.cells[C.k.k] = kk; nr.cells[C.t.k] = x.text; ins.push(nr); }
+        });
+        closeModal();
+        if (!cells.length && !ins.length) { toast('바꿀 브랜드를 골라 주세요', true); return; }
+        doAction({label: '나머지 브랜드도 똑같이', cells, ins});
+        toast(`${cells.filter(e => e.k === C.t.k).length + ins.length}개 브랜드 ${kk}를 똑같이 맞췄어요`, false, {undo: true});
+      };
+    });
   }
   function gModeBar() {
     const m = S.gMode === 'card';
@@ -5172,7 +5232,7 @@
     cards.forEach(c => {
       const rule = /규칙/.test(c.kind), on = S.gFocus && (brandOf(c.brand, true) || {}).k === S.gFocus;
       h += `<section class="gcard${rule ? ' rule' : ''}${on ? ' on' : ''}" data-id="${c.row.id}"><div class="gc-h"><i class="dot" style="background:${brandDot(c.brand)}"></i><b>${esc(c.brand)}</b><span>${esc(c.kind)}</span><span class="gb">`
-        + `<button type="button" data-gact="copy" title="복사해서 X DM 창에 붙여 넣기">복사</button><button type="button" class="ic" data-gact="edit" title="고치기">✎</button>`
+        + (/DM|가이드/i.test(c.kind) ? `<button type="button" data-gact="prop" title="이 글로 나머지 브랜드 카드도 똑같이">↻ 나머지도</button>` : '') + `<button type="button" data-gact="copy" title="복사해서 X DM 창에 붙여 넣기">복사</button><button type="button" class="ic" data-gact="edit" title="고치기">✎</button>`
         + `<button type="button" class="ic" data-gact="up" title="앞으로">↑</button><button type="button" class="ic" data-gact="down" title="뒤로">↓</button><button type="button" class="ic" data-gact="del" title="지우기">🗑</button></span></div>`
         + `<div class="gc-b">${S.hlRe ? hl(c.text) : linkify(c.text)}</div>${c.row.updated_at ? `<div class="gc-f">${esc(c.row.updated_by || '')} · ${whenText(c.row.updated_at)}</div>` : ''}</section>`;
     });
@@ -5189,6 +5249,7 @@
     if (act === 'mode') { S.gMode = b.dataset.m; renderGuide(); return; }
     if (act === 'mbrand') { S.gFocus = b.dataset.b; renderGuide(); return; }
     if (act === 'madd') { openGuideEditor(null); return; }
+    if (act === 'mprop') { const r = D.rows.get(b.dataset.id); if (r) openPropagate(r); return; }
     if (act === 'mcopy' || act === 'medit') { const r = D.rows.get(b.dataset.id), g0 = curTab(); if (!r || !g0) return; const C0 = guideColsOf(g0); if (act === 'medit') { openGuideEditor(r); return; } copyText(String(r.cells[C0.t.k] || '')).then(ok => toast(ok ? `${r.cells[C0.b.k] || ''} ${r.cells[C0.k.k] || ''} 복사했어요 — DM 창에 붙여 넣으세요` : '복사하지 못했어요 — 글을 끌어 골라 복사해 주세요', !ok)); return; }
     if (act === 'add') { openGuideEditor(null); return; }
     const card = b.closest('.gcard'), row = card && D.rows.get(card.dataset.id), g = curTab();
@@ -5196,6 +5257,7 @@
     const C = guideColsOf(g);
     if (act === 'copy') { copyText(String(row.cells[C.t.k] || '')).then(ok => toast(ok ? `${row.cells[C.b.k] || ''} ${row.cells[C.k.k] || ''} 복사했어요 — X DM 창에 붙여 넣으세요` : '복사하지 못했어요 — 글을 끌어 골라 복사해 주세요', !ok)); }
     else if (act === 'edit') openGuideEditor(row);
+    else if (act === 'prop') openPropagate(row);
     else if (act === 'del') { doAction({label: '주의사항 지우기', del: [row.id]}); toast('카드를 지웠어요', false, {undo: true}); }
     else if (act === 'up' || act === 'down') {
       const rows = rowsOf(g.id), i = rows.indexOf(row), j = act === 'up' ? i - 1 : i + 1, o = rows[j];
