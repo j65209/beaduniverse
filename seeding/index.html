@@ -726,58 +726,100 @@
   .vbtn:hover{border-color:#cbd5e1;color:var(--text)}
   .grid.is-simple{background:var(--bg)}
   .splist{max-width:1320px;margin:0 auto;padding:16px 18px 40px}
-  .sp-head,.sp-row{display:grid;grid-template-columns:minmax(190px,1.15fr) minmax(220px,1.6fr) minmax(150px,1.2fr) 84px 150px;gap:14px;align-items:center}
-  .sp-head{padding:0 16px 8px;font-size:11.5px;font-weight:700;color:var(--text-4);letter-spacing:-.01em}
-  .sp-head span:last-child{text-align:right}
-  .sp-row{background:#fff;border:1px solid var(--line);border-radius:12px;padding:11px 16px;margin-bottom:6px;cursor:pointer;min-height:54px;transition:border-color .12s,box-shadow .12s}
-  .sp-row:hover{border-color:#cbd5e1;box-shadow:0 2px 8px rgba(15,23,42,.06)}
+  /* 2026-12-04 저녁 사장님 "1개 줄로 하니까 제대로 안 보여 — 3줄로, 플랫폼 · 제품명 · 상태(업로드) · 데드라인 며칠 남음 배지 · 피드 · 스토리 몇 회 · 링크 바로가기"
+     + "더 체계적으로 관리" → 사람마다 3줄 카드: ① 계정 · 플랫폼 · 진행 단계 · 책임자 · 바로가기  ② 제품  ③ 업로드 · 마감 D-day · 피드 · 스토리 · 게시물 · 메모 */
+  .sp-row{display:flex;flex-direction:column;gap:9px;background:#fff;border:1px solid var(--line);border-left:4px solid #e2e8f0;border-radius:12px;padding:13px 16px 12px 14px;margin-bottom:8px;cursor:pointer;transition:border-color .12s,box-shadow .12s}
+  .sp-row:hover{border-color:#cbd5e1;box-shadow:0 4px 14px rgba(15,23,42,.07)}
   .sp-row.on{border-color:var(--text);box-shadow:0 0 0 1px var(--text)}
   .sp-row:focus-visible{outline:2px solid #93c5fd;outline-offset:1px}
-  .sp-who{display:flex;align-items:center;gap:7px;min-width:0}
+  .sp-row.s-sent{border-left-color:#f59e0b}
+  .sp-row.s-reply{border-left-color:#3b82f6}
+  .sp-row.s-done{border-left-color:#22c55e}
+  .sp-row.s-hold{border-left-color:#94a3b8;opacity:.75}
+  .sp-row.late{border-left-color:#dc2626;background:linear-gradient(90deg,#fff5f5,#fff 40%)}
+  .sp-l1,.sp-l2,.sp-l3{display:flex;align-items:center;gap:6px;min-width:0;flex-wrap:wrap}
+  .sp-l1{flex-wrap:nowrap}
+  .sp-who{flex:1;display:flex;align-items:center;gap:7px;min-width:0}
+  .sp-side{flex:none;display:flex;align-items:center;gap:6px}
   .sp-bd{flex:none;width:8px;height:8px;border-radius:50%}
+  .sp-bdn{flex:none;font-size:12px;font-weight:700;color:var(--text-2);white-space:nowrap}
+  .sp-own-tag{flex:none;height:22px;padding:0 8px;border-radius:6px;background:#ede9fe;color:#6d28d9;font-size:11.5px;font-weight:800;display:inline-flex;align-items:center}
+  .sp-plat{flex:none;display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 8px 0 6px;border-radius:6px;background:#f1f4f8;color:var(--text-2);font-size:11.5px;font-weight:700;white-space:nowrap}
+  .sp-plat svg{width:12px;height:12px}
+  .sp-plat.p-x{background:#111827;color:#fff}
+  .sp-plat.p-ig{background:#fdf2f8;color:#be185d}
   .sp-pi{flex:none;width:22px;height:22px;border-radius:6px;background:#f1f4f8;color:var(--text-2);display:grid;place-items:center}
   .sp-pi svg{width:12px;height:12px}
   .sp-pt{flex:none;font-style:normal;font-size:11px;font-weight:700;color:var(--text-3);background:#f1f4f8;border-radius:6px;padding:2px 6px}
-  .sp-id{font-size:14px;font-weight:700;color:var(--text);text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  .sp-id{font-size:15px;font-weight:800;color:var(--text);text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;letter-spacing:-.01em}
   a.sp-id:hover{text-decoration:underline}
-  .sp-nick{flex:none;font-size:12px;color:var(--text-3);white-space:nowrap}
-  .sp-tag{flex:none;display:inline-flex;align-items:center;height:20px;padding:0 7px;border-radius:6px;font-size:11px;font-weight:700;white-space:nowrap;background:#f1f4f8;color:var(--text-2)}
-  .sp-tag.sent{background:#0f172a;color:#fff}
-  .sp-tag.up{background:#ecfdf3;color:#15803d}
+  .sp-nick{flex:none;font-size:12.5px;color:var(--text-3);white-space:nowrap}
+  .sp-stage{flex:none;display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 10px;border-radius:999px;font-size:12px;font-weight:800;white-space:nowrap}
+  .sp-stage::before{content:'';width:7px;height:7px;border-radius:50%;background:currentColor}
+  .sp-stage.st-list{background:#f1f5f9;color:#64748b}
+  .sp-stage.st-sent{background:#fef3c7;color:#b45309}
+  .sp-stage.st-reply{background:#dbeafe;color:#1d4ed8}
+  .sp-stage.st-done{background:#dcfce7;color:#15803d}
+  .sp-stage.st-hold{background:#f1f5f9;color:#475569}
+  .sp-own{flex:none;display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 9px;border-radius:999px;border:1px solid var(--line);font-size:12px;font-weight:700;color:var(--text-2);white-space:nowrap}
+  .sp-go{display:flex;gap:5px;margin-left:4px}
+  .sp-tag{flex:none;display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 9px;border-radius:7px;font-size:12px;font-weight:700;white-space:nowrap;background:#f1f4f8;color:var(--text-2)}
+  .sp-tag small{font-size:11px;font-weight:600;opacity:.7}
+  .sp-tag.sent{height:20px;padding:0 7px;font-size:11px;background:#0f172a;color:#fff}
+  .sp-tag.up{background:#dcfce7;color:#15803d}
+  .sp-tag.noup{background:#fff;color:#94a3b8;box-shadow:inset 0 0 0 1px #e2e8f0}
   .sp-tag.paid{background:#fef2f2;color:#b91c1c}
+  .sp-tag.due{background:#f1f5f9;color:#334155;cursor:pointer}
+  .sp-tag.due.soon{background:#fff7ed;color:#c2410c;box-shadow:inset 0 0 0 1px #fed7aa}
+  .sp-tag.due.late{background:#dc2626;color:#fff}
+  .sp-tag.due.ok{background:#f8fafc;color:#94a3b8;cursor:default}
+  .sp-tag.cnt{background:#eef2ff;color:#4338ca;cursor:pointer}
+  .sp-tag.cnt.story{background:#fdf4ff;color:#a21caf}
+  .sp-tag.add{background:#fff;color:#94a3b8;box-shadow:inset 0 0 0 1px #e2e8f0;border:0;cursor:pointer;font-weight:600}
+  .sp-tag.add:hover{color:var(--text);box-shadow:inset 0 0 0 1px #94a3b8}
+  .sp-l2{padding-left:1px}
   .sp-prod{display:flex;flex-wrap:wrap;gap:5px;min-width:0;align-items:center}
-  .sp-chip{display:inline-flex;align-items:center;gap:4px;max-width:100%;height:24px;padding:0 9px;border-radius:7px;background:#f6f7f9;border:1px solid var(--line-2);font-size:12px;font-weight:600;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .sp-chip small{font-size:11px;font-weight:500;color:var(--text-4)}
+  .sp-chip{display:inline-flex;align-items:center;gap:4px;max-width:100%;height:26px;padding:0 10px;border-radius:7px;background:#f6f7f9;border:1px solid var(--line-2);font-size:12.5px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sp-chip small{font-size:11px;font-weight:500;color:var(--text-3)}
   .sp-chip em{font-style:normal;font-size:10px;font-weight:700;color:var(--text-3);background:#e9edf2;border-radius:4px;padding:0 4px}
-  .sp-brand{font-size:11.5px;font-weight:700;color:var(--text-3);margin-right:2px}
+  .sp-brand{font-size:12px;font-weight:800;color:var(--text-3);margin-right:2px}
+  .sp-none{font-size:12.5px;color:var(--text-4)}
   .sp-more{font-size:12px;font-weight:700;color:var(--text-4)}
-  .sp-st{display:flex;align-items:center;gap:6px;min-width:0}
-  .sp-note{font-size:12.5px;color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-  .sp-own{font-size:12.5px;font-weight:600;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .sp-post{display:flex;justify-content:flex-end;gap:5px}
-  .sp-btn{display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 9px;border-radius:7px;border:1px solid var(--line);background:#fff;font-size:12px;font-weight:600;color:var(--text-2);white-space:nowrap}
+  .sp-l3 .sp-gap{flex:1}
+  .sp-note{font-size:12.5px;color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;max-width:100%}
+  .sp-l3 .sp-note{flex:0 1 auto}
+  .sp-post{display:flex;gap:5px}
+  .sp-btn{display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 10px;border-radius:7px;border:1px solid var(--line);background:#fff;font-size:12px;font-weight:700;color:var(--text-2);white-space:nowrap;text-decoration:none}
   .sp-btn:hover{border-color:#cbd5e1;color:var(--text);background:#fafbfc}
   .sp-btn svg{width:13px;height:13px}
+  .sp-btn.go{background:#0f172a;border-color:#0f172a;color:#fff}
+  .sp-btn.go:hover{background:#1e293b;color:#fff}
+  .sp-btn.go.post{background:#16a34a;border-color:#16a34a}
+  .sp-btn.go.post:hover{background:#15803d}
   .sp-btn.ghost{border-style:dashed;color:var(--text-4)}
   .sp-btn.ghost:hover{color:var(--text-2)}
-  .sp-div{display:flex;align-items:center;gap:10px;margin:16px 4px 8px;font-size:12px;font-weight:700;color:var(--text-3)}
+  .sp-div{display:flex;align-items:center;gap:10px;margin:18px 4px 8px;font-size:12px;font-weight:800;color:var(--text-3)}
   .sp-div::after{content:'';flex:1;height:1px;background:var(--line)}
   .sp-empty{padding:48px 0;text-align:center;color:var(--text-4);font-size:13.5px}
   .sp-add{display:block;width:100%;margin-top:6px;height:46px;border-radius:12px;border:1px dashed #cbd5e1;background:transparent;font-size:13.5px;font-weight:700;color:var(--text-3)}
   .sp-add:hover{background:#fff;color:var(--text);border-color:#94a3b8}
-  .has-detail .sp-head,.has-detail .sp-row{grid-template-columns:minmax(160px,1fr) minmax(180px,1.4fr) 84px 150px}
-  .has-detail .sp-head span:nth-child(3),.has-detail .sp-st{display:none}
-  @media (max-width:1100px){
-    .sp-head,.sp-row{grid-template-columns:minmax(160px,1fr) minmax(180px,1.4fr) 84px 150px}
-    .sp-head span:nth-child(3),.sp-st{display:none}
-  }
+  .pg-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px}
+  .pg-step{display:flex;align-items:center;gap:6px}
+  .pg-step button{flex:none;width:36px;height:38px;border-radius:9px;border:1px solid var(--line);background:#fff;font-size:18px;font-weight:700;color:var(--text-2)}
+  .pg-step button:hover{border-color:#94a3b8}
+  .pg-step input{text-align:center}
+  .pg-quick{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+  .pg-quick button{height:26px;padding:0 9px;border-radius:7px;border:1px solid var(--line);background:#fff;font-size:12px;font-weight:600;color:var(--text-2)}
+  .pg-quick button:hover{border-color:#94a3b8;color:var(--text)}
   @media (max-width:720px){
     .vbtn{display:none}
     .splist{padding:10px 10px 30px}
-    .sp-head{display:none}
-    .sp-row,.has-detail .sp-row{display:flex;flex-wrap:wrap;gap:8px 10px;padding:12px 13px}
-    .sp-who{flex:1 1 0;order:0}.sp-own{flex:none;text-align:right;order:1}.sp-prod,.sp-st,.has-detail .sp-st,.sp-post{flex:1 1 100%;display:flex;order:2}.sp-post{order:3}.sp-post{justify-content:flex-start}
-    .sp-prod:empty,.sp-st:empty,.sp-own:empty{display:none}
+    .sp-row{padding:12px 12px 11px 11px}
+    .sp-l1{flex-wrap:wrap}
+    .sp-who{flex:1 1 100%}
+    .sp-side{flex:1 1 100%;flex-wrap:wrap}
+    .sp-go{margin-left:auto}
+    .pg-grid{grid-template-columns:1fr}
   }
 </style>
 <script>/* 아이폰에서 혼자 열린 화면 (오피스 안 iframe 아님) */try{if(window.parent===window&&window.CSS&&CSS.supports('-webkit-touch-callout','none'))document.documentElement.classList.add('ios-solo')}catch(e){}</script>
@@ -2263,6 +2305,10 @@
     k.push({id: '', label: '시딩 인원', unit: '명', val: rows.filter(hasId).length, tip: '아이디 칸이 채워진 줄 수 (빈 줄은 안 셈)'});
     if (kind === 'x') {
       k.push({id: 'sent', label: '보냄 완료', unit: '명', tone: 'gold', val: cnt(sentOf), pred: sentOf, tip: '아이디 칸이 노란색인 줄 = 보냄 완료 (📨 보냄 단추로 표시)'});
+      { const pg = r => progOf(r) || {}, late = r => !!pg(r).late, soon = r => !!pg(r).soon, wait = r => !!pg(r).wait;   // 진행 관리 (2026-12-04)
+        if (cnt(late)) k.push({id: 'late', label: '마감 지남', unit: '명', tone: 'red', val: cnt(late), pred: late, tip: '마감일이 지났는데 아직 업로드 전'});
+        if (cnt(soon)) k.push({id: 'soon', label: '마감 3일 안', unit: '명', tone: 'amber', val: cnt(soon), pred: soon, tip: '마감까지 3일 이하 · 업로드 전'});
+        if (cnt(wait)) k.push({id: 'wait', label: '업로드 대기', unit: '명', tone: 'blue', val: cnt(wait), pred: wait, tip: '보냄 · 회신했고 아직 업로드 전'}); }
       if (C.prod) { const p = r => !!v(r, C.prod); k.push({id: 'pick', label: '제품 고름', unit: '명', tone: 'blue', val: cnt(p), pred: p, tip: `'${C.prod.name}' 칸이 채워진 줄`}); }
       if (C.note) {
         const reply = r => /회신/.test(v(r, C.note)), hold = r => /보류|거절|불가|막아/.test(v(r, C.note));
@@ -2569,6 +2615,9 @@
       note: f(/^비고$|^메모$/),
       owner: f(/^(책임자|담당자?)$/),
       post: f(/게시물/),
+      due: f(/마감|데드라인|deadline/),
+      feed: f(/^피드/),
+      story: f(/^스토리/),
     };
     const used = new Set(Object.values(R).filter(Boolean).map(c => c.k));
     R.rest = t.cols.filter(c => !used.has(c.k) && !c.pii);
@@ -2630,8 +2679,98 @@
     if (/\s/.test(id) && !cv(row, R.url) && !cv(row, R.prod) && !cv(row, R.owner) && !cv(row, R.post)) return 'divider';
     return 'person';
   }
+  // ── 진행 관리 (2026-12-04) — 단계 · 마감 D-day · 피드 · 스토리 횟수. 칸이 없는 탭은 처음 적을 때 '마감일 · 피드 횟수 · 스토리 횟수' 칸을 만든다 (표에서도 보임)
+  const PROG_COLS = {due: {name: '마감일', type: 'date'}, feed: {name: '피드 횟수', type: 'number'}, story: {name: '스토리 횟수', type: 'number'}};
+  const isUpV = v => /^(o|ㅇ|완료|업로드)/i.test(String(v || '').trim());
+  function dueOf(row, col) {
+    if (!col) return null;
+    const raw = cv(row, col);
+    if (!raw) return null;
+    const v = literal(raw, col), n = v instanceof FDate ? v.n : typeof v === 'number' ? v : parseDateText(raw);
+    if (n == null || !isFinite(n)) return null;
+    return {d: Math.floor(n) - Math.floor(todaySerial(false)), n};
+  }
+  function progOf(row) {
+    const t = tabById(row.tab_id);
+    if (!t || t.kind === 'guide') return null;
+    const R = rolesOf(t), post = cv(row, R.post), up = isUpV(cv(row, R.up)) || !!post;
+    const note = cv(row, R.note), reply = /회신|진행|확정/.test(note), hold = /보류|거절|불가|막아/.test(note), sent = sentOf(row);
+    const due = dueOf(row, R.due);
+    const num = c => { const x = parseFloat(cv(row, c).replace(/[^\d.]/g, '')); return isFinite(x) ? x : 0; };
+    const stage = up ? 'done' : hold ? 'hold' : reply ? 'reply' : sent ? 'sent' : 'list';
+    const open = !up && !hold;
+    return {t, R, post, up, sent, reply, hold, due, feed: num(R.feed), story: num(R.story), stage,
+      late: !!(open && due && due.d < 0), soon: !!(open && due && due.d >= 0 && due.d <= 3), wait: open && (sent || reply)};
+  }
+  const STAGE = {list: ['리스트업', 'st-list'], sent: ['DM 보냄', 'st-sent'], reply: ['회신 · 진행', 'st-reply'], done: ['업로드 완료', 'st-done'], hold: ['보류', 'st-hold']};
+  const mdOf = n => { const d = dateOf(n); return (d.getUTCMonth() + 1) + '/' + d.getUTCDate(); };
+  function dueBadge(p) {
+    if (!p.due) return p.up || p.hold ? '' : '<button type="button" class="sp-tag add" data-sact="prog" title="마감일 정하기">⏰ 마감일</button>';
+    const d = p.due.d, md = mdOf(p.due.n);
+    if (p.up) return `<span class="sp-tag due ok" title="마감 ${md}">마감 ${md}</span>`;
+    const txt = d < 0 ? `${-d}일 지남` : d === 0 ? 'D-DAY' : `D-${d}`;
+    return `<span class="sp-tag due${d < 0 ? ' late' : d <= 3 ? ' soon' : ''}" data-sact="prog" title="마감 ${md} — 누르면 바꾸기">⏰ ${txt} <small>${md}</small></span>`;
+  }
+  function progColsFor(t, keys) {   // 필요한 칸이 없으면 만들어서 돌려준다 (탭 바꾸기는 한 번에)
+    const R = rolesOf(t), after = clone(t), cols = {};
+    let made = false;
+    keys.forEach(key => {
+      if (R[key]) { cols[key] = R[key]; return; }
+      const col = {k: newColKey(after), name: PROG_COLS[key].name, type: PROG_COLS[key].type};
+      after.cols.push(col);
+      cols[key] = col;
+      made = true;
+    });
+    return {cols, tabs: made ? [{before: clone(t), after}] : []};
+  }
+  function editProg(row) {
+    const p = progOf(row);
+    if (!p) return;
+    const {t, R} = p, who = cv(row, R.id).split('\n')[0];
+    const dueV = p.due ? fmtDate(p.due.n) : '';
+    const iso = add => { const d = dateOf(Math.floor(todaySerial(false)) + add); return d.toISOString().slice(0, 10); };
+    const upOpts = R.up ? (R.up.opts || []).map(o => o.v) : [];
+    openModal(`<h3>진행 관리 — ${esc(who)}</h3><p class="sub">마감일 · 피드 · 스토리 횟수 · 업로드 · 게시물 링크. 칸이 없는 탭이면 처음 저장할 때 표에도 칸이 생겨요.</p>
+      <label class="fld"><span>마감일 (업로드 데드라인)</span><input id="pgDue" type="date" value="${esc(dueV)}">
+        <div class="pg-quick"><button type="button" data-d="3">+3일</button><button type="button" data-d="7">+7일</button><button type="button" data-d="14">+14일</button><button type="button" data-d="">지우기</button></div></label>
+      <div class="pg-grid">
+        <label class="fld"><span>피드 몇 회</span><div class="pg-step"><button type="button" data-st="pgFeed" data-v="-1">−</button><input id="pgFeed" type="number" min="0" value="${p.feed || ''}" placeholder="0"><button type="button" data-st="pgFeed" data-v="1">＋</button></div></label>
+        <label class="fld"><span>스토리 몇 회</span><div class="pg-step"><button type="button" data-st="pgStory" data-v="-1">−</button><input id="pgStory" type="number" min="0" value="${p.story || ''}" placeholder="0"><button type="button" data-st="pgStory" data-v="1">＋</button></div></label>
+      </div>
+      ${R.up ? `<label class="fld"><span>업로드</span><select id="pgUp"><option value="">— 아직</option>${[...new Set(['O', 'X', ...upOpts])].map(v => `<option${cv(row, R.up) === v ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select></label>` : ''}
+      <label class="fld"><span>게시물 링크</span><input id="pgPost" type="url" value="${esc(p.post)}" placeholder="https://… (넣으면 업로드 O)" autocomplete="off" spellcheck="false"></label>
+      <div class="mact"><button type="button" class="btn" data-x>취소</button><button type="button" class="btn pri" id="pgOk">저장</button></div>`, () => {
+      $('mbox').addEventListener('click', e => {
+        const q = e.target.closest('[data-d]');
+        if (q) { $('pgDue').value = q.dataset.d === '' ? '' : iso(+q.dataset.d); return; }
+        const st = e.target.closest('[data-st]');
+        if (st) { const inp = $(st.dataset.st); inp.value = Math.max(0, (parseInt(inp.value, 10) || 0) + (+st.dataset.v)) || ''; }
+      });
+      $('pgOk').onclick = () => {
+        const T = tabById(row.tab_id), r = D.rows.get(row.id);
+        if (!T || !r) { closeModal(); return; }
+        const want = {due: $('pgDue').value, feed: $('pgFeed').value.trim(), story: $('pgStory').value.trim()};
+        const R2 = rolesOf(T), need = Object.keys(want).filter(k => want[k] !== cv(r, R2[k]) && (R2[k] || want[k]));
+        const pc = progColsFor(T, need), cells = [];
+        need.forEach(k => cells.push(cellEdit(r, pc.cols[k], want[k])));
+        const postV = $('pgPost').value.trim();
+        let postTabs = [];
+        if (postV !== cv(r, R2.post)) { const pp = postColFor(pc.tabs.length ? pc.tabs[0].after : T); postTabs = pp.tabs; cells.push(cellEdit(r, pp.col, postV)); }
+        let upV = $('pgUp') ? $('pgUp').value : null;
+        if (postV && R2.up && !isUpV(upV)) upV = 'O';
+        if (upV !== null && R2.up && upV !== cv(r, R2.up)) cells.push(cellEdit(r, R2.up, upV));
+        closeModal();
+        if (!cells.length) return;
+        const tabs = pc.tabs.length && postTabs.length ? [{before: pc.tabs[0].before, after: postTabs[0].after}] : pc.tabs.concat(postTabs);
+        doAction({label: '진행 관리', tabs, cells});
+        toast('저장했어요', false, {undo: true});
+      };
+    });
+  }
   const ICO_COPY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>';
   const ICO_EDIT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
+  const ICO_GO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7"/><path d="M8 7h9v9"/></svg>';
+  const PLAT_CLS = {'X': 'p-x', '트위터': 'p-x', '인스타그램': 'p-ig'};
   function simpleRow(row) {
     const t = tabById(row.tab_id);
     if (!t) return '';
@@ -2639,30 +2778,38 @@
     if (!kind) return '';
     const id = cv(row, R.id);
     if (kind === 'divider') return `<div class="sp-div" data-id="${row.id}"><span>${hl(id)}</span></div>`;
-    const isAll = S.cur === ALL, b = rowBrand(row);
-    const plats = platOf(t, R, row), pIcon = plats.map(p => PLAT_ICON[p] ? `<i class="sp-pi" title="${esc(p)}">${PLAT_ICON[p]}</i>` : `<i class="sp-pt">${esc(p)}</i>`).join('');
+    const p = progOf(row), isAll = S.cur === ALL, b = rowBrand(row);
     const url = cv(row, R.url), nick = cv(row, R.nick), brandV = cv(row, R.brand);
-    const who = `<div class="sp-who">${isAll && b ? `<i class="sp-bd" style="background:${b.color}" title="${esc(b.k)}"></i>` : ''}${pIcon}`
-      + (/^https?:\/\//i.test(url) ? `<a class="sp-id" href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="프로필 열기">${hl(id.split('\n')[0])}</a>` : `<b class="sp-id">${hl(id.split('\n')[0])}</b>`)
-      + (nick ? `<span class="sp-nick">${hl(nick)}</span>` : '') + (sentOf(row) ? '<span class="sp-tag sent">보냄</span>' : '') + '</div>';
+    // ① 계정 줄
+    let bdg = '';
+    if (isAll) bdg = t.kind === 'insta' ? `<span class="sp-own-tag">${esc(t.name)}</span>` : b ? `<i class="sp-bd" style="background:${b.color}"></i><span class="sp-bdn">${esc(b.k)}</span>` : '';
+    const plats = platOf(t, R, row).map(x => `<span class="sp-plat ${PLAT_CLS[x] || ''}">${PLAT_ICON[x] || ''}${/^(x|트위터)$/i.test(x) && PLAT_ICON[x] ? '' : esc(x)}</span>`).join('');
+    const idH = /^https?:\/\//i.test(url) ? `<a class="sp-id" href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="프로필 열기">${hl(id.split('\n')[0])}</a>` : `<b class="sp-id">${hl(id.split('\n')[0])}</b>`;
+    const st = STAGE[p.stage], owner = cv(row, R.owner);
+    const go = (/^https?:\/\//i.test(url) ? `<a class="sp-btn go" href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="${esc(url)}">${ICO_GO}프로필</a>` : '')
+      + (/^https?:\/\//i.test(p.post) ? `<a class="sp-btn go post" href="${esc(p.post)}" target="_blank" rel="noopener noreferrer" title="${esc(p.post)}">${ICO_GO}게시물</a>` : '');
+    const l1 = `<div class="sp-l1"><div class="sp-who">${bdg}${plats}${idH}${nick ? `<span class="sp-nick">${hl(nick)}</span>` : ''}${p.sent ? '<span class="sp-tag sent">보냄</span>' : ''}</div>`
+      + `<div class="sp-side"><span class="sp-stage ${st[1]}">${st[0]}</span>${owner ? `<span class="sp-own" title="책임자">👤 ${hl(owner)}</span>` : ''}${go ? `<div class="sp-go">${go}</div>` : ''}</div></div>`;
+    // ② 제품 줄
     const prods = prodList(cv(row, R.prod), cv(row, R.boost));
     const rawProd = [cv(row, R.prod), cv(row, R.boost)].filter(Boolean).join('\n');
-    const prodH = prods.length ? `<div class="sp-prod" title="${esc(rawProd)}">${(brandV ? `<span class="sp-brand">${esc(brandV)}</span>` : '')}${prods.slice(0, 3).map(prodChip).join('')}${prods.length > 3 ? `<span class="sp-more">+${prods.length - 3}</span>` : ''}</div>`
-      : `<div class="sp-prod">${brandV ? `<span class="sp-brand">${esc(brandV)}</span>` : ''}</div>`;
+    const l2 = `<div class="sp-l2 sp-prod" title="${esc(rawProd)}">${brandV && !isAll ? `<span class="sp-brand">${esc(brandV)}</span>` : ''}${prods.length ? prods.slice(0, 5).map(prodChip).join('') + (prods.length > 5 ? `<span class="sp-more">+${prods.length - 5}</span>` : '') : '<span class="sp-none">제품 미정</span>'}</div>`;
+    // ③ 상태 줄
     const tags = [];
-    const pay = cv(row, R.pay), up = cv(row, R.up);
-    if (/^유상/.test(pay)) tags.push('<span class="sp-tag paid">유상</span>');
-    if (/^(o|ㅇ|완료|업로드)/i.test(up)) tags.push('<span class="sp-tag up">업로드 ✓</span>');
+    tags.push(p.up ? '<span class="sp-tag up">✓ 업로드</span>' : '<span class="sp-tag noup">업로드 전</span>');
+    if (/^유상/.test(cv(row, R.pay))) tags.push('<span class="sp-tag paid">유상</span>');
+    tags.push(dueBadge(p));
+    if (p.feed) tags.push(`<span class="sp-tag cnt" data-sact="prog" title="피드 횟수">피드 ${fmtN(p.feed)}회</span>`);
+    if (p.story) tags.push(`<span class="sp-tag cnt story" data-sact="prog" title="스토리 횟수">스토리 ${fmtN(p.story)}회</span>`);
+    if (!p.feed && !p.story) tags.push('<button type="button" class="sp-tag add" data-sact="prog" title="피드 · 스토리 몇 회">＋ 피드 · 스토리</button>');
     const note = [cv(row, R.note)].concat(R.rest.map(c => cv(row, c) ? `${c.name} ${showVal(rawValue(t, row, c))}` : '')).filter(Boolean).join(' · ').replace(/\s*\n\s*/g, ' ');
-    const owner = cv(row, R.owner);
-    let post = '';
-    if (t.kind !== 'guide') {
-      const pv = cv(row, R.post);
-      post = pv ? `<div class="sp-post"><button type="button" class="sp-btn" data-sact="pcopy" title="${esc(pv)}">${ICO_COPY}복사</button><button type="button" class="sp-btn" data-sact="pedit" title="게시물 링크 고치기">${ICO_EDIT}수정</button></div>`
-        : `<div class="sp-post"><button type="button" class="sp-btn ghost" data-sact="pedit" title="게시물 링크 넣기">＋ 게시물 링크</button></div>`;
-    }
-    return `<div class="sp-row" data-id="${row.id}" tabindex="0">${who}${prodH}<div class="sp-st">${tags.join('')}${note ? `<span class="sp-note" title="${esc(note)}">${hl(note)}</span>` : ''}</div>`
-      + `<div class="sp-own">${owner ? hl(owner) : ''}</div>${post}</div>`;
+    if (note) tags.push(`<span class="sp-note" title="${esc(note)}">💬 ${hl(note)}</span>`);
+    const pv = p.post;
+    const post = pv ? `<div class="sp-post"><button type="button" class="sp-btn" data-sact="pcopy" title="${esc(pv)}">${ICO_COPY}링크 복사</button><button type="button" class="sp-btn" data-sact="pedit" title="게시물 링크 고치기">${ICO_EDIT}</button></div>`
+      : `<div class="sp-post"><button type="button" class="sp-btn ghost" data-sact="pedit" title="게시물 링크 넣기">＋ 게시물 링크</button></div>`;
+    const l3 = `<div class="sp-l3">${tags.join('')}<span class="sp-gap"></span>${post}</div>`;
+    const cls = `s-${p.stage}${p.late ? ' late' : ''}`;
+    return `<div class="sp-row ${cls}" data-id="${row.id}" tabindex="0">${l1}${l2}${l3}</div>`;
   }
   function renderSimple(list, all, keep) {
     grid.classList.add('is-simple');
@@ -2671,7 +2818,6 @@
     const body = list.map(simpleRow).filter(Boolean);
     const t = curTab();
     let h = '<div class="splist">';   // .sp 는 위 막대 · 창 단추 줄의 빈칸 이름이라 겹치지 않게 (2026-12-04)
-    h += `<div class="sp-head"><span>계정</span><span>제품</span><span>상태 · 메모</span><span>책임자</span><span>게시물</span></div>`;
     if (!body.length) h += `<div class="sp-empty">${all.some(hasId) ? '조건에 맞는 사람이 없어요' : '아직 시딩한 사람이 없어요'}</div>`;
     h += body.join('');
     if (t && t.kind !== 'guide') h += `<button type="button" class="sp-add" data-sact="add">＋ 사람 추가</button>`;
@@ -2736,6 +2882,7 @@
       return;
     }
     if (b && b.dataset.sact === 'pedit') { editPost(row); return; }
+    if (b && b.dataset.sact === 'prog') { editProg(row); return; }
     const i = S.list.findIndex(r => r.id === row.id);
     if (i >= 0) S.sel = {r: i, c: 0, er: i, ec: 0, id: row.id, vk: S.cols[0] ? S.cols[0].vk : null};
     openDetail(row.id, false);
