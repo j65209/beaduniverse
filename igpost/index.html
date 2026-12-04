@@ -383,7 +383,8 @@
     const first = S.media.find(x => x.w && x.h);
     const R0 = first ? clampFeed(first.w / first.h) : 0.8;
     // 12-04 사장님 "원본인데 가로에 여백" → 원본은 인스타 앱처럼 여백 없이: 원래 비율, 9:16 ~ 1.91:1 밖이면 가까운 비율로 잘림(끌어서 위치)
-    if (sel === 'orig') return {R: R0, mode: 'cover'};
+    // 12-04 사장님 "원본은 진짜 그대로" → 원본은 절대 안 자르고 안 줄임. 파일 그대로 (인스타가 거절하면 그 오류를 보여 줌)
+    if (sel === 'orig') return {R: first ? first.w / first.h : 0.8, mode: 'raw'};
     if (sel === 'fit') return {R: R0, mode: 'contain'};
     return {R: Number(sel), mode: 'cover'};
   }
@@ -395,6 +396,7 @@
   }
   // 이 사진을 손대지 않고 그대로 올릴 수 있나
   function canRaw(m, fi) {
+    if (fi.mode === 'raw' || fi.mode === 'story-orig') return m.orient !== -1;   // JPEG 면 무조건 파일 그대로
     if (m.orient !== 1 || m.file.size > IMG_MAX) return false;
     if (fi.mode === 'story-orig') return true;
     if (fi.mode === 'cover' && (m.zoom || 1) !== 1) return false;
@@ -434,7 +436,7 @@
     const sel = S.ratio[S.kind] || 'orig';
     $('ratioHint').textContent = S.kind === 'story'
       ? (sel === 'orig' ? '원본: 사진을 자르지 않고 그대로 올려요 (남는 곳은 인스타가 배경으로 채움)' : '9:16 으로 꽉 채워요 — 미리보기에서 사진을 끌어 위치를 맞추세요')
-      : (sel === 'orig' ? '원본: 원래 비율 그대로 올라가요. 사진 그대로 올라가요 (세로 9:16 ~ 가로 1.91:1 은 하나도 안 자름, 그보다 더 길 때만 그만큼 잘림). 여러 장이면 첫 장 비율로 맞춰요'
+      : (sel === 'orig' ? '원본: 파일을 그대로 올려요. 자르기 · 줄이기 · 여백 없음'
         : sel === 'fit' ? '전체: 사진을 하나도 안 자르고, 모자란 곳에 흰 여백을 붙여요' : '미리보기에서 사진을 끌어 위치 · 확대를 맞추세요. 여러 장이면 모두 같은 비율로 잘려요');
   }
   $('ratios').onclick = e => { const b = e.target.closest('[data-r]'); if (!b) return; S.ratio[S.kind] = b.dataset.r; paintRatios(); paintSim(); };
@@ -471,6 +473,7 @@
     if (!m.w) return '<div class="empty-ph">불러오는 중…</div>';
     if (fi.mode === 'cover') { const b = coverBox(m, fi.R); return `<img class="ph" src="${esc(m.preview)}" alt="" style="width:${b.W}%;height:${b.H}%;left:${b.L}%;top:${b.T}%"><div class="grid"></div>`; }
     if (fi.mode === 'story-orig') return `<img class="fit" style="background:#1a1a1a" src="${esc(m.preview)}" alt="">`;
+    if (fi.mode === 'raw') return `<img class="fit" style="background:#f1f1f1" src="${esc(m.preview)}" alt="">`;
     return `<img class="fit" src="${esc(m.preview)}" alt="">`;
   }
   function paintSim() {
@@ -495,7 +498,8 @@
     }
     const raw = m && m.type === 'image' && m.w ? canRaw(m, fi) : null;
     $('simNote').textContent = !m ? '' : m.type === 'video' ? '영상은 원본 파일 그대로 올라가요' + (S.kind === 'feed' && n > 1 ? ' (여러 장 묶음에선 인스타가 첫 장 비율로 잘라요)' : '')
-      : raw ? '원본 파일 그대로 올라가요 (화질 손실 없음)'
+      : raw ? `원본 파일 그대로 올라가요 · 자르기 · 줄이기 없음 · ${m.w}×${m.h}${fi.mode === 'raw' && (m.w / m.h < FEED_MIN - 0.005 || m.w / m.h > FEED_MAX + 0.005) ? ' — 이 비율은 인스타가 안 받을 수 있어요' : ''}${m.file.size > IMG_MAX ? ' — 8MB 가 넘어 인스타가 안 받을 수 있어요' : ''}`
+      : fi.mode === 'raw' ? `JPEG 가 아니라 형식만 JPEG 로 바꿔요 · 자르기 · 줄이기 없음 · ${m.w}×${m.h}`
       : fi.mode === 'cover' ? (Math.abs(m.w / m.h - fi.R) < 0.01 && m.zoom === 1 && m.orient !== 1 ? '휴대폰 회전 정보가 있어 바로 세워서 원래 해상도로 올려요' : `${S.ratio.feed === 'orig' && S.kind === 'feed' ? '인스타 허용 비율(9:16 ~ 1.91:1) 밖이라 그만큼만 잘라' : '잘라서'} 원래 해상도로 올려요 · 끌어서 위치 조정 · ${m.w}×${m.h}`)
       : m.orient !== 1 && m.orient !== -1 ? '휴대폰 회전 정보가 있어 바로 세워서 원래 해상도로 올려요'
       : fi.mode === 'contain' && m.w && Math.abs(m.w / m.h - fi.R) >= 0.01 ? '비율이 맞지 않아 흰 여백을 붙여 원래 해상도로 올려요'
