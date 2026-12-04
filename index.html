@@ -20851,10 +20851,10 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
     const isOpt=s=>/^1\+1|^\d+\s*(개|ea)$/i.test(s) || !s;
     const items=[]; let run=[], loose=[];
     const flush=()=>{ if(!loose.length) return; if(run.length===1) run[0].o.push(...loose); else items.push({p:'',o:loose}); loose=[]; };
-    (()=>{ const out=[]; let d=0, cur=''; const str=String(t||'');   // 괄호 밖의 " / " 에서만 나눔
+    const parts=(()=>{ const out=[]; let d=0, cur=''; const str=String(t||'');   // 괄호 밖의 " / " 에서만 나눔
       for(let i=0;i<str.length;i++){ const ch=str[i]; if(ch==='(') d++; else if(ch===')') d=Math.max(0,d-1);
         if(!d && str.startsWith(' / ',i)){ out.push(cur); cur=''; i+=2; continue; } cur+=ch; }
-      out.push(cur); return out; })().forEach(raw=>{
+      out.push(cur); return out; })(); let setHead; parts.forEach((raw,idx)=>{
       const inl=/^(.+?\S)\s+(color|option|style|옵션|색상)\s*:\s*(.+)$/i.exec(raw);
       if(inl && !/[:]/.test(inl[1])){ flush(); const it={p:noise(inl[1]),o:[noise(inl[3])].filter(x=>!isOpt(x))}; if(it.p){ items.push(it); run=[it]; } return; }
       const labeled=/^\s*[^:()]{1,24}:/.test(raw.replace(/\[[^\]]*\]/g,''));
@@ -20864,6 +20864,9 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
         if(p){ const it={p,o}; items.push(it); run=[it]; } return;
       }
       const v=noise(raw); if(isOpt(v)) return;
+    // 12-04 사장님 "CH SET / CH ring / Eramam 은 결국 Eramam 출고" — 세트 이름 뒤에 꼬리표 없는 조각이 오면 세트 이름은 빼고 그 조각들이 실제로 나갈 제품
+    if(!labeled && setHead===undefined && /\bset\b|세트/i.test(v) && idx<parts.length-1 && !/:/.test(parts[idx+1].replace(/\([^)]*\)/g,''))){ setHead=v; return; }
+    if(!labeled && setHead!==undefined){ flush(); const it={p:v,o:[]}; items.push(it); run=[it]; return; }
       const prodLike=!labeled && (!items.length || /\s/.test(v) && /necklace|ring|bracelet|earring|pierce|bangle|anklet|bag|pouch|set|목걸이|반지|팔찌|귀걸이|가방|티슈/i.test(v));
       if(prodLike){ flush(); if(loose.length===0 && run.length && run[run.length-1].o.length) run=[]; const it={p:v,o:[]}; items.push(it); if(run.length && run[run.length-1].o.length) run=[it]; else run.push(it); }
       else loose.push(v);
