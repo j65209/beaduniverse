@@ -43529,7 +43529,7 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
         }
         subEl.style.color = '';
         _metaadsMeta[brand] = { ready:true, dateStr, roasText, genAt:genDate, idle:(roasText === '최근 광고 집행 없음'),
-          rev:{ t:_metaadsRev(today), y:_metaadsRev(yday) } };
+          rev:{ t:_metaadsRev(today), y:_metaadsRev(yday), m:(data.rev30 != null ? Number(data.rev30) : null) } };
         const adsFetchStatus = data.ads_fetch_status || 'ok';
         if(adsFetchStatus === 'failed'){
           tagEl.textContent = '⚠ 소재';
@@ -43596,13 +43596,11 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
       if(el.offsetParent === null) return;           // 숨김 브랜드(클리어타입)는 한 줄에도 안 올린다
       if((_metaadsMeta[b.id]||{}).idle){ el.classList.add('is-idle'); names.push(b.name); }
     });
-    // 순위: 오늘 매출 큰 순 · 오늘이 전부 0/없음이면 어제 기준 · 같으면 다른 날 매출로 (금액은 표시 안 함)
+    // 순위: 공홈 총매출(최근 30일) 큰 순으로 고정 (2026-12-04 사장님 "총 매출 순위로 그냥 고정") — 오늘 매출 순은 하루 중 자꾸 바뀌어서 걷음. 금액은 표시 안 함
     const shown = METAADS_BRANDS.map(b => ({ b, el:document.querySelector(`.m-metaads-${b.id}`), r:(_metaadsMeta[b.id]||{}).rev }))
       .filter(x => x.el && x.el.offsetParent !== null && !x.el.classList.contains('is-idle'));
-    const anyToday = shown.some(x => x.r && x.r.t > 0);
-    const k1 = x => (x.r ? (anyToday ? x.r.t : x.r.y) : null) ?? -1;
-    const k2 = x => (x.r ? (anyToday ? x.r.y : x.r.t) : null) ?? -1;
-    shown.sort((p, q) => (k1(q) - k1(p)) || (k2(q) - k2(p)));
+    const k1 = x => (x.r ? x.r.m : null) ?? -1;
+    shown.sort((p, q) => (k1(q) - k1(p)) || (METAADS_BRANDS.indexOf(p.b) - METAADS_BRANDS.indexOf(q.b)));
     const host = line.parentNode;
     let n = 0;
     shown.forEach(x => {
