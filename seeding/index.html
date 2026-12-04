@@ -376,6 +376,13 @@
   .tbl.xl td.fl{background-image:linear-gradient(rgba(37,99,235,.06),rgba(37,99,235,.06));box-shadow:inset 0 0 0 1px rgba(37,99,235,.45)!important}
   .tbl.xl td .lnk{color:var(--info);text-decoration:none}
   .tbl.xl td .lnk:hover{text-decoration:underline}
+  /* 2026-12-04 인스타 링크에 마우스 올리면 최근 피드 9장 (row.cells.feed = 게시물 코드, 브랜더진에서 받음) */
+  #feedPop{position:fixed;z-index:9000;width:300px;padding:8px;background:#fff;border:1px solid #e2e8f0;border-radius:12px;box-shadow:0 12px 32px rgba(15,23,42,.18)}
+  #feedPop .fp-h{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:700;color:#0f172a;margin:0 2px 6px}
+  #feedPop .fp-h span{font-weight:500;color:#64748b}
+  #feedPop .fp-g{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}
+  #feedPop .fp-g a{display:block;aspect-ratio:1;background:#f1f5f9;border-radius:4px;overflow:hidden}
+  #feedPop .fp-g img{width:100%;height:100%;object-fit:cover;display:block}
   .tbl.xl td .ferr{color:var(--danger);font-weight:700}
   .tbl.xl td .msk{color:var(--text-3)}
   .tbl.xl td .dd{float:right;margin-left:4px;color:var(--text-4);font-size:10px;line-height:var(--row-h)}
@@ -4973,6 +4980,43 @@
     }
     el.innerHTML = `개수 <b>${fmtN(n)}</b>${cnt ? ` · 합계 <b>${fmtN(sum)}</b> · 평균 <b>${fmtN(Math.round(sum / cnt * 100) / 100)}</b>` : ''}`;
   }
+  /* 인스타 링크 마우스 올리면 최근 피드 (게시물 코드 → instagram.com/p/코드/media 썸네일, 누르면 그 게시물) */
+  (function feedHover() {
+    let pop = null, hideT = 0, showT = 0, curRow = null;
+    const hide = () => { clearTimeout(showT); hideT = setTimeout(() => { if (pop) pop.hidden = true; curRow = null; }, 220); };
+    const show = (lnk, row) => {
+      const codes = String(row.cells.feed || '').split(/\s+/).filter(Boolean).slice(0, 9);
+      if (!codes.length) return;
+      if (!pop) {
+        pop = document.createElement('div'); pop.id = 'feedPop'; pop.hidden = true; document.body.appendChild(pop);
+        pop.addEventListener('mouseenter', () => clearTimeout(hideT));
+        pop.addEventListener('mouseleave', hide);
+      }
+      clearTimeout(hideT);
+      if (curRow !== row) {
+        curRow = row;
+        const id = String(row.cells.c1 || '').replace(/^@/, '');
+        pop.innerHTML = `<div class="fp-h">@${esc(id)} <span>최근 피드 ${codes.length}</span></div><div class="fp-g">`
+          + codes.map(c => `<a href="https://www.instagram.com/p/${encodeURIComponent(c)}/" target="_blank" rel="noopener"><img loading="lazy" referrerpolicy="no-referrer" src="https://www.instagram.com/p/${encodeURIComponent(c)}/media/?size=m" alt="" onerror="this.style.opacity=0"></a>`).join('') + '</div>';
+      }
+      pop.hidden = false;
+      const r = lnk.getBoundingClientRect(), W = 300, H = pop.offsetHeight || 330;
+      let x = r.left, y = r.bottom + 6;
+      if (x + W > innerWidth - 8) x = innerWidth - W - 8;
+      if (y + H > innerHeight - 8) y = Math.max(8, r.top - H - 6);
+      pop.style.left = x + 'px'; pop.style.top = y + 'px';
+    };
+    grid.addEventListener('mouseover', e => {
+      const lnk = e.target.closest && e.target.closest('.lnk');
+      if (!lnk) return;
+      const tr = lnk.closest('tr[data-i]'), row = tr && S.list[+tr.dataset.i];
+      if (!row || !row.cells || !row.cells.feed) return;
+      clearTimeout(showT); clearTimeout(hideT);
+      showT = setTimeout(() => show(lnk, row), 250);
+    });
+    grid.addEventListener('mouseout', e => { if (e.target.closest && e.target.closest('.lnk')) hide(); });
+    grid.addEventListener('scroll', () => { if (pop && !pop.hidden) { pop.hidden = true; curRow = null; } }, {passive: true});
+  })();
   function paintCount() { $('qn').textContent = S.terms.length ? (isGuideView() ? '' : `${fmtN(S.listN != null ? S.listN : S.list.length)}줄`) : ''; }
   let toastT = 0;
   function toast(text, err, opt) {
