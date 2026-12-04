@@ -12,7 +12,7 @@
   try { if (window.parent !== window) return; } catch (e) { return; }
   if (window.FloatStack) return;
 
-  var RIGHT = ['csInbox', 'kkoUrgent', 'poAlert', 'stockBlank'];   // 아래에서 위로
+  var RIGHT = ['csInbox', 'kkoUrgent', 'cjPrintCall', 'poAlert', 'stockBlank'];   // 아래에서 위로
   var LEFT = ['vendorMap', 'sbTaxAlert'];
   var CARD = '.poa-card,.sb-card,.vm-card';
   var HEAD = '.poa-h,.sb-h,.vm-h';
