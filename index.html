@@ -21094,7 +21094,10 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
   async function cjbPrintSave(){
     const msg=document.getElementById('cjbPMsg');
     try{
-      const j=await _cjbCall({action:'print_save',print:_cjbPrintRead()});
+      const np=_cjbPrintRead();
+      // 12-04 사장님 "밀린거 보이지" — 글자만 찍기가 꺼진 채 저장돼 CJ 용지 위에 틀을 검정으로 덧찍음. 끄고 저장할 땐 한 번 묻기
+      if(_cjbPrint().preprint && !np.preprint && !confirm('"CJ 파란 틀이 이미 인쇄된 용지 — 글자만 찍기"를 끄면 CJ 전용 용지 위에 틀을 한 번 더 찍어 어긋나 보여요. 정말 끌까요?')) np.preprint=true;
+      const j=await _cjbCall({action:'print_save',print:np});
       if(!j.ok) throw new Error(j.error||'저장 실패');
       _cjb.print=j.print; _cjbPrintFill(); _cjbApplyDefaults(); cjbPrintPreview();
       if(msg) msg.textContent='저장했어요 — 모든 PC 에 같이 적용돼요';
