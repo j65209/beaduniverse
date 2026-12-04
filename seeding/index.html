@@ -2170,7 +2170,8 @@
   function buildCat(vcols, rows) {
     const kind = kindOfView();
     // 전체 보기의 브랜드 칩은 뺐다 (2026-11-23) — 브랜드는 위 탭으로 바로 가니 겹친다. 대신 책임자 칩
-    const vc = S.cur === ALL ? findVc(vcols, /^(책임자|담당자?)$/) : kind === 'ship' ? (findVc(vcols, /^브랜드$/) || findVc(vcols, /^(책임자|담당자?)$/)) : (findVc(vcols, /^(책임자|담당자?)$/) || findVc(vcols, /^브랜드$/));
+    // 2026-12-04 사용자 '브랜드별로 탭 나누지 말고 전체에서 필터' — 브랜드 탭은 탭 줄에서 빼고 전체 보기 칩 = 브랜드 (책임자는 열 ▾ 걸러보기로)
+    const vc = S.cur === ALL ? (vcols.find(c => c.brand) || findVc(vcols, /^(책임자|담당자?)$/)) : kind === 'ship' ? (findVc(vcols, /^브랜드$/) || findVc(vcols, /^(책임자|담당자?)$/)) : (findVc(vcols, /^(책임자|담당자?)$/) || findVc(vcols, /^브랜드$/));
     if (!vc) return null;
     const mm = new Map();
     rows.forEach(r => { const x = catVal(r, vc); mm.set(x, (mm.get(x) || 0) + 1); });
@@ -2408,7 +2409,7 @@
       h += '<td class="fill"></td></tr>';
     });
     if (moreN > 0) h += `<tr class="addr more"><td colspan="${span}">▼ ${fmtN(Math.min(ROW_CAP, moreN))}줄 더 보기 <span style="color:var(--text-4);font-size:11.5px;margin-left:6px">남은 ${fmtN(moreN)}줄 · 위 찾기로 좁히면 바로 나와요</span></td></tr>`;
-    else h += `<tr class="addr"><td colspan="${span}">+ 행 추가${isAll ? ' (고른 줄의 브랜드 탭에)' : ''} <span style="color:var(--text-4);font-size:11.5px;margin-left:6px">Ctrl+Enter = 고른 줄 아래에</span></td></tr>`;
+    else h += `<tr class="addr"><td colspan="${span}">+ 행 추가${isAll ? ' (고른 브랜드 칩 · 고른 줄의 브랜드에)' : ''} <span style="color:var(--text-4);font-size:11.5px;margin-left:6px">Ctrl+Enter = 고른 줄 아래에</span></td></tr>`;
     grid.innerHTML = h + '</tbody></table>';
     S.tds = [];
     S.marked = [];
@@ -2725,7 +2726,9 @@
   function renderNav() {
     const items = [], tabs = tabList().filter(t => !t.hidden_at);   // 숨긴 탭은 탭 줄 끝 '숨김 N'으로 (2026-11-24)
     if (tabs.some(t => t.kind === 'x')) items.push({id: ALL, sec: 'x', label: '전체', dot: '#22c55e', n: xTabs().reduce((s, t) => s + rowsOf(t.id).filter(hasId).length, 0), title: 'X 시딩 전체 — 브랜드 탭을 한 표로'});
+    if (curTab() && curTab().kind === 'x' && tabs.some(t => t.kind === 'x')) S.cur = ALL;   // 브랜드 탭은 전체 + 브랜드 칩으로 (2026-12-04)
     tabs.forEach(t => {
+      if (t.kind === 'x') return;
       const b = brandOf(t.brand, true) || brandOf(t.name, true), sec = SEC_ORDER.includes(t.kind) ? t.kind : 'list';
       items.push({id: t.id, sec, label: t.name, en: b && low(b.k) !== low(t.name) ? b.k : '', dot: b ? b.color : t.kind === 'guide' ? '#fbbf24' : '', n: t.kind === 'guide' ? null : rowsOf(t.id).filter(hasId).length, title: `${SECS[sec] || ''} — ${t.name}${b && low(b.k) !== low(t.name) ? ' (' + b.k + ')' : ''}`});
     });
@@ -4083,7 +4086,11 @@
   /* ══════════════════════ 행 넣기 · 지우기 (수식 주소도 엑셀처럼 따라감) ══════════════════════ */
   const asCells = edits => edits.map(e => ({id: e.id, k: e.k, before: {v: e.old}, after: {v: e.v}}));
   function targetTab() {
-    if (S.cur === ALL) { const row = S.sel && S.list[S.sel.r]; return (row && tabById(row.tab_id)) || xTabs()[0] || null; }
+    if (S.cur === ALL) {
+      const v = vstate(), byChip = v.cat != null ? xTabs().find(t => { const b = brandOf(t.brand, true) || brandOf(t.name, true); return (b ? b.k : t.name) === v.cat; }) : null;
+      if (byChip) return byChip;   // 브랜드 칩을 고른 채로 행 추가 = 그 브랜드 탭에
+      const row = S.sel && S.list[S.sel.r]; return (row && tabById(row.tab_id)) || xTabs()[0] || null;
+    }
     return curTab();
   }
   function selRowCount() { const R = selRect(); return R ? R.r1 - R.r0 + 1 : 1; }
