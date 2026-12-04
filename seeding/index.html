@@ -580,10 +580,20 @@
      숫자는 쉼표 + 오른쪽 숫자 글꼴. 엑셀처럼 칸 고르기 · 고치기 · 채우기는 그대로 (CSS 만, 칸 폭 재기 PAD = 25 와 짝) ── */
   .grid.xlg{background:#fff}
   .tbl.xl{font-size:13px}
-  .tbl.xl thead tr.hd th{height:42px;padding:0 24px 0 12px;background:#fff;color:#64748b;font-size:12px;font-weight:700;letter-spacing:-.01em;border-right:0;border-bottom:0;box-shadow:inset 0 -2px 0 #e2e8f0}
+  .tbl.xl thead tr.hd th{height:42px;padding:0 14px 0 12px;background:#fff;color:#64748b;font-size:12px;font-weight:700;letter-spacing:-.01em;border-right:0;border-bottom:0;box-shadow:inset 0 -2px 0 #e2e8f0}
   .tbl.xl thead tr.hd th:hover{color:var(--text);background:#f8fafc}
   .tbl.xl thead tr.hd th.hl{background:#f1f6ff;color:#1d4ed8;box-shadow:inset 0 -2px 0 #3b82f6}
   .tbl.xl thead tr.hd th.bdg{padding-left:24px}
+  /* 머리글 ⇅ 정렬 · ▾ 메뉴 단추 — 마우스를 올릴 때만 글자 끝 위에 겹쳐 보인다 (늘 자리를 비워 두면 좁은 칸 머리글이 한 글자씩 쪼개짐).
+     정렬 · 걸러보기 중인 열과 손가락 화면은 늘 보이고 그만큼 자리를 비운다 */
+  .tbl.xl thead th .hs,.tbl.xl thead th .hm{background:#f8fafc}
+  @media (hover:hover){
+    .tbl.xl thead th .hs{opacity:0}
+    .tbl.xl thead th:hover .hs{opacity:1}
+  }
+  .tbl.xl thead th .hs.on{background:var(--info)}
+  .tbl.xl thead tr.hd th:has(.hs.on),.tbl.xl thead tr.hd th:has(.hm.on){padding-right:44px}
+  @media (hover:none){ .tbl.xl thead tr.hd th{padding-right:44px} }
   .tbl.xl thead th .rz{right:-4px}
   .tbl.xl thead th .rz::before{content:'';position:absolute;left:3px;top:13px;bottom:13px;width:1px;background:#e8edf3}   /* 머리글 사이 옅은 구분 (끌어서 너비) */
   .tbl.xl td{height:40px;padding:0 12px;border-right:0;border-bottom:1px solid #eef2f6}
@@ -627,7 +637,7 @@
   .fref{background:#f1f5f9;color:#334155}
   @media (max-width:720px){
     .tbl.xl td{height:44px;padding:0 10px}
-    .tbl.xl thead tr.hd th{padding:0 22px 0 10px}
+    .tbl.xl thead tr.hd th{padding-left:10px}
   }
 
   /* ── 목록 보기 (2026-12-04) — 오피스앱 카드 목록. 칸 · 줄 선이 없는 흰 목록, 빈칸은 안 그림 ── */
@@ -2236,7 +2246,7 @@
   const shortUrl = s => String(s).replace(/^https?:\/\/(www\.)?/i, '').replace(/[?#].*$/, '').replace(/\/$/, '');
   function measureCols(vcols, rows) {
     return vcols.map(vc => {
-      const hm = headMin(vc.name) + PAD + 26;
+      const hm = headMin(vc.name) + PAD + 32;   // 머리글 오른쪽 ▾ · ⇅ 단추 자리 (여백 12 + 44)
       const ws = [];
       rows.forEach(row => {
         let w = 0;
