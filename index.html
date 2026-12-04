@@ -15198,8 +15198,8 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
              cj_bookings 가 바뀌면 트리거 zz_office_live → OfficeLive 로 바로 다시 읽음 (끊겨도 1분마다). 오피스 · 물류 모두, 줄에 곳 표시 -->
         <div class="cjb-live" id="cjbOneLive">
           <div class="cjb-row" style="margin-top:16px;align-items:center"><b style="font-size:14px">건별 접수 내역</b> <span class="cjb-sum" id="cjbOLMeta">불러오는 중…</span>
-            <span class="cjb-seg" id="cjbOLPl" role="group" aria-label="출력할 곳" style="margin-left:auto"><button type="button" data-v="" aria-pressed="true" onclick="cjbOneListPl('')">전체</button><button type="button" data-v="office" aria-pressed="false" onclick="cjbOneListPl('office')">오피스</button><button type="button" data-v="lg" aria-pressed="false" onclick="cjbOneListPl('lg')">물류</button></span>
-            <span class="cjb-seg" id="cjbOLPr" role="group" aria-label="출력"><button type="button" data-v="" aria-pressed="true" onclick="cjbOneListPr('')">출력할 것<b></b></button><button type="button" data-v="done" aria-pressed="false" onclick="cjbOneListPr('done')">✅ 출력 완료<b></b></button><button type="button" data-v="all" aria-pressed="false" onclick="cjbOneListPr('all')">전체</button></span>
+            
+            <span class="cjb-seg" id="cjbOLPr" role="group" aria-label="출력" style="margin-left:auto"><button type="button" data-v="" aria-pressed="true" onclick="cjbOneListPr('')">출력할 것<b></b></button><button type="button" data-v="done" aria-pressed="false" onclick="cjbOneListPr('done')">✅ 출력 완료<b></b></button><button type="button" data-v="all" aria-pressed="false" onclick="cjbOneListPr('all')">전체</button></span>
             <button type="button" class="cjb-btn pri" onclick="cjbPrintPick('#cjbOLTbl','cjbOLOut')">🖨 선택한 것 출력하기</button>
             <button type="button" class="cjb-btn" onclick="cjbSeeAll('single')">전부 보기</button></div>
           <div class="cjb-out" id="cjbOLOut"></div>
@@ -20839,6 +20839,39 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
   function cjbOneListPl(v,kind){ const L=_CJB_LV[kind==='file' ? 'file' : 'single']; _cjb[L.pl]=v; document.querySelectorAll('#'+L.pre+'Pl button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===v))); cjbOneList(kind); }
   function _cjbOLSeen(kind){ const p=document.getElementById(_CJB_LV[kind==='file' ? 'file' : 'single'].pane); return !!(p && !p.hidden && p.getClientRects().length && document.visibilityState!=='hidden'); }
   const _cjbOLBusyK={};
+  // 12-04 사장님 "제품명+옵션명이 난잡" · "1+1 · 2style 이런 거 필요 없이 어떤 제품 출고해야 하는지" — 상품 글자를 [제품 · 옵션] 줄로 정리 (자료는 그대로, 화면만)
+  function cjbGdsItems(t){
+    const noise=s=>s
+      .replace(/\[[^\]]*\]/g,' ')                                   // [1+1] [3 SET] [반품] 같은 머리표
+      .replace(/\([^()]*(1\+1|sale|세일|할인|\d+\s*(color|colors|style|styles|종|컬러|가지))[^()]*\)/gi,' ')  // (2 color) (1+1 sale) (할인가 적용)
+      .replace(/\b\d+\s*(color|colors|style|styles)\b/gi,' ')
+      .replace(/^.*?\bSET\s*중\s*/i,'')                              // "CROSS SET 중 N-Thorn …" → "N-Thorn …"
+      .replace(/^[^:()]{1,24}:\s*/,'')                               // option: · Color: · 구매 형식: 꼬리표
+      .replace(/\s+/g,' ').trim();
+    const isOpt=s=>/^1\+1|^\d+\s*(개|ea)$/i.test(s) || !s;
+    const items=[]; let run=[], loose=[];
+    const flush=()=>{ if(!loose.length) return; if(run.length===1) run[0].o.push(...loose); else items.push({p:'',o:loose}); loose=[]; };
+    (()=>{ const out=[]; let d=0, cur=''; const str=String(t||'');   // 괄호 밖의 " / " 에서만 나눔
+      for(let i=0;i<str.length;i++){ const ch=str[i]; if(ch==='(') d++; else if(ch===')') d=Math.max(0,d-1);
+        if(!d && str.startsWith(' / ',i)){ out.push(cur); cur=''; i+=2; continue; } cur+=ch; }
+      out.push(cur); return out; })().forEach(raw=>{
+      const inl=/^(.+?\S)\s+(color|option|style|옵션|색상)\s*:\s*(.+)$/i.exec(raw);
+      if(inl && !/[:]/.test(inl[1])){ flush(); const it={p:noise(inl[1]),o:[noise(inl[3])].filter(x=>!isOpt(x))}; if(it.p){ items.push(it); run=[it]; } return; }
+      const labeled=/^\s*[^:()]{1,24}:/.test(raw.replace(/\[[^\]]*\]/g,''));
+      let m=/^(.*?)\s*\(([^()]*:[^()]*(?:\([^)]*\)[^()]*)*)\)\s*$/.exec(raw);   // "제품 (옵션: a | 옵션: b)"
+      if(m && !labeled){
+        flush(); const p=noise(m[1]); const o=m[2].split(/\s*\|\s*|\s+\/\s+/).map(noise).filter(x=>!isOpt(x));
+        if(p){ const it={p,o}; items.push(it); run=[it]; } return;
+      }
+      const v=noise(raw); if(isOpt(v)) return;
+      const prodLike=!labeled && (!items.length || /\s/.test(v) && /necklace|ring|bracelet|earring|pierce|bangle|anklet|bag|pouch|set|목걸이|반지|팔찌|귀걸이|가방|티슈/i.test(v));
+      if(prodLike){ flush(); if(loose.length===0 && run.length && run[run.length-1].o.length) run=[]; const it={p:v,o:[]}; items.push(it); if(run.length && run[run.length-1].o.length) run=[it]; else run.push(it); }
+      else loose.push(v);
+    });
+    flush();
+    return items.map(it=>{ const c={}; it.o.filter(x=>x.toLowerCase()!==it.p.toLowerCase()).forEach(x=>c[x]=(c[x]||0)+1); const o=Object.keys(c).map(k=>c[k]>1 ? `${k} ×${c[k]}` : k); return {p:it.p,o}; });
+  }
+  const _cjbGdsHtml=t=>{ const it=cjbGdsItems(t); if(!it.length) return _cjbEsc(t); return it.map(i=>`<div>${i.p ? `<b>${_cjbEsc(i.p)}</b>` : '<span class="cjb-pt">옵션</span>'}${i.o.length ? ` <span style="color:var(--text-2)">· ${i.o.map(_cjbEsc).join(' · ')}</span>` : ''}</div>`).join(''); };
   async function cjbOneList(kind){
     kind=kind==='file' ? 'file' : 'single'; const L=_CJB_LV[kind];
     if(!_cjbOLHooked){
@@ -20852,7 +20885,7 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
     const meta=document.getElementById(L.pre+'Meta'), wrap=document.getElementById(L.pre+'Wrap'), tbl=document.getElementById(L.pre+'Tbl');
     try{
       const now=new Date();
-      const j=await _cjbCall({action:'list',limit:L.lim,kind,place:_cjb[L.pl]||'',from:_cjbYmd(new Date(now.getTime()-29*864e5)),to:_cjbYmd(now)});
+      const j=await _cjbCall({action:'list',limit:L.lim,kind,place:kind==='single' ? '' : (_cjb[L.pl]||''),from:_cjbYmd(new Date(now.getTime()-29*864e5)),to:_cjbYmd(now)});
       if(!j.ok) throw new Error(j.error||'못 불러왔어요');
       // 12-04 사장님 "이미 출력된건 출력완료로 넘겨줘" — 처음은 출력할 것만, 출력한 줄은 [✅ 출력 완료]로
       const all=(j.rows||[]).filter(r=>j.env!=='prod' || r.env==='prod'), pr=_cjb[kind==='file' ? 'flpr' : 'olpr']||'';
@@ -20873,7 +20906,7 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
           const btns=_cjbPrtBtn(r,'cjbOLOut')
             + (r.invc_no ? `<button type="button" class="kko-trk-btn" aria-expanded="false" onclick="cjbTrk(this,'${_cjbEsc(r.invc_no)}')">단계</button>` : '')
             + (live && r.prt_st!=='02' ? `<button type="button" class="kko-trk-btn" onclick="cjbCancel(${Number(r.id)},this).then(cjbOneList)">취소</button>` : '');
-          return `<tr><td class="ck">${_cjbPck(r)}</td><td class="n">${md(r.created_at)}${r.env==='dev' ? ' <span class="cjb-st dev">시험</span>' : ''}</td><td>${r.rcpt_dv==='02' ? '반품 회수' : '발송'}</td><td>${_cjbEsc(r.rcvr_nm)}</td><td class="w">${_cjbEsc(r.gds_nm)}</td>`
+          return `<tr><td class="ck">${_cjbPck(r)}</td><td class="n">${md(r.created_at)}${r.env==='dev' ? ' <span class="cjb-st dev">시험</span>' : ''}</td><td>${r.rcpt_dv==='02' ? '반품 회수' : '발송'}</td><td>${_cjbEsc(r.rcvr_nm)}</td><td class="w">${_cjbGdsHtml(r.gds_nm)}</td>`
             + `<td class="n">${r.invc_no ? _cjbEsc(r.invc_no) : '<span style="color:var(--text-3)">출력 때</span>'}</td>`
             + `<td class="w"><span class="cjb-st ${st[1]}" title="${_cjbEsc(r.result_detail)}">${_cjbEsc(st[0])}</span>${r.trk_name ? ` <span class="cjb-st ${r.trk_code==='91' ? 'ok' : ''}">${_cjbEsc(r.trk_name)}</span>` : ''}${_cjbPrtTag(r)}</td>`
             + `<td>${_cjbEsc(_cjbWho(r))}</td><td style="white-space:nowrap">${btns}</td></tr>`;
