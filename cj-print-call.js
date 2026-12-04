@@ -1,7 +1,7 @@
 /* 파일 접수 → 사장님 출력 알림 (2026-12-04 사장님 "파일 접수 오피스에서 직원이 넣으면 나한테 출력해주세요! 알림뜨게해줘")
    · 직원이 CS팀 [대한통운] 탭에서 파일 접수를 하면(cj_bookings kind='file') 전승훈 화면 오른쪽 아래에 카드 + 크롬 알림.
      카드 [🖨 지금 출력] = 그 묶음의 출력 전 운송장을 대한통운 탭과 같은 인쇄(cjbPrintIds) 로 바로 연다. 크롬 알림을 눌러도 바로 인쇄 창.
-   · 보이는 조건 = '나는' 이름이 전승훈 (check-alert.js OWNER 와 같음). 사장님이 직접 올린 묶음은 안 띄운다.
+   · 보이는 조건 = 출고지 담당 — 오피스 건은 전승훈, 물류 건은 김성군 (12-04). 담당이 직접 올린 묶음은 안 띄운다.
    · 대상 = 최근 2일 파일 접수 중 운송장번호가 있고 · 살아 있고(booked/unknown) · 아직 아무도 안 뽑은 줄. 누가 뽑으면(직원이 뽑아도) 카드에서 저절로 빠진다.
    · [나중에] = 그 묶음을 이 PC 에서 숨김 (그 묶음에 줄이 더 붙으면 다시 뜸). 크롬 알림은 묶음마다 이 PC 에서 한 번.
    · 새로 읽는 때: cj_bookings 가 바뀌면(OfficeLive) · 1분마다 · 화면을 다시 볼 때. 서버는 cj 함수 'list' 그대로 (새 서버 일 없음). */
@@ -10,6 +10,7 @@
   try { if (window.parent !== window) return; } catch (e) { return; }
   if (window.CjPrintCall) return;
   var OWNER = '전승훈';
+  var PWHO = {office: '전승훈', lg: '김성군'};   // 12-04 출고지별 출력 담당 — 오피스 건은 전승훈, 물류 건은 김성군 화면에만 (index.html CJB_PWHO 와 같음)
   var FN = 'https://db.beaduniverse.kr/functions/v1/cj';
   var KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzk2MDg0Mjk1LCJleHAiOjE5NTM3NjQyOTV9.3kjk4GYxudPs3rhPbu2nwjO6fTICYRXCfYgOSMu1b7o';
   var SKIP = 'bb_cjpc_skip', TOLD = 'bb_cjpc_told';
@@ -18,7 +19,7 @@
   function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
   function obj(k) { try { var o = JSON.parse(ls(k) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
   function me() { return String(ls('brightbeed_diary_me') || '').trim(); }
-  function on() { return me() === OWNER && ls('brightbeed_unlocked') === '1'; }
+  function on() { var m = me(); return (m === PWHO.office || m === PWHO.lg) && ls('brightbeed_unlocked') === '1'; }
   function E(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); }
   function ymd(d) { var k = new Date(d.getTime() + 9 * 3600e3); return k.toISOString().slice(0, 10); }
   function hm(t) { var k = new Date(new Date(t).getTime() + 9 * 3600e3); return (k.getUTCMonth() + 1) + '/' + k.getUTCDate() + ' ' + String(k.getUTCHours()).padStart(2, '0') + ':' + String(k.getUTCMinutes()).padStart(2, '0'); }
@@ -35,7 +36,7 @@
       if (!j || !j.ok) return;
       var rows = (j.rows || []).filter(function (x) {
         return (j.env !== 'prod' || x.env === 'prod') && x.invc_no && (x.status === 'booked' || x.status === 'unknown') && !x.print_count
-          && String(x.created_by || '').trim() !== OWNER;
+          && PWHO[x.place === 'lg' ? 'lg' : 'office'] === me() && String(x.created_by || '').trim() !== me();
       });
       var by = {}, out = [];
       rows.forEach(function (x) { var k = x.batch_id || ('#' + x.id); if (!by[k]) { by[k] = {k: k, rows: []}; out.push(by[k]); } by[k].rows.push(x); });

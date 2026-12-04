@@ -17,6 +17,8 @@
 //   POST {action:'print_save', print:{…}}          출력 설정 저장 (라벨 크기 · 여백 · 글자 · 바코드 · 가림 · 표시 항목)
 //   POST {action:'refine', addrs:[…]}              주소만 주소정제 (파일접수 시험 출력, 접수 없음)
 //   POST {action:'labels', ids:[…], mark?}         운송장 출력 자료 (운송장번호 있는 건만, 주소정제로 분류코드 — 실패하면 빈 칸) · 출력 횟수 기록
+//   POST {action:'place_set', ids, place}        출고지(오피스 · 물류) 바꾸기 — 누구나 (12-04)
+//   POST {action:'print_ip', clear?, by}        출력 자리 IP 보기 · 지우기(전승훈) — labels 는 출고지 담당(오피스 전승훈 · 물류 김성군) + 그 자리 IP 만 (12-04)
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const sb = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
@@ -255,6 +257,40 @@ async function book(cfg: Cfg, item: Item, meta: { kind?: string; batch_id?: stri
   };
 }
 
+/** 반품 회수 다시 요청 (2026-12-04 사장님 "자동수거 한번했는데 수거가 안되면 재요청 해야하니까")
+ * 같은 회수 정보(저장된 req)로 CJ 에 새 회수 접수를 한 번 더 — 주문번호 뒤 -R2 · -R3 …, 새 줄 batch_id 'rebook:<처음 줄 id>'.
+ * 이미 집화 · 배송완료된 줄, 이미 재요청한 줄(같은 줄에서 나온 살아 있는 재요청)은 막음. 예전 줄은 CJ 에서 취소되지 않으니(운영 취소 API 안 됨) 화면에 '재요청함' 으로만 표시 */
+async function rebook(cfg: Cfg, id: number, by?: string) {
+  const { data: row, error } = await sb.from('cj_bookings').select('*').eq('id', id).maybeSingle();
+  if (error || !row) throw new Oops('접수 기록을 못 찾았어요');
+  if (row.rcpt_dv !== '02') throw new Oops('반품 회수 줄만 다시 요청할 수 있어요');
+  if (row.env !== cfg.env) throw new Oops('예전 시험 서버 접수라 다시 요청할 수 없어요');
+  if (row.trk_code && !/미집|취소|철회|반송/.test(String(row.trk_name || ''))) throw new Oops(`이미 '${row.trk_name}' 단계예요 — 기사님이 가져간 건 다시 요청하지 않아요`);
+  const { data: kids } = await sb.from('cj_bookings').select('id,status').eq('batch_id', `rebook:${id}`).in('status', ['booked', 'unknown']).limit(1);
+  if (kids && kids.length) throw new Oops(`이미 다시 요청했어요 (#${kids[0].id})`);
+  const q = { ...(row.req || {}) } as Record<string, any>;
+  if (!q.SENDR_NM || !q.RCVR_NM) throw new Oops('저장된 회수 정보가 없어요 — 건별 접수에서 새로 접수해 주세요');
+  const base = String(row.cust_use_no || '').replace(/-R\d+$/, '');
+  const { data: sib } = await sb.from('cj_bookings').select('cust_use_no').like('cust_use_no', `${base}-R%`).limit(50);
+  let n = 2; const used = new Set((sib || []).map((x: { cust_use_no: string }) => x.cust_use_no));
+  while (used.has(`${base}-R${n}`) && n < 50) n++;
+  const useNo = await uniqueUseNo(`${base}-R${n}`.slice(0, 40));
+  const now = kstNow(), ymd = ymdOf(now);
+  const tok = await token(cfg);
+  Object.assign(q, { CUST_ID: cfg.cust_id, RCPT_YMD: ymd, CUST_USE_NO: useNo, MPCK_KEY: `${ymd}_${cfg.cust_id}_${useNo}`, REQ_DV_CD: '01', INVC_NO: '', PRT_ST: '01', COLCT_EXPCT_YMD: '', COLCT_EXPCT_HOUR: '' });
+  const j = await cjPost(cfg.env, 'RegBook', { TOKEN_NUM: tok, ...q }, tok);
+  const ok = j.RESULT_CD === 'S', unknown = j.RESULT_CD === 'T';
+  if (!ok) await dropTokenIf(j);
+  const nrow = {
+    env: cfg.env, kind: 'single', batch_id: `rebook:${id}`, brand: row.brand, rcpt_dv: '02', prt_st: '01', cust_use_no: useNo, invc_no: null,
+    status: ok ? 'booked' : unknown ? 'unknown' : 'failed', result_detail: String(j.RESULT_DETAIL ?? '').slice(0, 500),
+    rcvr_nm: row.rcvr_nm, rcvr_tel: row.rcvr_tel, rcvr_addr: row.rcvr_addr, gds_nm: row.gds_nm, box_qty: row.box_qty,
+    created_by: by ? String(by).slice(0, 40) : null, req: q, reason: row.reason, place: row.place, ori_invc_no: row.ori_invc_no,
+  };
+  const { data: ins } = await sb.from('cj_bookings').insert(nrow).select('id').single();
+  return { ok, unknown, id: ins?.id ?? null, cust_use_no: useNo, detail: ok ? `다시 요청했어요 (${useNo})` : unknown ? `${j.RESULT_DETAIL} — 접수됐는지 몰라요, 1분 뒤 내역을 봐 주세요` : `CJ 접수 실패: ${j.RESULT_DETAIL || '알 수 없음'}` };
+}
+
 async function cancel(cfg: Cfg, id: number, by?: string) {
   const { data: row, error } = await sb.from('cj_bookings').select('*').eq('id', id).maybeSingle();
   if (error || !row) throw new Oops('접수 기록을 못 찾았어요');
@@ -268,7 +304,10 @@ async function cancel(cfg: Cfg, id: number, by?: string) {
   }
   await dropTokenIf(j);
   const msg = String(j.RESULT_DETAIL || '');
-  const hint = /존재\s*하지\s*않/.test(msg) ? ' — 접수가 CJ 에 반영되기 전이에요 (보통 1분, 길면 10분쯤). 조금 뒤 다시 눌러 주세요. 자체 출력 · 집화 · CJ 출력이 끝난 건은 취소가 안 돼요.' : '';
+  // 12-04 운영 서버는 방금 접수한 건(15초~10분)도 늘 '존재하지 않습니다' — API 취소가 안 됨. 대한통운 쪽에서 직접 취소해야 함
+  const hint = !/존재\s*하지\s*않/.test(msg) ? '' : cfg.env === 'prod'
+    ? ' — 운영 서버는 지금 API 로 취소가 안 돼요. 대한통운 지점(또는 담당자)에 접수 번호로 취소를 요청해 주세요. 자체 출력 건은 출력하지 않으면 나가지 않아요.'
+    : ' — 접수가 CJ 에 반영되기 전이에요 (보통 1분, 길면 10분쯤). 조금 뒤 다시 눌러 주세요. 자체 출력 · 집화 · CJ 출력이 끝난 건은 취소가 안 돼요.';
   return { ok: false, detail: `CJ 취소 실패: ${msg || '알 수 없음'}${hint}` };
 }
 
@@ -320,16 +359,50 @@ async function refine(cfg: Cfg, address: string): Promise<Record<string, string>
   return { CLSFCD: pk('CLSFCD'), SUBCLSFCD: pk('SUBCLSFCD'), CLSFADDR: pk('CLSFADDR'), CLLDLVBRANNM: pk('CLLDLVBRANNM'), CLLDLVEMPNM: pk('CLLDLVEMPNM'), CLLDLVEMPNICKNM: pk('CLLDLVEMPNICKNM'), RSPSDIV: pk('RSPSDIV'), P2PCD: pk('P2PCD') };
 }
 const telOf = (q: Record<string, unknown>, p: string) => [q[`${p}_NO1`], q[`${p}_NO2`], q[`${p}_NO3`]].map((x) => String(x ?? '').trim()).filter(Boolean).join('-');
+// ---------- 출고지별 출력 권한 (2026-12-04 사장님 "물류(김성군)만 출력 가능 · 오피스로 체크한건 전승훈만 · IP 다르게 잡혀있어야한다") ----------
+// 접수 줄의 place(출고지)마다 출력할 수 있는 사람 1명 + 그 자리 IP. IP 는 그 사람이 처음 출력할 때 배워 cj_config.print_ip 에 적고,
+// 다른 출고지에 이미 적힌 IP 면 안 받음(두 자리가 같은 IP 면 구분이 안 되니까). 자리 IP 를 지우는 건 출력 설정에서 전승훈만.
+const PLACE_WHO: Record<string, string> = { office: '전승훈', lg: '김성군' };
+const PLACE_NM: Record<string, string> = { office: '오피스', lg: '물류' };
+const placeOf = (p: unknown) => (p === 'lg' ? 'lg' : 'office');
+function ipOf(req: Request) {
+  const h = req.headers;
+  return String(h.get('cf-connecting-ip') || (h.get('x-forwarded-for') || '').split(',')[0] || h.get('x-real-ip') || '').trim().slice(0, 64);
+}
+type PrintIp = { office?: string[]; lg?: string[] };
+const pipOf = (cfg: Cfg) => { const v = (cfg as Record<string, unknown>).print_ip as PrintIp | null; return { office: [...(v?.office || [])], lg: [...(v?.lg || [])] }; };
+type Gate = { by: string; ip: string };
+/** 이 사람 · 이 IP 가 이 출고지 운송장을 뽑을 수 있나 — 안 되면 이유, 되면 '' (처음이면 IP 를 배워 둠) */
+async function gateFor(cfg: Cfg, place: string, g: Gate): Promise<string> {
+  const who = PLACE_WHO[place], nm = PLACE_NM[place];
+  if (String(g.by || '').trim() !== who) return `${nm} 출고는 ${who}님만 출력할 수 있어요`;
+  if (!g.ip) return '접속 IP 를 못 읽어서 출력을 막았어요';
+  const pip = pipOf(cfg), other = place === 'lg' ? 'office' : 'lg';
+  if (pip[other as 'office'].includes(g.ip)) return `이 PC 는 ${PLACE_NM[other]} 출력 자리(IP)예요 — ${nm} 운송장은 ${nm} 자리에서 출력해 주세요`;
+  const mine = pip[place as 'office'];
+  if (!mine.length) {   // 처음 — 이 IP 를 그 출고지 자리로 배움
+    mine.push(g.ip);
+    await sb.from('cj_config').update({ print_ip: pip, updated_at: new Date().toISOString() }).eq('id', 1);
+    (cfg as Record<string, unknown>).print_ip = pip;
+    return '';
+  }
+  return mine.includes(g.ip) ? '' : `등록된 ${nm} 출력 자리(IP)가 아니에요 (지금 ${g.ip}) — 자리가 바뀌었으면 출력 설정에서 ${nm} 자리를 지운 뒤 다시 출력해 주세요`;
+}
+
 /** 출력할 접수 → 운송장에 찍을 자료 (받는 분 전체 정보 — 출력용이라 가리지 않음, 가림은 화면 설정이 한다). 45일 안 접수만 */
-async function labels(cfg: Cfg, idsIn: unknown, mark: boolean) {
+async function labels(cfg: Cfg, idsIn: unknown, mark: boolean, gate: Gate) {
   const ids = [...new Set((Array.isArray(idsIn) ? idsIn : []).map(Number).filter((n) => n > 0))].slice(0, 30);
   if (!ids.length) throw new Oops('출력할 접수를 골라 주세요');
   const since = new Date(Date.now() - 45 * 86400e3).toISOString();
-  const { data, error } = await sb.from('cj_bookings').select('id,env,brand,status,prt_st,rcpt_dv,cust_use_no,invc_no,created_at,clsf,print_count,req').in('id', ids).gte('created_at', since);
+  const { data, error } = await sb.from('cj_bookings').select('id,env,brand,status,prt_st,rcpt_dv,cust_use_no,invc_no,created_at,clsf,print_count,req,place').in('id', ids).gte('created_at', since);
   if (error) throw new Oops('접수 기록을 못 읽었어요: ' + error.message);
   const rows = (data || []).sort((a: { id: number }, b: { id: number }) => ids.indexOf(a.id) - ids.indexOf(b.id));
   const out: Record<string, unknown>[] = [];
+  const gates: Record<string, string> = {};
   for (const row of rows) {
+    const pl = placeOf(row.place);
+    if (!(pl in gates)) gates[pl] = await gateFor(cfg, pl, gate);
+    if (gates[pl]) { out.push({ id: row.id, skip: gates[pl], denied: true }); continue; }
     if (!row.invc_no) { out.push({ id: row.id, skip: '운송장번호가 없어요 (CJ 프로그램에서 출력하는 건)' }); continue; }
     if (row.status === 'cancelled' || row.status === 'failed') { out.push({ id: row.id, skip: '접수되지 않은 건이에요' }); continue; }
     const q = (row.req || {}) as Record<string, any>;
@@ -461,7 +534,26 @@ Deno.serve(async (req) => {
         return json({ ok: true, print });
       }
       case 'labels':
-        return json({ ok: true, env: cfg.env, labels: await labels(cfg, body.ids, body.mark !== false) });
+        return json({ ok: true, env: cfg.env, labels: await labels(cfg, body.ids, body.mark !== false, { by: String(body.by || ''), ip: ipOf(req) }) });
+      case 'place_set': {
+        // 12-04 출고지 바꾸기 — 누구나 (사장님 "출고지 변경은 모두가 가능하게")
+        const ids = [...new Set((Array.isArray(body.ids) ? body.ids : []).map(Number).filter((n: number) => n > 0))].slice(0, 500);
+        if (!ids.length) throw new Oops('바꿀 줄을 골라 주세요');
+        const place = placeOf(body.place);
+        const { error } = await sb.from('cj_bookings').update({ place }).in('id', ids);
+        if (error) throw new Oops('출고지를 못 바꿨어요: ' + error.message);
+        return json({ ok: true, place, n: ids.length });
+      }
+      case 'print_ip': {
+        // 출력 자리(IP) 보기 · 지우기 — 지우기는 전승훈만. 지운 뒤 그 출고지 담당이 처음 출력하는 PC 가 새 자리
+        const pip = pipOf(cfg);
+        if (body.clear === 'office' || body.clear === 'lg') {
+          if (String(body.by || '').trim() !== PLACE_WHO.office) throw new Oops('출력 자리는 전승훈님만 지울 수 있어요');
+          pip[body.clear as 'office'] = [];
+          await sb.from('cj_config').update({ print_ip: pip, updated_at: new Date().toISOString() }).eq('id', 1);
+        }
+        return json({ ok: true, ip: ipOf(req), print_ip: pip, who: PLACE_WHO });
+      }
       case 'sender': {
         const s = body.sender || {};
         const sender = { nm: cut(s.nm, 100), tel: cut(s.tel, 20), zip: zip(s.zip), addr: cut(s.addr, 150), detail: cut(s.detail, 300) };
@@ -472,6 +564,8 @@ Deno.serve(async (req) => {
       }
       case 'book':
         return json(await book(cfg, body.item || {}, { kind: body.kind, batch_id: body.batch_id, by: body.by, file: body.file }));
+      case 'rebook':
+        return json(await rebook(cfg, Number(body.id), body.by));
       case 'cancel':
         return json(await cancel(cfg, Number(body.id), body.by));
       case 'track':
