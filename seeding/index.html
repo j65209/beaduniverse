@@ -429,6 +429,9 @@
   .mode button em{font-style:normal;margin-left:6px;font-size:11.5px;font-weight:800;padding:1px 7px;border-radius:9px;background:#fee2e2;color:#b91c1c}
   #app.m-auto #tabs,#app.m-auto .head,#app.m-auto #tbar,#app.m-auto .gwrap,#app.m-auto .sbar,#app.m-auto .bar .find,#app.m-auto #btnView,#app.m-auto #btnDense{display:none!important}
   #app.m-man #sreq,#app.m-man #smon{display:none!important}
+  /* 2026-12-04 사장님 "인플루언서 리스트, 주의사항을 수동시딩 우측 탭으로 빼고" — 위 탭 4개: 자동 시딩 · 수동 시딩 · 인플루언서 리스트 · 주의사항.
+     리스트 · 주의사항도 표 화면(m-man)을 쓰고, 아래 탭 줄에는 그 갈래 탭만 (주의사항은 탭 줄 숨김) */
+  #app.m-guide #tabs{display:none!important}
   /* 자동화 모니터 — 인플루언서 = 캐릭터, 단계 칸 사이를 움직임. 마우스 올리면 현황 · 최근 DM. 표 seeding_targets + seeding_log */
   .smon{flex:1;min-height:0;overflow:auto;background:#f8fafc;padding:12px 16px 24px}
   .sm-hud{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;background:#fff;border:1px solid #e2e8f0;border-radius:12px;font-size:13px}
@@ -978,7 +981,7 @@
       <button type="button" class="ib" id="btnFull" title="전체 화면 (모니터 꽉 채우기)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
       <button type="button" class="ib" id="btnMore" title="더 보기 — 새 탭 · 엑셀 가져오기 · 내보내기 · 도움말" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg></button>
     </header>
-    <nav class="mode" id="mode" aria-label="시딩 보기"><button type="button" data-mode="auto">🛰 자동화 모니터<em hidden></em></button><button type="button" data-mode="man">✋ 수동 시딩</button></nav>
+    <nav class="mode" id="mode" aria-label="시딩 보기"><button type="button" data-mode="auto">🛰 자동 시딩<em hidden></em></button><button type="button" data-mode="man">✋ 수동 시딩</button><button type="button" data-mode="list">📋 인플루언서 리스트</button><button type="button" data-mode="guide">⚠️ 주의사항</button></nav>
     <!-- 위 탭 (2026-11-23 사용자 "erp 디자인에서 상단 탭 눌러서 쉽게 바로 볼 수 있게") — 왼쪽 메뉴 대신. renderNav 가 채운다 -->
     <!-- 2026-12-04 시딩 신청 (맨 위) + 신청 내역 (가로 한 줄) — 신청하면 시딩 에이전트(DB seeding_pick)가 인플루언서 리스트에서 대상을 바로 뽑는다 -->
     <section class="sreq" id="sreq">
@@ -3135,8 +3138,8 @@
   /* ── 위 탭 ── 2026-11-23 사용자 "erp 디자인에서 상단 탭 눌러서 쉽게 바로 볼 수 있게 변경하자" — 왼쪽 메뉴 대신.
      순서: 전체 · 브랜드(X 시딩) | 담당자별 | 그 밖의 목록 | 주의사항, 묶음 사이에 세로 줄. 맨 끝 ＋ = 새 탭 */
   function renderNav() {
-    const items = [], tabs = tabList().filter(t => !t.hidden_at);   // 숨긴 탭은 탭 줄 끝 '숨김 N'으로 (2026-11-24)
-    if (tabs.some(t => t.kind === 'x')) items.push({id: ALL, sec: 'x', label: '전체', dot: '#22c55e', n: allTabs().reduce((s, t) => s + rowsOf(t.id).filter(hasId).length, 0), title: '시딩 전체 — 브랜드 X 시딩 + 담당자 인스타 시딩(배지)을 한 표로'});
+    const mg = modeGroup(), items = [], tabs = tabList().filter(t => !t.hidden_at && modeOfKind(t.kind) === mg);   // 숨긴 탭은 탭 줄 끝 '숨김 N'으로 (2026-11-24) · 위 탭 갈래 것만 (12-04)
+    if (mg === 'man' && tabs.some(t => t.kind === 'x')) items.push({id: ALL, sec: 'x', label: '전체', dot: '#22c55e', n: allTabs().reduce((s, t) => s + rowsOf(t.id).filter(hasId).length, 0), title: '시딩 전체 — 브랜드 X 시딩 + 담당자 인스타 시딩(배지)을 한 표로'});
     if (curTab() && /^(x|insta)$/.test(curTab().kind) && tabs.some(t => t.kind === 'x')) S.cur = ALL;   // 브랜드 탭은 전체 + 브랜드 칩으로 (2026-12-04)
     tabs.forEach(t => {
       if (t.kind === 'x' || t.kind === 'insta') return;   // 담당자 인스타 시딩(박시호)도 전체 안 칩으로 (12-04)
@@ -3270,6 +3273,7 @@
     if (S.cur !== id) { closeDetail(); S.sel = null; setHmin(false); }
     S.cur = id;
     lsSet(LS.tab, id);
+    if ($('app').dataset.mode && $('app').dataset.mode !== 'auto') syncMode(id === ALL ? 'man' : modeOfKind((tabById(id) || {}).kind));   // 자동 시딩 화면일 땐 그대로
     renderNav();
     showActiveTab();
     renderGrid({top: true});
@@ -5783,15 +5787,36 @@
     if (window.OfficeLive) OfficeLive.on(['seeding_requests', 'seeding_targets'], () => load());
   })();
   /* ── 위 탭: 🛰 자동화 모니터 · ✋ 수동 시딩 (2026-12-04) — 자동화가 기본으로 열림, 고른 탭은 이 PC 에 기억 ── */
-  function setMode(m) {
-    m = m === 'man' ? 'man' : 'auto';
-    $('app').classList.toggle('m-auto', m === 'auto');
-    $('app').classList.toggle('m-man', m === 'man');
+  /* 2026-12-04 위 탭 4개 — 리스트(list 탭) · 주의사항(guide 탭)을 수동 시딩에서 떼어 냄 */
+  const MODES = ['auto', 'man', 'list', 'guide'];
+  function modeOfKind(k) { return k === 'guide' ? 'guide' : k === 'list' ? 'list' : 'man'; }
+  function modeGroup() { const m = $('app').dataset.mode; return m === 'list' || m === 'guide' ? m : 'man'; }
+  function syncMode(m) {   // 탭 열기(openTab)가 부름 — 화면 모양 · 위 탭 불만 맞춤 (다시 그리기는 부른 쪽이)
+    m = MODES.includes(m) ? m : 'auto';
+    const app = $('app');
+    app.dataset.mode = m;
+    app.classList.toggle('m-auto', m === 'auto');
+    app.classList.toggle('m-man', m !== 'auto');
+    app.classList.toggle('m-guide', m === 'guide');
     document.querySelectorAll('#mode [data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
     lsSet('seed_mode_v1', m);
-    if (m === 'man') { try { renderAll(); } catch (e) { /* 아직 자료 전 */ } }
   }
-  $('mode').addEventListener('click', e => { const b = e.target.closest('[data-mode]'); if (b) setMode(b.dataset.mode); });
+  function firstTabOf(m) {
+    const v = tabList().filter(t => !t.hidden_at && modeOfKind(t.kind) === m);
+    if (m === 'man') return xTabs().some(t => !t.hidden_at) ? ALL : (v[0] || {}).id;
+    return (v[0] || {}).id;
+  }
+  function setMode(m) {
+    m = MODES.includes(m) ? m : 'auto';
+    if (m === 'list' || m === 'guide') { try { if (!tabList().some(t => !t.hidden_at && t.kind === m)) { toast(m === 'list' ? '인플루언서 리스트 탭이 없어요' : '주의사항 탭이 없어요', true); return; } } catch (e) { /* 아직 자료 전 */ } }
+    syncMode(m);
+    if (m === 'auto') return;
+    try {
+      const want = S.cur === ALL ? 'man' : modeOfKind((curTab() || {}).kind);
+      if (want !== m || !S.cur) { const id = firstTabOf(m); if (id) { openTab(id); return; } }
+      renderAll();
+    } catch (e) { /* 아직 자료 전 */ }
+  }
   setMode(lsGet('seed_mode_v1') || 'auto');
   /* ── 시딩 자동화 모니터 (2026-12-04) ──
      캠페인 = 시딩 신청 1건 ('M/D 제품명'), 먼저 만든 캠페인이 위 · 새 캠페인은 아래로 쌓임.
