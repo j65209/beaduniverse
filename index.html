@@ -28,13 +28,9 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Pretendard:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script>
-  if(window.pdfjsLib){
-    pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-  }
-</script>
+<!-- 다이어트 (2026-12-04): 엑셀(XLSX) · PDF 도구는 버튼을 눌러야 쓰므로 맨 앞에서 화면을 막지 않게 defer — 화면을 다 읽은 뒤 받는다 -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer onload="if(window.pdfjsLib)pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'"></script>
 <style>
   :root{
     /* 라이트 테마 — 라이트 블루그레이 바탕 + 크림 패널(12-01 사장님 "크림 · 라이트블루그레이 톤") + 제트블랙 본문 + 일렉트릭 블루(#2f5bff) 강조 · 오렌지는 HOT/NEW 보조색 */
@@ -12941,6 +12937,8 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
   }
   /* 신청서별 묶음 상자 (2026-12-02) — 바깥 #poBody 는 상자를 세로로 쌓고, 상자 안 tbody 가 품목 카드 칸(PC 3열 · 휴대폰 2열) */
   #poBody{display:flex !important;flex-direction:column;gap:14px;padding:12px 14px 16px !important}
+  /* 다이어트 (2026-12-04): 화면 밖 신청서 상자는 그리기를 건너뜀 — 물류팀 열기 약 290ms → 90ms */
+  #poBody > tr.kd-grp{content-visibility:auto;contain-intrinsic-size:auto 640px}
   #poBody > tr.kd-grp{display:block;border:1.5px solid color-mix(in srgb,var(--text-0) 28%,var(--line));border-radius:12px;background:var(--bg-1)}
   #poBody > tr.kd-grp > td{display:block;padding:0 !important;border:none !important;background:none !important;text-align:left;white-space:normal;overflow:visible}
   .kd-grp-head{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--bg-2);border-radius:11px 11px 0 0}
@@ -39475,6 +39473,12 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
     if(cnt) cnt.textContent=`${orders.length}건`;
     if(hash===_kdLastHash && !opts.force){
       return;
+    }
+    // 다이어트 (2026-12-04): 물류팀을 안 보고 있으면 1분 폴링마다 신청서 157개(요소 2만 개)를 다시 만들지 않는다.
+    // 해시를 안 바꿔 두니, 물류팀을 열 때 showView 가 부르는 renderKDOrders() 가 그때 새로 그린다. 첫 그리기는 그대로.
+    if(_kdLastHash && !opts.force){
+      const _lgV=document.getElementById('viewLg');
+      if(!_lgV || _lgV.offsetParent===null) return;
     }
     _kdLastHash=hash;
     // Flatten — each item is a row, with row-span style group coloring per ord_no
