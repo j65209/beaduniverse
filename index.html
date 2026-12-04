@@ -20850,7 +20850,8 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
       .replace(/\s+/g,' ').trim();
     const isOpt=s=>/^1\+1|^\d+\s*(개|ea)$/i.test(s) || !s;
     const items=[]; let run=[], loose=[];
-    const flush=()=>{ if(!loose.length) return; if(run.length===1) run[0].o.push(...loose); else items.push({p:'',o:loose}); loose=[]; };
+    const flush=()=>{ if(!loose.length) return;   // 12-04 사장님 "제품명+옵션명으로" — 제품 n개 뒤 옵션 n개면 차례로 짝, 아니면 마지막 제품에 붙임 (옵션만 따로 한 줄 안 만듦)
+      if(run.length>1 && loose.length===run.length) run.forEach((r,k)=>r.o.push(loose[k])); else if(run.length) run[run.length-1].o.push(...loose); else items.push({p:'',o:loose}); loose=[]; };
     const parts=(()=>{ const out=[]; let d=0, cur=''; const str=String(t||'');   // 괄호 밖의 " / " 에서만 나눔
       for(let i=0;i<str.length;i++){ const ch=str[i]; if(ch==='(') d++; else if(ch===')') d=Math.max(0,d-1);
         if(!d && str.startsWith(' / ',i)){ out.push(cur); cur=''; i+=2; continue; } cur+=ch; }
@@ -20883,7 +20884,9 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
   const cjbGdsAll=t=>{ const out=[]; let d=0, cur=''; const str=String(t||'');
     for(let i=0;i<str.length;i++){ const ch=str[i]; if(ch==='(') d++; else if(ch===')') d=Math.max(0,d-1); if(!d && str.startsWith(', ',i)){ out.push(cur); cur=''; i+=1; continue; } cur+=ch; }
     out.push(cur); return out.filter(x=>x.trim()).flatMap(cjbGdsItems); };
-  const _cjbGdsHtml=t=>{ const it=cjbGdsAll(t); if(!it.length) return _cjbEsc(t); return it.map(i=>`<div>${i.p ? `<b>${_cjbEsc(i.p)}</b>` : '<span class="cjb-pt">옵션</span>'}${i.o.length ? ` <span style="color:var(--text-2)">· ${i.o.map(_cjbEsc).join(' · ')}</span>` : ''}</div>`).join(''); };
+  // 12-04 사장님 "제품명은 두껍게 옵션은 바로 뒤에 안 두껍게" — 한 줄에 제품 + 옵션, 운송장 출력도 같은 모양(_cjbGdsLine)
+  const _cjbGdsLine=(i,esc)=>`${i.p ? `<b>${esc(i.p)}</b>` : ''}${i.o.length ? `${i.p ? ' ' : ''}<span style="font-weight:400">${i.o.map(esc).join(' · ')}</span>` : ''}`;
+  const _cjbGdsHtml=t=>{ const it=cjbGdsAll(t); if(!it.length) return _cjbEsc(t); return it.map(i=>`<div>${_cjbGdsLine(i,_cjbEsc)}</div>`).join(''); };
   async function cjbOneList(kind){
     kind=kind==='file' ? 'file' : 'single'; const L=_CJB_LV[kind];
     if(!_cjbOLHooked){
@@ -21189,8 +21192,8 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
     const frt=CJB_FRT_NM[lb.frt_dv]||'신용';
     // 12-04 사장님 "에이전트(화면)에 적힌 거랑 출력이 다름 · 1+1 다 뜸" → "적힌 그대로 출력" — 운송장 상품 줄 = 접수 내역 화면 상품 칸과 같은 줄 · 같은 글자(cjbGdsItems), 번호 안 붙임, 수량은 2개 이상일 때만 ×N
     const gLine=g=>{ const raw=String(g.nm||''); let it=[]; try{ it=cjbGdsItems(raw); }catch(_){ } const q=Number(g.qty)||1, qs=q>1 ? ` ×${q}` : '';
-      return it.length ? it.map(i=>(i.p || '옵션')+(i.o.length ? ' · '+i.o.join(' · ') : '')+qs) : [raw+qs]; };
-    const goods=lb.goods||[], gls=goods.flatMap(gLine), gl=gls.slice(0,12).map(x=>`<div>${e(x)}</div>`).join('')+(gls.length>12 ? `<div>… 외 ${gls.length-12}줄</div>` : '');
+      return it.length ? it.map(i=>_cjbGdsLine(i,e)+qs) : [e(raw)+qs]; };
+    const goods=lb.goods||[], gls=goods.flatMap(gLine), gl=gls.slice(0,12).map(x=>`<div style="font-weight:400">${x}</div>`).join('')+(gls.length>12 ? `<div>… 외 ${gls.length-12}줄</div>` : '');
     const memo=[p.show_memo ? lb.memo : '', p.note].filter(x=>String(x||'').trim()).join(' · ');
     const mks=[lb.env==='dev' ? '<span class="mk r">시험</span>' : lb.env==='sample' ? '<span class="mk r">견본</span>' : '',
       lb.rcpt_dv==='02' ? '<span class="mk">반품</span>' : '',
