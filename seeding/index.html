@@ -575,11 +575,66 @@
   html.ios-solo .ios-bot{display:block;position:fixed;left:0;right:0;bottom:0;z-index:30;height:calc(env(safe-area-inset-bottom,0px) + 6px);background:#f1f5f9}
   html.ios-solo .app{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 6px)}
 
+  /* ── 표 다듬기 (2026-12-04 사장님 "시딩 마스터 표 디자인 더 멋지게") — 구글시트 같은 칸 선 대신 오피스앱 표:
+     세로 선 없이 가로 줄만 · 넉넉한 줄 높이 · 흰 머리글 + 아래 굵은 선 · 고정 칸은 그림자 · 배지 가운데 · ▾ 는 마우스 올릴 때만 ·
+     숫자는 쉼표 + 오른쪽 숫자 글꼴. 엑셀처럼 칸 고르기 · 고치기 · 채우기는 그대로 (CSS 만, 칸 폭 재기 PAD = 25 와 짝) ── */
+  .grid.xlg{background:#fff}
+  .tbl.xl{font-size:13px}
+  .tbl.xl thead tr.hd th{height:42px;padding:0 24px 0 12px;background:#fff;color:#64748b;font-size:12px;font-weight:700;letter-spacing:-.01em;border-right:0;border-bottom:0;box-shadow:inset 0 -2px 0 #e2e8f0}
+  .tbl.xl thead tr.hd th:hover{color:var(--text);background:#f8fafc}
+  .tbl.xl thead tr.hd th.hl{background:#f1f6ff;color:#1d4ed8;box-shadow:inset 0 -2px 0 #3b82f6}
+  .tbl.xl thead tr.hd th.bdg{padding-left:24px}
+  .tbl.xl thead th .rz{right:-4px}
+  .tbl.xl thead th .rz::before{content:'';position:absolute;left:3px;top:13px;bottom:13px;width:1px;background:#e8edf3}   /* 머리글 사이 옅은 구분 (끌어서 너비) */
+  .tbl.xl td{height:40px;padding:0 12px;border-right:0;border-bottom:1px solid #eef2f6}
+  .app.dense .tbl.xl td{height:30px}
+  .tbl.xl td.r,.tbl.xl td.c{padding-left:12px;padding-right:12px}
+  .tbl.xl td.b{font-weight:700;color:#0f172a}
+  .tbl.xl td.num{font-variant-numeric:tabular-nums;letter-spacing:-.01em;color:#1e293b}
+  /* 고정 칸(아이디) — 오른쪽 선 대신 부드러운 그림자 */
+  .tbl.xl .skl{border-right:0;box-shadow:6px 0 8px -6px rgba(15,23,42,.14)}
+  .tbl.xl thead th.skl{box-shadow:inset 0 -2px 0 #e2e8f0,6px 0 8px -6px rgba(15,23,42,.14)}
+  .tbl.xl thead th.skl.hl{box-shadow:inset 0 -2px 0 #3b82f6,6px 0 8px -6px rgba(15,23,42,.14)}
+  /* 마우스 올린 줄 — 줄 전체 옅게 */
+  @media (hover:hover){ .tbl.xl tbody tr:not(.addr):hover td:not(.sel):not(.rn){background-image:linear-gradient(rgba(37,99,235,.035),rgba(37,99,235,.035))} }
+  /* 고른 칸 — 둥근 파란 테두리 */
+  .tbl.xl td.act{box-shadow:inset 0 0 0 2px #3b82f6!important;border-radius:3px}
+  .tbl.xl td.sel{background-image:linear-gradient(rgba(59,130,246,.09),rgba(59,130,246,.09))}
+  /* 배지 · 선택 칸 — 알약을 칸 가운데 높이에, ▾ 는 오른쪽 끝 (전엔 ▾ 가 떠서 알약이 위로 붙었다) */
+  .tbl.xl td.xsel{padding:0 10px;text-overflow:clip}   /* 선택 칸 (.opt 는 창 안 선택지 줄 이름이라 xsel) — 좁은 칸(성별)에도 알약이 다 보이게 여백을 줄이고 ▾ 는 오른쪽 끝에 겹쳐 둔다 */
+  .tbl.xl td.xsel:not(.sk){position:relative}
+  .tbl.xl td .dd{float:none;position:absolute;right:2px;top:50%;transform:translateY(-50%);width:16px;height:16px;margin:0;display:grid;place-items:center;border-radius:4px;line-height:1;font-size:9px;color:#94a3b8}
+  .tbl.xl td.bdg .dd{top:50%}
+  @media (hover:hover){
+    .tbl.xl td .dd{opacity:0;transition:opacity .12s}
+    .tbl.xl td:hover .dd,.tbl.xl td.act .dd,.tbl.xl td.sel .dd{opacity:1}
+    .tbl.xl td .dd:hover{background:#e2e8f0;color:var(--text)}
+  }
+  .tbl.xl .tag{padding:0 9px;height:24px;line-height:24px;border-radius:7px;font-size:12px;font-weight:600;letter-spacing:-.01em;box-shadow:inset 0 0 0 1px rgba(15,23,42,.05)}
+  .tbl.xl td.bdg .bgs .tag{height:22px;line-height:22px;padding:0 9px}
+  .app.dense .tbl.xl .tag{height:20px;line-height:20px}
+  /* 링크 · 보냄 · 체크 */
+  .tbl.xl td .lnk{color:#2563eb;font-weight:500}
+  .tbl.xl td .pill.sent{padding:0 7px;height:19px;line-height:19px;border-radius:5px;background:#fbbf24;color:#422006;font-size:10.5px;font-weight:800}
+  .tbl.xl .ck{width:20px;height:20px;border-radius:6px;background:#16a34a;color:#fff}
+  .tbl.xl .ck0{width:18px;height:18px;border-radius:6px;border:1.5px solid #cbd5e1;background:#fff}
+  /* 아래 '+ 행 추가' · '더 보기' 줄 */
+  .tbl.xl tr.addr td{height:44px;padding:0 14px;color:#64748b;font-weight:600;border-bottom:0}
+  .tbl.xl tr.addr td:hover{color:#1d4ed8;background:#f5f9ff}
+  /* 도구 막대 · 수식 입력줄도 같은 결로 */
+  .tbar{background:#fbfcfd}
+  .fbar{border-radius:9px;border-color:#e2e8f0}
+  .fref{background:#f1f5f9;color:#334155}
+  @media (max-width:720px){
+    .tbl.xl td{height:44px;padding:0 10px}
+    .tbl.xl thead tr.hd th{padding:0 22px 0 10px}
+  }
+
   /* ── 목록 보기 (2026-12-04) — 오피스앱 카드 목록. 칸 · 줄 선이 없는 흰 목록, 빈칸은 안 그림 ── */
   .vbtn{flex:none;height:32px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:#fff;font-size:12.5px;font-weight:700;color:var(--text-2);white-space:nowrap}
   .vbtn:hover{border-color:#cbd5e1;color:var(--text)}
   .grid.is-simple{background:var(--bg)}
-  .sp{max-width:1320px;margin:0 auto;padding:16px 18px 40px}
+  .splist{max-width:1320px;margin:0 auto;padding:16px 18px 40px}
   .sp-head,.sp-row{display:grid;grid-template-columns:minmax(190px,1.15fr) minmax(220px,1.6fr) minmax(150px,1.2fr) 84px 150px;gap:14px;align-items:center}
   .sp-head{padding:0 16px 8px;font-size:11.5px;font-weight:700;color:var(--text-4);letter-spacing:-.01em}
   .sp-head span:last-child{text-align:right}
@@ -627,7 +682,7 @@
   }
   @media (max-width:720px){
     .vbtn{display:none}
-    .sp{padding:10px 10px 30px}
+    .splist{padding:10px 10px 30px}
     .sp-head{display:none}
     .sp-row,.has-detail .sp-row{display:flex;flex-wrap:wrap;gap:8px 10px;padding:12px 13px}
     .sp-who{flex:1 1 0;order:0}.sp-own{flex:none;text-align:right;order:1}.sp-prod,.sp-st,.has-detail .sp-st,.sp-post{flex:1 1 100%;display:flex;order:2}.sp-post{order:3}.sp-post{justify-content:flex-start}
@@ -763,7 +818,7 @@
   const SECS = {x: 'X 시딩 · 브랜드별', insta: '담당자별 시딩', list: '그 밖의 목록', guide: '안내'};
   const SEC_ORDER = ['x', 'insta', 'list', 'guide'];
   const FONT = "Pretendard,-apple-system,BlinkMacSystemFont,'Malgun Gothic','Apple SD Gothic Neo',sans-serif";
-  const F_CELL = `400 13px ${FONT}`, F_BOLD = `700 13px ${FONT}`, F_HEAD = `700 12px ${FONT}`, F_TAG = `500 12px ${FONT}`, F_PILL = `700 11px ${FONT}`;
+  const F_CELL = `400 13px ${FONT}`, F_BOLD = `700 13px ${FONT}`, F_HEAD = `700 12px ${FONT}`, F_TAG = `600 12px ${FONT}`, F_PILL = `700 11px ${FONT}`;
   const SENT_BG = '#fff2cc';   // 보냄 완료 = 아이디 칸 노란색 (시트에서 쓰던 그대로)
   const ICON_WARN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>';
   const CK1 = '<span class="ck"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3.6 8.4l2.9 2.9 5.9-6.4"/></svg></span>';
@@ -2160,7 +2215,9 @@
   }
 
   /* ── 칸 너비 — 처음 열 때 들어간 글자에 맞춰 재고(ERP전산팀과 같은 규칙), 끌어서 바꾸면 그 폭을 모두에게 저장 ── */
-  const PAD = 17;
+  const PAD = 25;   // 칸 좌우 여백 12 + 12 + 선 1 (2026-12-04 표 다듬기 — 전엔 8 + 8)
+  // 숫자 칸은 세 자리마다 쉼표 (보이는 것만 — 저장 · 복사 · 수식 값은 그대로)
+  const commaNum = t => String(t).replace(/^(-?\d+)(\.\d+)?$/, (m, a, b) => a.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (b || ''));
   const mctx = document.createElement('canvas').getContext('2d'), MW = new Map();
   function tw(text, font) {
     const k = font + '\u0001' + text;
@@ -2194,6 +2251,7 @@
           else {
             let t = textOf(row, vc);
             if (ref.col.type === 'link') t = shortUrl(t);
+            if (ref.col.type === 'number') t = commaNum(t);
             const lines = t.split('\n');
             w = Math.max(...lines.map(x => tw(x, vc.key || (row.style[ref.col.k] || {}).b ? F_BOLD : F_CELL)));
             if (lines.length > 1) w = Math.max(w * 0.62, Math.max(...lines.map(x => tw(x, F_CELL))) * 0.55);
@@ -2265,6 +2323,7 @@
         else if (col.type === 'badge' && !isF) { inner = `<span class="bgs">${badgeHtml(col, raw)}</span>`; title = String(raw); }
         else {
           let t = showVal(v);
+          if (col.type === 'number' && typeof v === 'number') { t = commaNum(t); cls += ' num'; }
           const masked = col.pii && S.mask && !isF;
           if (masked) t = maskText(t, col.pii);
           const one = t.replace(/\s*\n\s*/g, ' · ');
@@ -2277,6 +2336,7 @@
       }
       if (col.type === 'select' && !isF && (raw == null || raw === '')) inner = '';
       if (sent) inner += '<span class="pill sent" title="보냄 완료 (아이디 칸 노란색)">보냄</span>';
+      if (col.type === 'select') cls += ' xsel';
       if (col.type === 'select') inner = `<span class="dd" title="목록에서 고르기">▾</span>` + inner;
       else if (col.type === 'badge') { inner = `<span class="dd" title="배지 달기 · 빼기">▾</span>` + inner; cls += ' bdg'; }
     }
@@ -2489,7 +2549,7 @@
     placeEd();
     const body = list.map(simpleRow).filter(Boolean);
     const t = curTab();
-    let h = '<div class="sp">';
+    let h = '<div class="splist">';   // .sp 는 위 막대 · 창 단추 줄의 빈칸 이름이라 겹치지 않게 (2026-12-04)
     h += `<div class="sp-head"><span>계정</span><span>제품</span><span>상태 · 메모</span><span>책임자</span><span>게시물</span></div>`;
     if (!body.length) h += `<div class="sp-empty">${all.some(hasId) ? '조건에 맞는 사람이 없어요' : '아직 시딩한 사람이 없어요'}</div>`;
     h += body.join('');
