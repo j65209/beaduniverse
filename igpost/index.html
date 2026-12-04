@@ -301,9 +301,9 @@
      · 사진은 [예약하기] 때 만든다(비율 · 위치를 다 정한 뒤).
      · '원본' 이고 JPEG · 회전 정보 없음 · 8MB 이하 · 인스타 비율 안이면 파일을 한 바이트도 안 바꾸고 그대로 올린다.
      · 자르기 · 여백이 필요하면 원래 해상도 그대로(긴 변 최대 4000) 품질 0.97 로 한 번만 만든다 — 줄이기 없음. 8MB 넘을 때만 품질을 조금씩 낮춤. */
-  const IMG_MAX = 8 * 1024 * 1024, LONG_MAX = 4000;
+  const IMG_MAX = 8 * 1024 * 1024;
   const RATIOS = {
-    feed: [['orig', '원본'], ['1', '1:1'], ['0.8', '4:5'], ['1.91', '1.91:1']],
+    feed: [['orig', '원본'], ['1', '1:1'], ['0.8', '4:5'], ['1.91', '1.91:1'], ['fit', '전체 (여백)']],
     story: [['orig', '원본'], ['0.5625', '9:16 꽉 채우기']],
     reel: [],
   };
@@ -377,9 +377,12 @@
     if (S.kind === 'reel') return {R: 9 / 16, mode: 'cover', fixed: true};
     const sel = S.ratio[S.kind] || 'orig';
     if (S.kind === 'story') return sel === 'orig' ? {R: 9 / 16, mode: 'story-orig'} : {R: 9 / 16, mode: 'cover'};
-    if (sel !== 'orig') return {R: Number(sel), mode: 'cover'};
     const first = S.media.find(x => x.w && x.h);
-    return {R: first ? clampFeed(first.w / first.h) : 0.8, mode: 'contain'};
+    const R0 = first ? clampFeed(first.w / first.h) : 0.8;
+    // 12-04 사장님 "원본인데 가로에 여백" → 원본은 인스타 앱처럼 여백 없이: 원래 비율, 4:5 ~ 1.91:1 밖이면 가까운 비율로 잘림(끌어서 위치)
+    if (sel === 'orig') return {R: R0, mode: 'cover'};
+    if (sel === 'fit') return {R: R0, mode: 'contain'};
+    return {R: Number(sel), mode: 'cover'};
   }
   // 틀 안 사진 자리(틀 대비 %) — 미리보기와 실제 자르기가 같은 계산을 쓴다
   function coverBox(m, R) {
@@ -391,7 +394,7 @@
   function canRaw(m, fi) {
     if (m.orient !== 1 || m.file.size > IMG_MAX) return false;
     if (fi.mode === 'story-orig') return true;
-    if (fi.mode !== 'contain') return false;
+    if (fi.mode === 'cover' && (m.zoom || 1) !== 1) return false;
     return Math.abs(m.w / m.h - fi.R) < 0.01;
   }
   async function renderImage(m, fi) {
@@ -407,13 +410,15 @@
       if (a > fi.R) { cw = m.w; ch = Math.round(m.w / fi.R); } else { ch = m.h; cw = Math.round(m.h * fi.R); }
       draw = (x, k) => { const dw = a > fi.R ? cw : ch * a, dh = a > fi.R ? cw / a : ch; x.drawImage(m.img, 0, 0, m.w, m.h, (cw - dw) / 2 * k, (ch - dh) / 2 * k, dw * k, dh * k); };
     } else { cw = m.w; ch = m.h; draw = (x, k) => x.drawImage(m.img, 0, 0, cw * k, ch * k); }   // 스토리 원본(회전 바로잡기 · PNG → JPEG)
-    const k = Math.min(1, LONG_MAX / Math.max(cw, ch));
-    const cv = document.createElement('canvas'); cv.width = Math.round(cw * k); cv.height = Math.round(ch * k);
-    const x = cv.getContext('2d'); x.imageSmoothingQuality = 'high'; x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height);
-    draw(x, k);
-    for (const q of [0.97, 0.93, 0.89, 0.85]) {
-      const b = await new Promise((res, rej) => cv.toBlob(bb => bb ? res(bb) : rej(new Error('JPEG 변환 실패')), 'image/jpeg', q));
-      if (b.size <= IMG_MAX) return {blob: b, raw: false};
+    // 12-04 사장님 "사이즈 내리지 마" → 원래 크기 그대로. 인스타 한도(8MB)를 넘을 때만 품질 → 그래도 넘으면 그때만 크기를 줄임
+    for (const k of [1, 0.85, 0.7, 0.55]) {
+      const cv = document.createElement('canvas'); cv.width = Math.round(cw * k); cv.height = Math.round(ch * k);
+      const x = cv.getContext('2d'); x.imageSmoothingQuality = 'high'; x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height);
+      draw(x, k);
+      for (const q of [0.97, 0.93, 0.89]) {
+        const bl = await new Promise((res, rej) => cv.toBlob(bb => bb ? res(bb) : rej(new Error('JPEG 변환 실패')), 'image/jpeg', q));
+        if (bl.size <= IMG_MAX) return {blob: bl, raw: false};
+      }
     }
     throw new Error('사진이 너무 커요 (8MB 넘음)');
   }
@@ -426,7 +431,8 @@
     const sel = S.ratio[S.kind] || 'orig';
     $('ratioHint').textContent = S.kind === 'story'
       ? (sel === 'orig' ? '원본: 사진을 자르지 않고 그대로 올려요 (남는 곳은 인스타가 배경으로 채움)' : '9:16 으로 꽉 채워요 — 미리보기에서 사진을 끌어 위치를 맞추세요')
-      : (sel === 'orig' ? '원본: 자르지 않아요. 첫 사진 비율로 올라가고, 4:5 ~ 1.91:1 밖이거나 비율이 다른 장은 흰 여백을 붙여요' : '미리보기에서 사진을 끌어 위치 · 확대를 맞추세요. 여러 장이면 모두 같은 비율로 잘려요');
+      : (sel === 'orig' ? '원본: 원래 비율 그대로 올라가요. 인스타가 받는 4:5 ~ 1.91:1 보다 길면 인스타 앱처럼 그만큼만 잘려요(미리보기에서 끌어 위치 조정). 여러 장이면 첫 장 비율로 맞춰요'
+        : sel === 'fit' ? '전체: 사진을 하나도 안 자르고, 모자란 곳에 흰 여백을 붙여요' : '미리보기에서 사진을 끌어 위치 · 확대를 맞추세요. 여러 장이면 모두 같은 비율로 잘려요');
   }
   $('ratios').onclick = e => { const b = e.target.closest('[data-r]'); if (!b) return; S.ratio[S.kind] = b.dataset.r; paintRatios(); paintSim(); };
 
@@ -487,7 +493,7 @@
     const raw = m && m.type === 'image' && m.w ? canRaw(m, fi) : null;
     $('simNote').textContent = !m ? '' : m.type === 'video' ? '영상은 원본 파일 그대로 올라가요' + (S.kind === 'feed' && n > 1 ? ' (여러 장 묶음에선 인스타가 첫 장 비율로 잘라요)' : '')
       : raw ? '원본 파일 그대로 올라가요 (화질 손실 없음)'
-      : fi.mode === 'cover' ? `잘라서 원래 해상도로 만들어 올려요 · 끌어서 위치 조정${m.w ? ` · ${m.w}×${m.h}` : ''}`
+      : fi.mode === 'cover' ? (Math.abs(m.w / m.h - fi.R) < 0.01 && m.zoom === 1 && m.orient !== 1 ? '휴대폰 회전 정보가 있어 바로 세워서 원래 해상도로 올려요' : `${S.ratio.feed === 'orig' && S.kind === 'feed' ? '인스타 허용 비율 밖이라 그만큼만 잘라' : '잘라서'} 원래 해상도로 올려요 · 끌어서 위치 조정 · ${m.w}×${m.h}`)
       : m.orient !== 1 && m.orient !== -1 ? '휴대폰 회전 정보가 있어 바로 세워서 원래 해상도로 올려요'
       : fi.mode === 'contain' && m.w && Math.abs(m.w / m.h - fi.R) >= 0.01 ? '비율이 맞지 않아 흰 여백을 붙여 원래 해상도로 올려요'
       : m.file.size > IMG_MAX ? '8MB 가 넘어 원래 해상도 그대로 조금만 압축해 올려요' : '원래 해상도 그대로 JPEG 로 바꿔 올려요';
