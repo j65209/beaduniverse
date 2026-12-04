@@ -127,7 +127,7 @@ function koError(e: any): string {
   if (e?.code === 10 || e?.code === 200 || /permission/i.test(m)) return `게시 권한이 없어요 — 피드 시뮬레이터 [인스타 연결]에서 instagram_content_publish 권한을 넣어 다시 연결해 주세요 (${m})`;
   if (e?.code === 190) return `페이스북 연결이 끊겼어요 — 피드 시뮬레이터 [인스타 연결]에서 다시 연결해 주세요 (${m})`;
   if (e?.code === 9 || e?.code === 4 || /limit/i.test(m)) return `인스타 게시 한도에 걸렸어요 (하루 계정당 약 50~100개) — ${m}`;
-  if (e?.code === 36003 || /aspect ratio/i.test(m)) return `사진 비율이 인스타 허용 범위(4:5 ~ 1.91:1, 스토리 9:16) 밖이에요 — ${m}`;
+  if (e?.code === 36003 || /aspect ratio/i.test(m)) return `사진 비율이 인스타 허용 범위(세로 9:16 ~ 가로 1.91:1) 밖이에요 — ${m}`;
   return m;
 }
 
@@ -170,9 +170,9 @@ type Media = { path: string; type: 'image' | 'video' };
 type Row = {
   updated_at?: string;
   id: number; brand: string; kind: 'feed' | 'story' | 'reel'; media: Media[]; caption: string | null;
-  scheduled_at: string; status: string; steps: any; permalinks: string[]; error: string | null; attempts: number; created_at: string;
+  scheduled_at: string; status: string; steps: any; also_story?: boolean; by_name?: string | null; permalinks: string[]; error: string | null; attempts: number; created_at: string;
 };
-const ROW_FIELDS = 'id, created_at, updated_at, brand, kind, media, caption, scheduled_at, status, steps, permalinks, error, attempts, by_name, source, deleted_ig_at, deleted_by';
+const ROW_FIELDS = 'id, created_at, updated_at, brand, kind, media, caption, scheduled_at, status, steps, permalinks, error, attempts, by_name, source, deleted_ig_at, deleted_by, also_story, story_of';
 
 // ── 컨테이너 ──
 async function createContainer(acc: Acc, params: Record<string, string>) {
@@ -280,6 +280,19 @@ async function advance(row: Row, deadline: number) {
   const links = ok.map((x) => x.link).filter(Boolean);
   const status = bad.length === 0 ? 'published' : ok.length ? 'partial' : 'failed';
   await save({ status, permalinks: links, error: bad.length ? bad.map((x) => x.failed).join(' / ') : null, lock_at: null });
+  if (ok.length && row.kind !== 'story' && row.also_story) await queueAutoStory(row);
+}
+
+// 12-04 사장님 "피드 업로드하면 자동으로 스토리 업로드" — 피드 · 릴스가 올라가면 첫 장을 같은 브랜드 스토리로 (한 번만, story_of 유일)
+async function queueAutoStory(row: Row) {
+  const first = (row.media ?? [])[0];
+  if (!first) return;
+  const { error } = await sb.from('ig_post_queue').insert({
+    brand: row.brand, kind: 'story', media: [first], caption: null,
+    scheduled_at: new Date().toISOString(), status: 'scheduled',
+    by_name: (row.by_name ? `${row.by_name} · 피드 자동` : '피드 자동').slice(0, 40), source: 'auto-story', story_of: row.id,
+  });
+  if (error && !/duplicate|unique/i.test(error.message)) console.error('ig-post auto-story', row.id, error.message);
 }
 
 async function runRow(id: number, deadline: number) {
@@ -642,6 +655,7 @@ async function queue(req: Request, body: any, bg: (p: Promise<unknown>) => void)
     brand, kind, media, caption: kind === 'story' ? null : caption || null,
     scheduled_at: new Date(Math.max(when, now)).toISOString(), status: 'scheduled',
     by_name: String(body?.by ?? '').slice(0, 40) || null, source: String(body?.source ?? 'screen').slice(0, 20),
+    also_story: kind !== 'story' && body?.also_story === true,
   }).select('id').single();
   if (error) return reply(req, 500, { ok: false, error: error.message });
   if (body?.when === 'now') bg(runRow(Number(data.id), Date.now() + INLINE_BUDGET_MS));
