@@ -226,7 +226,7 @@
     <div class="sim-note" id="simNote"></div>
   </div>
   <div class="card lst">
-    <div class="tabs" id="tabs"><button type="button" data-t="todo" class="on">예약</button><button type="button" data-t="done">올라감</button><button type="button" data-t="bad">실패 · 취소 · 삭제</button></div>
+    <div class="tabs" id="tabs"><button type="button" data-t="todo" class="on">예약</button><button type="button" data-t="done">올라감</button><button type="button" data-t="bad">실패 · 취소</button></div>
     <div class="list" id="list"></div>
   </div>
 </div>
@@ -671,7 +671,7 @@
   function paintList() {
     [...$('tabs').children].forEach(b => b.classList.toggle('on', b.dataset.t === S.tab));
     if (S.tab === 'rg') return paintRg();
-    const pick = S.tab === 'todo' ? ['scheduled', 'processing'] : S.tab === 'done' ? ['published', 'partial'] : ['failed', 'canceled', 'deleted'];
+    const pick = S.tab === 'todo' ? ['scheduled', 'processing'] : S.tab === 'done' ? ['published', 'partial'] : ['failed', 'canceled'];   // 삭제한 건 목록에서 아예 뺌(12-04 사장님)
     let rows = S.rows.filter(r => pick.includes(r.status));
     if (S.tab === 'todo') rows = rows.slice().sort((a, b) => a.scheduled_at.localeCompare(b.scheduled_at));
     $('list').innerHTML = rows.length ? rows.map(r => {
@@ -680,10 +680,10 @@
       const links = (r.permalinks || []).map((u, i) => `<a href="${esc(u)}" target="_blank" rel="noopener">보기${r.permalinks.length > 1 ? ' ' + (i + 1) : ''}</a>`).join(' · ');
       return `<div class="it"><div class="pic">${pic}</div><div style="min-width:0">
         <div class="h">${esc((BMAP[r.brand] || {}).name || r.brand)} · ${KIND[r.kind]}${(r.media || []).length > 1 ? ` ${r.media.length}개` : ''} <span class="st ${stc}">${stt}</span></div>
-        <div class="s">${esc(whenText(new Date(r.scheduled_at)))}${r.by_name ? ' · ' + esc(r.by_name) : ''}${r.status === 'deleted' && r.deleted_ig_at ? ' · ' + esc(whenText(new Date(r.deleted_ig_at))) + ' 삭제' + (r.deleted_by ? '(' + esc(r.deleted_by) + ')' : '') : ''}${r.caption ? ' · ' + esc(r.caption.split('\n')[0]) : ''}</div>
+        <div class="s">${esc(whenText(new Date(r.scheduled_at)))}${r.by_name ? ' · ' + esc(r.by_name) : ''}${r.caption ? ' · ' + esc(r.caption.split('\n')[0]) : ''}</div>
         ${r.error ? `<div class="e">${esc(r.error)}</div>` : ''}${links ? `<div class="s">${links}</div>` : ''}</div>
         <div class="acts">${r.status === 'scheduled' ? `<button class="btn sm danger" type="button" data-cancel="${r.id}">취소</button>` : ''}${r.status === 'failed' ? `<button class="btn sm" type="button" data-retry="${r.id}">다시</button>` : ''}${r.status === 'published' || r.status === 'partial' ? `<button class="btn sm danger" type="button" data-del="${r.id}">삭제</button>` : ''}</div></div>`;
-    }).join('') : `<div class="empty">${S.tab === 'todo' ? '예약된 게 없어요' : S.tab === 'done' ? '아직 올라간 게 없어요' : '실패 · 취소 · 삭제한 게 없어요'}</div>`;
+    }).join('') : `<div class="empty">${S.tab === 'todo' ? '예약된 게 없어요' : S.tab === 'done' ? '아직 올라간 게 없어요' : '실패 · 취소한 게 없어요'}</div>`;
   }
   $('tabs').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; S.tab = b.dataset.t; paintList(); if (S.tab === 'rg') loadRg().catch(err => toast(err.message, true)); };
   $('list').onclick = async e => {
