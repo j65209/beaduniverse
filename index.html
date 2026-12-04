@@ -20872,7 +20872,12 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
       else loose.push(v);
     });
     flush();
-    return items.map(it=>{ const c={}; it.o.filter(x=>x.toLowerCase()!==it.p.toLowerCase()).forEach(x=>c[x]=(c[x]||0)+1); const o=Object.keys(c).map(k=>c[k]>1 ? `${k} ×${c[k]}` : k); return {p:it.p,o}; });
+    // 12-04 사장님 "SARLAT Necklace Bracelet · Necklace 는 목걸이만 출고" — 이름에 종류가 둘 이상인데 옵션이 그중 하나면, 고른 종류만 남김
+  const KIND=/\b(necklace|bracelet|ring|earrings?|anklet|bangle|목걸이|팔찌|반지|귀걸이|발찌)\b/gi;
+  items.forEach(it=>{ const kinds=(it.p.match(KIND)||[]).map(x=>x.toLowerCase()); if(kinds.length<2) return;
+    const pick=it.o.find(o=>kinds.includes(o.toLowerCase())); if(!pick) return;
+    it.p=it.p.replace(KIND,w=>w.toLowerCase()===pick.toLowerCase() ? w : '').replace(/\s+/g,' ').trim(); it.o=it.o.filter(o=>o!==pick); });
+  return items.map(it=>{ const c={}; it.o.filter(x=>x.toLowerCase()!==it.p.toLowerCase()).forEach(x=>c[x]=(c[x]||0)+1); const o=Object.keys(c).map(k=>c[k]>1 ? `${k} ×${c[k]}` : k); return {p:it.p,o}; });
   }
   const _cjbGdsHtml=t=>{ const it=cjbGdsItems(t); if(!it.length) return _cjbEsc(t); return it.map(i=>`<div>${i.p ? `<b>${_cjbEsc(i.p)}</b>` : '<span class="cjb-pt">옵션</span>'}${i.o.length ? ` <span style="color:var(--text-2)">· ${i.o.map(_cjbEsc).join(' · ')}</span>` : ''}</div>`).join(''); };
   async function cjbOneList(kind){
