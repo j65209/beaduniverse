@@ -385,6 +385,9 @@
     return ((S.pick || {}).items || []).filter(function (p) { return (p.state === 'asked' || p.state === 'asking' || p.state === 'arrived' || p.state === 'picked') && (p.bookingId || p.invc); })
       .map(function (p) {
         var t = p.trk || {}, bd = bdaysSince(p.askedAt || p.at), noScan = !t.code && (p.state === 'asked' || p.state === 'asking' || p.state === 'picked');
+        var odd = /미배송|반송|사고|분실|파손/.test(String(t.name || ''));
+        if (p.prevRtn) return {p: p, st: '접수 전에 이미 회수돼 물류 도착 (' + String(p.prevRtn.at || '').slice(5, 10) + ' · ' + p.prevRtn.invc + ') — 중복 접수인지 확인', bad: true, bd: bd};
+        if (odd) return {p: p, st: '대한통운 \'' + t.name + '\' — 확인 필요', bad: true, bd: bd};
         var st = p.state === 'arrived' ? '물류 도착 — 물건 확인 뒤 [처리 끝]' : p.state === 'picked' && noScan ? '고객은 보냈다고 함 · 대한통운 기록 없음 ' + bd + '영업일' : p.state === 'picked' ? '이동 중 · ' + (t.name || '집화') : noScan ? (bd >= 1 ? '집화 기록 없음 ' + bd + '영업일 — 대한통운 지점 확인' : '기사님 대기') : (t.name || '접수됨');
         return {p: p, st: st, bad: noScan && bd >= 1, bd: bd};
       }).sort(function (a, b) { return (b.bad ? 1 : 0) - (a.bad ? 1 : 0) || (a.p.askedAt || a.p.at) - (b.p.askedAt || b.p.at); });
