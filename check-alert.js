@@ -157,6 +157,14 @@ const SRC = [
   {id: 'faq', nm: '카카오 답변 자료', ev: 60, async run() { const c = (await px('/cs/kakao-faq')).checks || []; return c.length ? [{k: 'faq', a: 'CS팀', t: `카카오 답변 자료 확인 필요 ${c.length}건`, b: '알려 주시면 에이전트 답에 고쳐 넣어요', list: c.map(x => `${BR[x.brand] ? '[' + BR[x.brand] + '] ' : ''}${x.text}`), sig: hash(c.map(x => x.text).join('|')), go: 'faq'}] : []; }},
   // 손님과 한 약속 (2026-12-03 사장님 "약속을 지키는 장치를 꼭 만들어. 확인필요에 띄워줘야지. 이전에 약속 안지킨게 있는지 있다면 다 올려 확인하게") — 맥미니 kakao-agent 약속 장부(drafts.promises)
   // 환불은 기한 전부터 바로 빨간 카드(사장님 "환불요청만 강력하게 빨리"), 그 밖은 기한(24시간 · 주말이면 월요일)을 넘기면 한 장씩, 지난 대화에서 찾은 안 지킨 약속은 한 장으로 묶음. [처리함] · 직원 답이면 저절로 빠짐
+  // 사장님 지시 CS 요청 (12-05 "저 알림(희선님 [확인] 창)이랑 동시에 확인필요에 빨간 칸으로" · "얼마나 딜레이 되었는지 꼭 표시") — 창을 눌러도 여기엔 남고, 띄운 지 얼마나 지났는지 붙임
+  {id: 'csc', to: 'cs', nm: '사장님 지시 CS 요청', ev: 2, async run() {
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/cs_call_list`, {method: 'POST', headers: _sbHeaders(), body: JSON.stringify({p_name: me()}), cache: 'no-store'});
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const xs = await r.json(); if (!Array.isArray(xs)) throw new Error('모양이 달라요');
+    const late = t => { const h = Math.max(0, Math.floor((Date.now() - Date.parse(t)) / 3600000)), d = Math.floor(h / 24); return d ? `${d}일${h % 24 ? ` ${h % 24}시간` : ''}` : h ? `${h}시간` : '방금'; };
+    return xs.map(x => { const ls = String(x.body || '').split('\n').map(t => t.trim()).filter(Boolean); return {k: 'csc:' + x.id, a: 'CS팀', t: `${x.title} — 띄운 지 ${late(x.at)}`, b: ls[0] || '', list: ls.length > 1 ? ls.slice(1) : null, sig: 'csc', hot: 1, at: x.at, go: 'kko'}; });
+  }},
   {id: 'kpr', to: 'cs', nm: '손님과 한 약속', ev: 3, async run() {
     const ps = ((await px('/cs/kakao-drafts')).promises || []).filter(p => !(typeof KKO_HIDE !== 'undefined' && KKO_HIDE.has(p.brand)));
     const lab = p => p.label || BR[p.brand] || '', r = [];
