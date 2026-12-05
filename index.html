@@ -20982,7 +20982,7 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
   // ---- 건별 접수 내역 (늘 떠 있음 · 실시간, 12-03) — 최근 30일 건별 100줄 ----
   let _cjbOLHooked=false;
   // 파일 접수도 같은 모양 (12-03) — kind 'file' 은 cjbFL* 칸, 올린 파일(batch_id)마다 묶음 줄 + [출력 전 모두 출력]
-  const _CJB_LV={single:{pre:'cjbOL',pane:'cjbPaneOne',pl:'olpl',lim:100},file:{pre:'cjbFL',pane:'cjbPaneFile',pl:'flpl',lim:1000}};
+  const _CJB_LV={single:{pre:'cjbOL',pane:'cjbPaneOne',pl:'olpl',lim:300},file:{pre:'cjbFL',pane:'cjbPaneFile',pl:'flpl',lim:1000}};
   function cjbOneListPl(v,kind){ const L=_CJB_LV[kind==='file' ? 'file' : 'single']; _cjb[L.pl]=v; document.querySelectorAll('#'+L.pre+'Pl button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===v))); cjbOneList(kind); }
   function _cjbOLSeen(kind){ const p=document.getElementById(_CJB_LV[kind==='file' ? 'file' : 'single'].pane); return !!(p && !p.hidden && p.getClientRects().length && document.visibilityState!=='hidden'); }
   const _cjbOLBusyK={};
@@ -21053,12 +21053,13 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
       // 12-04 사장님 "이미 출력된건 출력완료로 넘겨줘" — 처음은 출력할 것만, 출력한 줄은 [✅ 출력 완료]로
       const all=(j.rows||[]).filter(r=>j.env!=='prod' || r.env==='prod'), pr=_cjb[kind==='file' ? 'flpr' : 'olpr']||'';
       // 12-04 사장님 "건별접수에는 미출력건만 살려두는거야" — 출력할 것 = 운송장 있고 살아 있고 아직 안 뽑은 줄만 (반품 회수는 회수 탭)
-      const todo=r=>!!r.invc_no && _cjbLive(r) && !r.print_count, nDone=all.filter(r=>r.print_count>0).length, nTodo=all.filter(todo).length;
+      // 12-05 사장님 "출력안한건 계속 띄워. 어제 엊그제 자동 등록된것들 다" — 운송장번호 없는 자동 회수 접수(기사님이 출력)도 집화 전까지 그대로 띄움
+      const todo=r=>_cjbLive(r) && !r.print_count && (!!r.invc_no || (r.rcpt_dv==='02' && !r.trk_code)), nDone=all.filter(r=>r.print_count>0).length, nTodo=all.filter(todo).length;
       document.querySelectorAll('#'+L.pre+'Pr button').forEach(b=>{ const x=b.querySelector('b'); if(x) x.textContent=b.dataset.v==='done' ? ' '+nDone : b.dataset.v==='' ? ' '+nTodo : ''; });
       const rows=all.filter(r=>pr==='all' || (pr==='done' ? r.print_count>0 : todo(r)));   // 운영이면 예전 시험 서버 건(11-23~)은 안 보임 (12-03)
       const md=t=>{ const d=new Date(t); if(isNaN(d)) return ''; const k=new Date(d.getTime()+9*3600e3); return `${k.getUTCMonth()+1}/${k.getUTCDate()} ${String(k.getUTCHours()).padStart(2,'0')}:${String(k.getUTCMinutes()).padStart(2,'0')}`; };
       const k=new Date(now.getTime()+9*3600e3);
-      if(meta) meta.textContent=`최근 30일 ${all.length}건${all.length>=L.lim ? `(최근 ${L.lim}건)` : ''} · 출력 전 ${all.filter(r=>r.invc_no && !r.print_count && (r.status==='booked' || r.status==='unknown')).length} · ${String(k.getUTCHours()).padStart(2,'0')}:${String(k.getUTCMinutes()).padStart(2,'0')} 기준 실시간`;
+      if(meta) meta.textContent=`최근 30일 ${all.length}건${all.length>=L.lim ? `(최근 ${L.lim}건)` : ''} · 출력 전 ${nTodo} · ${String(k.getUTCHours()).padStart(2,'0')}:${String(k.getUTCMinutes()).padStart(2,'0')} 기준 실시간`;
       wrap.hidden=!rows.length;
       if(!rows.length){ if(meta) meta.textContent+=all.length ? (pr==='done' ? ' — 출력한 줄이 아직 없어요' : ' — 출력할 것이 없어요 (모두 출력 완료)') : ` — 아직 ${kind==='file' ? '파일' : '건별'} 접수가 없어요`; tbl.innerHTML=''; return; }
       if(kind==='file'){ _cjbFileLivePaint(tbl,rows,md); return; }
@@ -21070,7 +21071,7 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
             + (r.invc_no ? `<button type="button" class="kko-trk-btn" aria-expanded="false" onclick="cjbTrk(this,'${_cjbEsc(r.invc_no)}')">단계</button>` : '')
             + (live && r.prt_st!=='02' ? `<button type="button" class="kko-trk-btn" onclick="cjbCancel(${Number(r.id)},this).then(cjbOneList)">취소</button>` : '');
           return `<tr><td class="ck">${_cjbPck(r)}</td><td class="n">${md(r.created_at)}${r.env==='dev' ? ' <span class="cjb-st dev">시험</span>' : ''}</td><td>${_cjbPlSel([r.id],_cjbPl(r))}</td><td>${r.rcpt_dv==='02' ? '반품 회수' : '발송'}</td><td>${_cjbEsc(r.rcvr_nm)}</td><td class="w">${_cjbGdsHtml(r.gds_nm)}</td>`
-            + `<td class="n">${r.invc_no ? _cjbEsc(r.invc_no) : '<span style="color:var(--text-3)">출력 때</span>'}</td>`
+            + `<td class="n">${r.invc_no ? _cjbEsc(r.invc_no) : r.rcpt_dv==='02' ? '<span style="color:var(--text-3)" title="반품 회수는 대한통운 기사님이 운송장을 뽑아 오세요">기사님 출력 · 수거 대기</span>' : '<span style="color:var(--text-3)">출력 때</span>'}</td>`
             + `<td class="w"><span class="cjb-st ${st[1]}" title="${_cjbEsc(r.result_detail)}">${_cjbEsc(st[0])}</span>${r.trk_name ? ` <span class="cjb-st ${r.trk_code==='91' ? 'ok' : ''}">${_cjbEsc(r.trk_name)}</span>` : ''}${_cjbPrtTag(r)}</td>`
             + `<td>${_cjbEsc(_cjbWho(r))}</td><td style="white-space:nowrap">${btns}</td></tr>`;
         }).join('') + '</tbody>';
