@@ -299,6 +299,10 @@
       + '@media (max-width:720px){#csReqBox{padding:14px}#csReqBox .cq-row{grid-template-columns:minmax(0,1fr) auto;gap:6px 10px}#csReqBox .cq-br{grid-column:1/-1;display:flex;gap:8px;align-items:baseline}#csReqBox .cq-br small{margin:0}'
       + '#csReqBox .cq-main{grid-column:1/-1}#csReqBox .cq-tm{grid-column:1}#csReqBox .cq-bt{grid-column:2}#csReqBox .cq-res{grid-column:1/-1}}'
       + '@media print{#csReqBox{display:none}}';
+    s.textContent = s.textContent.replace(/#csReqBox \./g, ':is(#csReqBox,#csUrgBar) .')
+      + '#csUrgBar{background:#fff5f4;border:2px solid #c0392b;border-radius:14px;padding:12px 16px;margin:0 0 14px}'
+      + '#csUrgBar .cq-uh{font-size:15px;font-weight:800;color:#c0392b;margin:0 0 8px}#csUrgBar .cq-uh small{font-weight:500;font-size:12px;color:#6b7580;margin-left:8px}';
+      s.textContent += '@media (max-width:720px){#csUrgBar{padding:10px 12px}}';
     document.head.appendChild(s);
   }
   function pickLine(p) {
@@ -361,10 +365,11 @@
   function box() { return document.getElementById('csReqBox'); }
   function draw() {
     var b = box(); if (!b) return;
-    if (!mine()) { b.hidden = true; b.innerHTML = ''; b.__html = ''; return; }
+    if (!mine()) { b.hidden = true; b.innerHTML = ''; b.__html = ''; urgBar([]); return; }
     css();
     if (!b.__wired) { b.__wired = 1; b.addEventListener('click', onClick); b.addEventListener('change', onChange); }
-    var L = live(), n = L.length, html;
+    var L0 = live(), U = L0.filter(function (it) { return grpOf(it) === 'urg'; }), L = L0.filter(function (it) { return grpOf(it) !== 'urg'; }), n = L.length, html;
+    urgBar(U);
     var hist = Object.keys(S.marks).map(function (k) { return [k, S.marks[k]]; }).filter(function (x) { return x[1] && (x[1].st === 'done' || x[1].st === 'del'); })
       .sort(function (a, b2) { return (b2[1].at || 0) - (a[1].at || 0); }).slice(0, 80);
     var cnt = GROUPS.map(function (g) { var m = L.filter(function (it) { return grpOf(it) === g[0]; }).length; return m ? '<span class="' + (g[0] === 'call' || g[0] === 'urg' ? 'hot' : '') + '">' + g[1] + ' ' + m + '</span>' : ''; }).join('');
@@ -385,6 +390,20 @@
       var ae = document.activeElement; if (ae && ae.tagName === 'SELECT' && b.contains(ae)) return;   // 결과 고르는 중엔 다시 안 그림
       b.__html = html; b.innerHTML = html;
     }
+  }
+  /* 12-05 사장님 "씨에스팀 들어가면 바로 급건을 띄워줘야지" — 급건은 CS팀 탭 맨 위(탭 줄 위)에 따로. 휴대폰 채팅 탭 · VOC · 대한통운 어느 탭이든 보임 */
+  function urgBar(U) {
+    var v = document.getElementById('viewCs'), tabs = v && v.querySelector('.cs-vtabs'); if (!tabs) return;
+    var u = document.getElementById('csUrgBar');
+    if (!u) {
+      u = document.createElement('section'); u.id = 'csUrgBar'; u.setAttribute('aria-label', '급건'); u.setAttribute('role', 'alert'); u.hidden = true;
+      tabs.parentNode.insertBefore(u, tabs);
+      u.addEventListener('click', onClick); u.addEventListener('change', onChange);
+    }
+    if (!U.length) { u.hidden = true; u.innerHTML = ''; u.__html = ''; return; }
+    var html = '<div class="cq-uh">🚨 급건 ' + U.length + '<small>사장님이 급건으로 넘긴 것 — 끝내면 [완료] · 카톡 [처리함]</small></div><div class="cq-list">' + U.map(row).join('') + '</div>';
+    u.hidden = false;
+    if (u.__html !== html) { var ae = document.activeElement; if (ae && ae.tagName === 'SELECT' && u.contains(ae)) return; u.__html = html; u.innerHTML = html; }
   }
   function copyText(t) {
     try { if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(t); } catch (e) { /* 아래 */ }
