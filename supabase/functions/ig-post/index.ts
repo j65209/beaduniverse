@@ -14,7 +14,9 @@
 //   POST /retry    {pin, id}                               실패한 것 지금 다시
 //   POST /check    {pin, brand}                            시험 — 사진 한 장으로 '올리기 직전'(컨테이너)까지만, 게시 안 함
 //   POST /due      (pg_cron 'ig-post-due-1m', x-ggul-cron) 예약 시각이 된 것 올리기 · 영상 처리 끝난 것 마무리
-//   POST /regram-scan (pg_cron 'ig-regram-5m')             자동 리그램 — 피드 사진 태그 · 스토리 @언급을 모아 켠 뒤 생긴 것만 스토리로 (15분 간격, 하루 25개)
+//   POST /regram-scan (pg_cron 'ig-regram-5m')             자동 리그램 — 켠 뒤 생긴 것만 (15분 간격, 하루 25개)
+//        12-05 사장님 "원본 그대로 · 잘리거나 공백 없이 · 중복 꼭 체크": 피드 태그 → 우리 피드(묶음은 모든 장, 영상은 릴스), 스토리 @언급 → 우리 스토리. 파일은 손대지 않음.
+//        중복: 같은 글(src_id) + 같은 사진(닮음 점수 dHash, 다시 올린 글 · 다른 경로로 들어온 같은 사진)은 한 번만
 //   POST /regram   {pin}                                    리그램 켜기 상태 · 모은 목록     POST /regram-set {pin, brand, on}  브랜드별 켜고 끄기
 //   GET  /hook · POST /hook (메타 웹훅, 12-03)            스토리 @언급을 실시간으로 받아 ig_regram_hook 에 — 식스에이 · 프로덕트피알은 DM 이 많아 대화 목록 조회가 막혀서
 //        확인 토큰 IG_HOOK_VERIFY · 서명 확인 IG_APP_SECRET (secrets/functions.env). 서명 확인된 것만 리그램에 씀
@@ -28,6 +30,7 @@
 // 인스타가 영상을 처리하는 데 시간이 걸려서, 처리 중이면 'processing' 으로 두고 1분 cron 이 이어서 마무리한다.
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import jpeg from 'npm:jpeg-js@0.4.4';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const PUBLIC_URL = Deno.env.get('SUPABASE_PUBLIC_URL') || 'https://db.beaduniverse.kr';
@@ -340,17 +343,19 @@ const REGRAM_DAY_MAX = 25;           // 브랜드당 하루 최대 (인스타 �
 const REGRAM_MAX_BYTES = 50 * 1024 * 1024;
 const DM_BLOCKED = '스토리 언급: DM 이 너무 많아 메타가 읽기를 막아요 (instagram_manage_messages 고급 액세스 필요) — 피드 태그만 모아요';
 
-type Found = { src: 'tag' | 'mention'; src_id: string; username: string | null; link: string | null; taken_at: string | null; media_url: string | null };
+// kind: 태그된 피드 → 우리 피드 · 스토리 언급 → 우리 스토리 (12-05). media = 원본 파일들 (묶음은 모든 장, 순서 그대로)
+type FoundMedia = { url: string | null; video: boolean; thumb: string | null };
+type Found = { src: 'tag' | 'mention'; kind: 'feed' | 'story'; src_id: string; username: string | null; link: string | null; taken_at: string | null; media: FoundMedia[] };
 
 async function regramCollect(acc: Acc, pageId: string, skipDm = false): Promise<{ items: Found[]; errors: string[] }> {
   const items: Found[] = [];
   const errors: string[] = [];
   try {
-    const j = await fb('GET', `${acc.ig_id}/tags`, acc.token, { fields: 'id,media_type,media_url,permalink,username,timestamp,children{media_type,media_url}', limit: '25' });
+    const j = await fb('GET', `${acc.ig_id}/tags`, acc.token, { fields: 'id,media_type,media_url,thumbnail_url,permalink,username,timestamp,children{media_type,media_url,thumbnail_url}', limit: '25' });
     for (const m of j.data ?? []) {
-      let url: string | null = m.media_url ?? null;
-      if (m.media_type === 'CAROUSEL_ALBUM') url = m.children?.data?.[0]?.media_url ?? url;
-      items.push({ src: 'tag', src_id: String(m.id), username: m.username ?? null, link: m.permalink ?? null, taken_at: m.timestamp ?? null, media_url: url });
+      const one = (x: any): FoundMedia => ({ url: x?.media_url ?? null, video: x?.media_type === 'VIDEO', thumb: x?.thumbnail_url ?? null });
+      const media = m.media_type === 'CAROUSEL_ALBUM' ? ((m.children?.data ?? []) as any[]).slice(0, MAX_MEDIA).map(one) : [one(m)];
+      items.push({ src: 'tag', kind: 'feed', src_id: String(m.id), username: m.username ?? null, link: m.permalink ?? null, taken_at: m.timestamp ?? null, media });
     }
   } catch (e) { errors.push(`태그: ${errMsg(e)}`); }
   if (skipDm) errors.push(DM_BLOCKED);
@@ -361,7 +366,7 @@ async function regramCollect(acc: Acc, pageId: string, skipDm = false): Promise<
         for (const m of c.messages?.data ?? []) {
           const s = m.story?.mention;
           if (!s) continue;
-          items.push({ src: 'mention', src_id: String(m.id), username: m.from?.username ?? null, link: null, taken_at: m.created_time ?? null, media_url: s.link || null });
+          items.push({ src: 'mention', kind: 'story', src_id: String(m.id), username: m.from?.username ?? null, link: null, taken_at: m.created_time ?? null, media: [{ url: s.link || null, video: false, thumb: null }] });
         }
       }
       break;
@@ -379,7 +384,7 @@ async function regramCollect(acc: Acc, pageId: string, skipDm = false): Promise<
     const have = new Set(items.map((i) => `${i.src}:${i.src_id}`));
     for (const h of hooks ?? []) {
       if (have.has(`mention:${h.mid}`)) continue;
-      items.push({ src: 'mention', src_id: String(h.mid), username: h.username ?? null, link: null, taken_at: h.taken_at ?? null, media_url: h.media_url ?? null });
+      items.push({ src: 'mention', kind: 'story', src_id: String(h.mid), username: h.username ?? null, link: null, taken_at: h.taken_at ?? null, media: [{ url: h.media_url ?? null, video: false, thumb: null }] });
     }
   } catch (e) { errors.push(`웹훅 언급: ${errMsg(e)}`); }
   return { items, errors };
@@ -511,7 +516,7 @@ async function hookSubscribe(req: Request) {
   return reply(req, 200, { ok: true, pages: out });
 }
 
-async function regramSave(url: string): Promise<Media> {
+async function regramSave(url: string): Promise<Media & { sha: string }> {
   const r = await fetch(url);
   if (!r.ok) throw new Error(`원본을 못 받았어요 (HTTP ${r.status}) — 24시간 지나 지워졌을 수 있어요`);
   const ct = (r.headers.get('content-type') ?? '').toLowerCase();
@@ -523,7 +528,75 @@ async function regramSave(url: string): Promise<Media> {
   const path = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}/${crypto.randomUUID()}.${ext}`;
   const { error } = await sb.storage.from(BUCKET).upload(path, buf, { contentType: ext === 'jpg' ? 'image/jpeg' : ext === 'mp4' ? 'video/mp4' : 'video/quicktime' });
   if (error) throw new Error(`보관함에 못 넣었어요: ${error.message}`);
-  return { path, type: ext === 'jpg' ? 'image' : 'video' };
+  const sha = [...new Uint8Array(await crypto.subtle.digest('SHA-256', buf))].map((x) => x.toString(16).padStart(2, '0')).join('');
+  return { path, type: ext === 'jpg' ? 'image' : 'video', sha };
+}
+
+// ── 같은 사진 찾기 (12-05 사장님 "중복 꼭 체크") ──
+// 다시 올린 글(글자만 고쳐 새로 올림) · 피드와 언급으로 따로 들어온 같은 사진은 글 번호가 달라 번호로는 못 막는다.
+// 첫 장의 닮음 점수(dHash 64칸): 같은 사진 0, 다른 사진 25 넘게 (12-05 실제 리그램 5장으로 확인) → 8 이하면 같은 사진.
+const DUP_BITS = 8;
+const DUP_DAYS = 30;
+function dhashRGBA(data: Uint8Array, w: number, h: number): string {
+  const g: number[] = [];
+  for (let by = 0; by < 8; by++) {
+    for (let bx = 0; bx < 9; bx++) {
+      const x0 = Math.floor((bx * w) / 9), x1 = Math.max(x0 + 1, Math.floor(((bx + 1) * w) / 9));
+      const y0 = Math.floor((by * h) / 8), y1 = Math.max(y0 + 1, Math.floor(((by + 1) * h) / 8));
+      const sx = Math.max(1, Math.floor((x1 - x0) / 16)), sy = Math.max(1, Math.floor((y1 - y0) / 16));
+      let sum = 0, n = 0;
+      for (let y = y0; y < y1; y += sy) for (let x = x0; x < x1; x += sx) {
+        const i = (y * w + x) * 4;
+        sum += data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114; n++;
+      }
+      g.push(sum / n);
+    }
+  }
+  let bits = '';
+  for (let by = 0; by < 8; by++) for (let bx = 0; bx < 8; bx++) bits += g[by * 9 + bx] < g[by * 9 + bx + 1] ? '1' : '0';
+  let hex = '';
+  for (let i = 0; i < 64; i += 4) hex += parseInt(bits.slice(i, i + 4), 2).toString(16);
+  return hex;
+}
+async function dhashUrl(url: string): Promise<string | null> {
+  try {
+    const r = await fetch(url, { signal: AbortSignal.timeout(20_000) });
+    if (!r.ok) return null;
+    const img = jpeg.decode(new Uint8Array(await r.arrayBuffer()), { useTArray: true, formatAsRGBA: true, maxResolutionInMP: 40, maxMemoryUsageInMB: 160 });
+    return dhashRGBA(img.data as Uint8Array, img.width, img.height);
+  } catch (e) { console.log('ig-regram dhash', errMsg(e)); return null; }
+}
+// 우리 보관함 사진은 작게 줄여(64×64) 받아서 계산 — 큰 원본을 풀지 않게
+const dhashStored = (path: string) =>
+  dhashUrl(`${SUPABASE_URL}/storage/v1/render/image/public/${BUCKET}/${path.split('/').map(encodeURIComponent).join('/')}?width=64&height=64&resize=fill&quality=90`);
+function hamming(a: string, b: string) {
+  let d = 0;
+  for (let i = 0; i < 16; i++) { let x = parseInt(a[i], 16) ^ parseInt(b[i], 16); while (x) { d += x & 1; x >>= 1; } }
+  return d;
+}
+// 지문: 사진 = 'd:'+닮음 점수 · 영상 = 미리보기 사진이 있으면 'd:'… 없으면 'sha:'+파일 지문(완전히 같은 파일만)
+type Fp = { id: number; username: string | null; at: string | null; fp: string };
+function sameAs(fp: string, list: Fp[]): Fp | null {
+  for (const k of list) {
+    if (fp.startsWith('d:') && k.fp.startsWith('d:') && hamming(fp.slice(2), k.fp.slice(2)) <= DUP_BITS) return k;
+    if (fp.startsWith('sha:') && k.fp === fp) return k;
+  }
+  return null;
+}
+async function knownPrints(brand: string): Promise<Fp[]> {
+  const since = new Date(Date.now() - DUP_DAYS * 86_400_000).toISOString();
+  const { data } = await sb.from('ig_regram').select('id, username, taken_at, media_path, media_type, phash')
+    .eq('brand', brand).eq('status', 'queued').gte('created_at', since).order('id', { ascending: false }).limit(300);
+  const out: Fp[] = [];
+  for (const r of data ?? []) {
+    let fp: string | null = r.phash ?? null;
+    if (!fp && r.media_path && r.media_type === 'image') {   // 12-05 전 것은 처음 볼 때 계산해 둠
+      const h = await dhashStored(r.media_path);
+      if (h) { fp = `d:${h}`; await sb.from('ig_regram').update({ phash: fp }).eq('id', r.id); }
+    }
+    if (fp) out.push({ id: Number(r.id), username: r.username ?? null, at: r.taken_at ?? null, fp });
+  }
+  return out;
 }
 
 async function regramBrand(conf: any, deadline: number) {
@@ -563,29 +636,58 @@ async function regramBrand(conf: any, deadline: number) {
     const { data: last } = await sb.from('ig_post_queue').select('scheduled_at').eq('brand', brand).eq('source', 'regram').order('scheduled_at', { ascending: false }).limit(1).maybeSingle();
     let slot = Math.max(Date.now(), last ? Date.parse(last.scheduled_at) + REGRAM_GAP_MS : 0);
     todo.sort((x, y) => Date.parse(x.taken_at ?? '') - Date.parse(y.taken_at ?? ''));   // 오래된 것부터
+    let prints: Fp[] | null = null;
     for (const it of todo) {
       if (used >= REGRAM_DAY_MAX) { rep.errors.push(`하루 ${REGRAM_DAY_MAX}개 다 채움 — 나머지는 다음에`); break; }
-      if (Date.now() + 15_000 > deadline) break;
-      if (!it.media_url) {
-        await sb.from('ig_regram').insert({ ...base(it), status: 'skipped', note: '원본 파일 주소가 없어요 (저작권 음악 등)' });
+      if (Date.now() + 20_000 > deadline) break;
+      if (!it.media.length || it.media.some((m) => !m.url)) {
+        await sb.from('ig_regram').insert({ ...base(it), status: 'skipped', note: '원본 파일 주소가 없어요 (저작권 음악 등) — 일부만 올리면 원본과 달라져서 건너뜀' });
         rep.skipped++;
         continue;
       }
-      let media: Media;
-      try { media = await regramSave(it.media_url); } catch (e) {
-        await sb.from('ig_regram').insert({ ...base(it), status: 'skipped', note: errMsg(e) });
+      // 원본 파일을 받아 보관함에 (손대지 않고 그대로)
+      const saved: (Media & { sha: string })[] = [];
+      let why = '';
+      for (const m of it.media) {
+        try { saved.push(await regramSave(m.url!)); } catch (e) { why = errMsg(e); break; }
+      }
+      const drop = async () => { if (saved.length) await sb.storage.from(BUCKET).remove(saved.map((x) => x.path)); };
+      if (why) {
+        await drop();
+        await sb.from('ig_regram').insert({ ...base(it), status: 'skipped', note: why });
         rep.skipped++;
         continue;
       }
+      // 같은 사진을 이미 올렸는지 (첫 장)
+      prints ??= await knownPrints(brand);
+      const first = saved[0];
+      const h = first.type === 'image' ? await dhashStored(first.path) : (it.media[0].thumb ? await dhashUrl(it.media[0].thumb) : null);
+      const fp = h ? `d:${h}` : `sha:${first.sha}`;
+      const dup = sameAs(fp, prints);
+      if (dup) {
+        await drop();
+        await sb.from('ig_regram').insert({ ...base(it), status: 'skipped', phash: fp,
+          note: `같은 사진을 이미 올렸어요 (@${dup.username ?? '?'}${dup.at ? ' · ' + dup.at.slice(5, 10).replace('-', '/') : ''}) — 중복이라 건너뜀` });
+        rep.skipped++;
+        continue;
+      }
+      // 먼저 '올림'으로 자리를 잡는다 (같은 글을 두 번 넣지 않게 — 겹친 실행이 와도 유일 키가 막음)
+      const media: Media[] = saved.map((x) => ({ path: x.path, type: x.type }));
+      const { data: claim, error: cErr } = await sb.from('ig_regram').insert({
+        ...base(it), status: 'queued', media_path: first.path, media_type: first.type, phash: fp,
+      }).select('id').single();
+      if (cErr || !claim) { await drop(); continue; }   // 이미 다른 실행이 넣음
+      const credit = it.username ? `📷 @${it.username}` : null;
       const { data: q, error } = await sb.from('ig_post_queue').insert({
-        brand, kind: 'story', media: [media], caption: null, scheduled_at: new Date(slot).toISOString(), status: 'scheduled',
-        by_name: `리그램 @${it.username ?? '?'}`.slice(0, 40), source: 'regram',
+        brand, kind: it.kind, media, caption: it.kind === 'feed' ? credit : null, scheduled_at: new Date(slot).toISOString(), status: 'scheduled',
+        by_name: `리그램 @${it.username ?? '?'}`.slice(0, 40), source: 'regram', also_story: false,
       }).select('id').single();
       if (error) {
-        await sb.from('ig_regram').insert({ ...base(it), status: 'failed', media_path: media.path, media_type: media.type, note: error.message });
+        await sb.from('ig_regram').update({ status: 'failed', note: error.message }).eq('id', claim.id);
         continue;
       }
-      await sb.from('ig_regram').insert({ ...base(it), status: 'queued', media_path: media.path, media_type: media.type, queue_id: q.id });
+      await sb.from('ig_regram').update({ queue_id: q.id }).eq('id', claim.id);
+      prints.unshift({ id: Number(claim.id), username: it.username, at: it.taken_at, fp });
       rep.queued++;
       used++;
       slot += REGRAM_GAP_MS;
