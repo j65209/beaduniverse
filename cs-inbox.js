@@ -81,7 +81,8 @@
     S.rsRows.forEach(function (r) {
       if (!r || r.key !== chatKey) return;
       var m = S.rsMarks[r.id] || {};
-      t = Math.max(t, Number(m.sent) || 0, Number(m.hand && m.hand.done) || 0, r.status === '발송함' ? Number(r.doneAt || r.at) || 0 : 0);
+      t = Math.max(t, Number(m.sent) || 0, Number(m.hand && m.hand.done) || 0, r.status === '발송함' ? Number(r.doneAt || r.at) || 0 : 0,
+        r.book && r.book.state !== 'stop' ? Number(r.book.at) || 0 : 0);   // 12-05 사장님 "재배송 자동처리된건 숨김" — 대한통운 자동 접수된 방도 처리된 것으로
     });
     return t;
   }

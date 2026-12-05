@@ -351,7 +351,9 @@
   /** 나갈 것만 — 확인 필요 · 발송함(직원 대화 · [발송함] · 대화 분석) · 희선님께 넘긴 건 빼고 */
   /** 브랜드별로 묶기 — 브랜드 이름 순, 같은 브랜드 안에서는 원래 순서 (11-27 사장님 "브랜드별로 분류해줘") */
   function byBrand(list, brandOf) { return list.map(function (x, i) { return {x: x, i: i, b: String(brandOf(x) || '')}; }).sort(function (a, b) { return a.b.localeCompare(b.b, 'ko') || a.i - b.i; }).map(function (y) { return y.x; }); }
-  function openRows() { return fullRows().filter(function (r) { return r.status !== '확인 필요' && r.status !== '발송함' && r.status !== '반품처리' && !stale(r) && !(r.mark || {}).hand; }); }
+  /* 12-05 사장님 "재배송 자동처리된건 띄워놓으면 확인해야하니까 숨김 · 그냥 안보이게" — 대한통운에 자동 접수된 줄(book, 멈춤 아님)은 희선님이 볼 일이 없어 표에서 뺌. 자동 접수 멈춤(stop)만 남김 */
+  function autoBooked(r) { return !!(r && r.book && r.book.state !== 'stop'); }
+  function openRows() { return fullRows().filter(function (r) { return r.status !== '확인 필요' && r.status !== '발송함' && r.status !== '반품처리' && !stale(r) && !(r.mark || {}).hand && !autoBooked(r); }); }
   function listView() {
     var rows = openRows().sort(function (a, b) { return (a.status === '정보 대기') - (b.status === '정보 대기') || (a.firstAt || 0) - (b.firstAt || 0); });
     var shipMiss = !S.full;
