@@ -414,9 +414,24 @@ async function setBrand(req: Request, bg: (p: Promise<unknown>) => void) {
 
 async function connect(req: Request, bg: (p: Promise<unknown>) => void) {
   const body = await req.json().catch(() => ({}));
-  const token = String(body?.token ?? '').trim();
+  let token = String(body?.token ?? '').trim();
   if (/^IG/.test(token)) return reply(req, 400, { ok: false, error: '인스타 로그인 토큰(IG…)이에요. 페이스북 토큰(EAA…)을 붙여넣어 주세요.' });
   if (!/^EA[A-Za-z0-9]{30,1200}$/.test(token)) return reply(req, 400, { ok: false, error: '페이스북 토큰(EAA… 로 시작)을 통째로 붙여넣어 주세요.' });
+
+  // 탐색기에서 막 만든 짧은 토큰(1~2시간)이면 앱 비밀 열쇠로 긴 토큰으로 바꾼다 → 그 토큰으로 받은 페이지 토큰은 만료 없음 (12-05)
+  const secret = Deno.env.get('IG_APP_SECRET') || '';
+  if (secret) {
+    try {
+      const u = new URL(`${FB}/oauth/access_token`);
+      u.searchParams.set('grant_type', 'fb_exchange_token');
+      u.searchParams.set('client_id', Deno.env.get('IG_APP_ID') || '823708450647728');
+      u.searchParams.set('client_secret', secret);
+      u.searchParams.set('fb_exchange_token', token);
+      const j = await (await fetch(u)).json().catch(() => ({}));
+      if (typeof j?.access_token === 'string' && /^EA/.test(j.access_token)) token = j.access_token;
+      else if (j?.error) console.error('ig-feed exchange', j.error.message);
+    } catch (e) { console.error('ig-feed exchange', errMsg(e)); }
+  }
 
   let me: any;
   try {
