@@ -5656,6 +5656,11 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
   .kko-hist time{display:inline-block;min-width:78px;color:var(--text-3);font-variant-numeric:tabular-nums}
   .kko-hist i{font-style:normal;color:var(--text-3);font-size:11.5px}
   .kko-mo-off{margin-top:4px;color:var(--text-3);font-size:11.5px}
+  .kko-act-btn{margin-left:6px;padding:2px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg-1);color:var(--text-0);font:inherit;font-size:11.5px;font-weight:700;cursor:pointer}
+  .kko-act-btn:disabled{opacity:.5;cursor:default}
+  .kko-act-btn.kko-act-money{border-color:#c62828;color:#c62828}
+  .kko-act-msg{margin-top:6px;padding:6px 8px;border-radius:6px;background:var(--bg-2,#f4f6f9);color:var(--text-1);font-weight:700}
+  .kko-act-msg.bad{color:#c62828}
 
   /* 에이전트 학습 탭 (사장님 11-20 "에이전트 학습은 따로 탭을 빼줘. 거기안에서 내가 직접 학습시키거나 데이터들 수정할거 있음 하고 만들게") —
      위 = 에이전트 상태(꺼둠 · 가동 전), 숫자 칸 = 학습 세션이 만드는 것(지난 대화 · 답변 자료 · 예상 질문 · 답 · 배운 값 · 확인 필요 · 시험 결과),
@@ -19854,7 +19859,7 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
       if(c.returnFee) bits.push(`반품 배송비 ${won(c.returnFee)}${c.returnFeePay?' ('+c.returnFeePay+')':''}`);
       if(c.refund) bits.push('환불 예정 '+won(c.refund));
       if(c.requestedAt) bits.push('요청 '+_kkoAt(c.requestedAt));
-      row(c.type||'클레임', `<b>${E(bits.join(' · '))}</b>`);
+      row(c.type||'클레임', `<b>${E(bits.join(' · '))}</b>${_kkoClaimBtns(o, c)}`);
     }
     if((m.returns||[]).length) row('회수 송장', m.returns.map(s=>`${E(s.companyName||s.company)} ${E(s.trackingNumber)}${/^\d{10,14}$/.test(s.trackingNumber||'')&&(s.company==='04'||/CJ|대한통운/.test(s.companyName||''))?` <button type="button" class="kko-trk-btn" aria-expanded="false" onclick="kkoTrackIn(this,'${E(s.trackingNumber)}')">단계 보기</button>`:''}`).join(' · '));
     if(m.shippingMemo) row('배송 메모', E(m.shippingMemo));
@@ -20069,6 +20074,55 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
     out.innerHTML=parts.join('');
   }
   // 찾은 주문(주문 찾기 결과 · 대화창 위 주문 칸)의 CJ 송장 '단계 보기' — 그 주문 칸 아래에 펼침, 다시 누르면 접음
+  /* 반품 완료 · 교환 수거 완료 · 교환 재배송 (2026-12-05 사장님 "반품 완료나 교환 완료 버튼") — 서버 /cs/claim-act (사무실 인터넷에서만)
+     = 식스샵프로 관리자 화면의 같은 단추. 반품 완료는 고객에게 환불이 나감 → 희선님 · 대표 두 분(secretOk)에게만 보이고, 누르기 전에 확인 창 */
+  const KKO_CLAIM_ACT={returnApprove:'반품 완료 (환불)',exchangeCollected:'교환 수거 완료',exchangeRedelivery:'교환 재배송'};
+  function _kkoClaimBtns(o, c){
+    if(typeof secretOk!=='function' || !secretOk() || !o.brand || !o.orderId || !/^(naver-pay|commerce)$/.test(o.market||'')) return '';
+    const st=(o.items||[]).map(i=>i.status||'');
+    const acts=[];
+    if(c.type==='반품' && st.some(s=>/^return(Requested|Returning|ReturnArrived|Holdback)$/.test(s))) acts.push('returnApprove');
+    if(c.type==='교환'){
+      if(st.some(s=>/^exchange(Requested|Returning|ReturnArrived)$/.test(s))) acts.push('exchangeCollected');
+      if(st.some(s=>/^exchange/.test(s) && !/^exchange(Requested|Returning|Holdback|Accepted|Rejected|Completed)$/.test(s))) acts.push('exchangeRedelivery');
+    }
+    return acts.map(a=>` <button type="button" class="kko-act-btn${a==='returnApprove'?' kko-act-money':''}" data-a="${a}" data-b="${_kkoEsc(o.brand)}" data-o="${_kkoEsc(o.orderId)}" data-r="${_kkoEsc(c.refund||'')}" data-f="${_kkoEsc(c.returnFee||'')}" onclick="kkoClaimAct(this)">${KKO_CLAIM_ACT[a]}</button>`).join('');
+  }
+  async function kkoClaimAct(btn){
+    const a=btn.dataset.a, b=btn.dataset.b, oid=btn.dataset.o, ord=btn.closest('.kko-ord');
+    const me=(()=>{ try{ return String(localStorage.getItem('brightbeed_diary_me')||'').trim(); }catch(e){ return ''; } })();
+    if(!me){ alert('오피스에 이름으로 로그인한 뒤 눌러 주세요'); return; }
+    const goods=ord ? [...ord.querySelectorAll('ul li')].map(li=>li.textContent.trim()).join('\n') : '';
+    const won=n=>Number(n||0).toLocaleString('ko-KR')+'원';
+    let body={brand:b, orderId:oid, act:a, by:me};
+    if(a==='exchangeRedelivery'){
+      const w=(prompt(`교환 상품을 보낸 송장번호 (CJ대한통운)\n주문 ${oid}`)||'').replace(/\D/g,'');
+      if(!w) return;
+      if(w.length<9 || w.length>14){ alert('송장번호는 숫자 9~14자리예요'); return; }
+      body.wbl=w; body.company='04';
+    }
+    const money=a==='returnApprove' ? `\n\n⚠ 누르면 고객에게 환불이 바로 나가요 (되돌릴 수 없어요)${btn.dataset.r?`\n환불 예정 ${won(btn.dataset.r)}`:''}${btn.dataset.f?`\n반품 배송비 ${won(btn.dataset.f)}`:''}` : '';
+    if(!confirm(`${KKO_CLAIM_ACT[a]} 할까요?\n\n주문 ${oid}\n${goods}${body.wbl?`\n보낸 송장 ${body.wbl}`:''}${money}\n\n처리한 사람: ${me}`)) return;
+    const all=ord ? ord.querySelectorAll('.kko-act-btn') : [btn];
+    all.forEach(x=>x.disabled=true);
+    const old=btn.textContent; btn.textContent='식스샵에 보내는 중…';
+    let msg='', ok=false;
+    try{
+      const base=await loadProxyBase();
+      if(!base) throw new Error('서버 연결 안 됨');
+      const r=await fetch(`${base}/cs/claim-act`,{method:'POST',headers:{'X-Brightbeed-PIN':ghPin(),'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify(body)});
+      const j=await r.json().catch(()=>({}));
+      ok=!!j.ok; msg=j.message||(r.ok?'':'처리하지 못했어요 ('+r.status+')');
+    }catch(e){ msg='처리하지 못했어요 — '+(e&&e.message||e); }
+    btn.textContent=old;
+    all.forEach(x=>x.disabled=false);
+    if(ord){
+      let box=ord.querySelector('.kko-act-msg');
+      if(!box){ box=document.createElement('div'); box.className='kko-act-msg'; ord.appendChild(box); }
+      box.className='kko-act-msg'+(ok?'':' bad');
+      box.textContent=(ok?'✓ ':'✕ ')+msg+(ok?' — 주문을 다시 찾으면 바뀐 상태가 보여요':'');
+    } else alert(msg);
+  }
   async function kkoTrackIn(btn, wbl){
     const ord=btn && btn.closest('.kko-ord');
     if(!ord || !/^\d{10,14}$/.test(String(wbl))) return;
