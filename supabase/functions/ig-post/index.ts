@@ -18,6 +18,7 @@
 //   POST /regram   {pin}                                    리그램 켜기 상태 · 모은 목록     POST /regram-set {pin, brand, on}  브랜드별 켜고 끄기
 //   GET  /hook · POST /hook (메타 웹훅, 12-03)            스토리 @언급을 실시간으로 받아 ig_regram_hook 에 — 식스에이 · 프로덕트피알은 DM 이 많아 대화 목록 조회가 막혀서
 //        확인 토큰 IG_HOOK_VERIFY · 서명 확인 IG_APP_SECRET (secrets/functions.env). 서명 확인된 것만 리그램에 씀
+//        + 광고 댓글 숨김 (12-05): 인스타 comments · 페이지 feed 댓글 알림 중 게재 중 광고 글(ad_comment_targets)이면 바로 숨김 → ad_comment_hidden
 //   POST /hook-subscribe (x-ggul-cron)                     페이지마다 웹훅 구독 (페이지 열쇠에 pages_manage_metadata 필요)
 //   표: ig_regram(모은 것 · 상태 seen|queued|skipped|failed) · ig_regram_brand(on_, started_at — 켠 시각 전 것은 안 올림)
 //
@@ -446,7 +447,56 @@ async function hookReceive(req: Request) {
   if (!rows.length && body?.entry) {
     // 언급이 아닌 알림은 남기지 않음 (DM 내용 저장 안 함)
   }
+  if (verified) await adCommentHide(body).catch((e) => console.error('ad-comment hook', errMsg(e)));
   return new Response('ok');
+}
+
+// ── 광고 댓글 숨김 (12-05 사장님 "숨김처리 · 전 브랜드 · 광고 집행하는 것만") ──
+// 게재 중 광고 글 목록 = ad_comment_targets (맥미니 ~/server/ad-comment-guard/guard.py 가 5분마다 채움 · 놓친 것도 그쪽이 숨김)
+// 인스타: object=instagram field=comments · 페이스북: object=page field=feed item=comment verb=add
+async function adCommentHide(body: any) {
+  const evs: any[] = [];
+  for (const en of body?.entry ?? []) {
+    const acct = String(en?.id ?? '');
+    for (const ch of en?.changes ?? []) {
+      const v = ch?.value ?? {};
+      if (body?.object === 'instagram' && ch?.field === 'comments' && v?.id) {
+        evs.push({ kind: 'ig', acct, cid: String(v.id), from: String(v?.from?.id ?? ''), author: v?.from?.username ?? null,
+          msg: v?.text ?? '', objs: [v?.media?.id, v?.media?.original_media_id].filter(Boolean).map(String), ad: v?.media?.ad_id ? String(v.media.ad_id) : null });
+      } else if (body?.object === 'page' && ch?.field === 'feed' && v?.item === 'comment' && v?.verb === 'add' && v?.comment_id) {
+        evs.push({ kind: 'fb', acct, cid: String(v.comment_id), from: String(v?.from?.id ?? ''), author: v?.from?.name ?? null,
+          msg: v?.message ?? '', objs: [v?.post_id].filter(Boolean).map(String), ad: null, at: v?.created_time });
+      }
+    }
+  }
+  for (const e of evs) {
+    if (e.from && e.from === e.acct) continue;   // 브랜드가 쓴 것
+    let t: any = null;
+    if (e.objs.length) {
+      const { data } = await sb.from('ad_comment_targets').select('object_id, brand, page_id').eq('active', true).in('object_id', e.objs).limit(1);
+      t = data?.[0] ?? null;
+    }
+    if (!t && e.ad) {
+      const { data } = await sb.from('ad_comment_targets').select('object_id, brand, page_id').eq('active', true).eq('kind', 'ig').contains('ad_ids', [e.ad]).limit(1);
+      t = data?.[0] ?? null;
+    }
+    if (!t) continue;   // 광고 글이 아님
+    const { data: p } = await sb.from('ig_feed_pages').select('page_token, ig_id').eq('page_id', t.page_id).maybeSingle();
+    if (!p?.page_token) continue;
+    if (e.kind === 'ig' && p.ig_id && e.from === String(p.ig_id)) continue;
+    let ok = false, err: string | null = null;
+    try {
+      const j = await fb('POST', e.cid, p.page_token, e.kind === 'ig' ? { hide: 'true' } : { is_hidden: 'true' }, 15_000);
+      ok = !!j?.success;
+      if (!ok) err = JSON.stringify(j).slice(0, 300);
+    } catch (x) { err = (x as any)?.raw || errMsg(x); }
+    console.log(`ad-comment ${e.kind} ${t.brand} ${ok ? 'hidden' : 'failed'} ${err ?? ''}`);
+    await sb.from('ad_comment_hidden').upsert({
+      comment_id: e.cid, kind: e.kind, brand: t.brand, object_id: t.object_id, author: e.author,
+      message: String(e.msg ?? '').slice(0, 500), commented_at: e.at ? new Date(Number(e.at) * 1000).toISOString() : new Date().toISOString(),
+      hidden_at: ok ? new Date().toISOString() : null, via: 'hook', status: ok ? 'hidden' : 'failed', error: err,
+    }, { onConflict: 'comment_id' });
+  }
 }
 
 async function hookSubscribe(req: Request) {
