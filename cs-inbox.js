@@ -33,7 +33,8 @@
 
   function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
   function me() { return ls('brightbeed_unlocked') === '1' ? String(ls('brightbeed_diary_me') || '').trim() : ''; }
-  function mine() { return VIEW.indexOf(me()) >= 0; }
+  /* 12-05 사장님 "모바일에선 처리할 일 95개 보이는데 데스크탑에서 안 보여" — PC 에 업무일지 이름이 안 골라져 있어도 관리자 PIN 이면 보이게 */
+  function mine() { return VIEW.indexOf(me()) >= 0 || (ls('brightbeed_unlocked') === '1' && ls('brightbeed_role') === 'master'); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); }
   function hm(t) { var d = new Date(Number(t) + 9 * 3600000); return (d.getUTCMonth() + 1) + '/' + d.getUTCDate() + ' ' + ('0' + d.getUTCHours()).slice(-2) + ':' + ('0' + d.getUTCMinutes()).slice(-2); }
   function ago(t) { var m = Math.max(0, Math.round((Date.now() - Number(t || Date.now())) / 60000)); return m < 60 ? m + '분 전' : m < 1440 ? Math.round(m / 60) + '시간 전' : Math.round(m / 1440) + '일 전'; }
