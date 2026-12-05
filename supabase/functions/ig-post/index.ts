@@ -343,7 +343,7 @@ const REGRAM_DAY_MAX = 25;           // 브랜드당 하루 최대 (인스타 �
 const REGRAM_MAX_BYTES = 50 * 1024 * 1024;
 const DM_BLOCKED = '스토리 언급: DM 이 너무 많아 메타가 읽기를 막아요 (instagram_manage_messages 고급 액세스 필요) — 피드 태그만 모아요';
 
-// kind: 태그된 피드 → 우리 피드 · 스토리 언급 → 우리 스토리 (12-05). media = 원본 파일들 (묶음은 모든 장, 순서 그대로)
+// kind: 태그 · 언급 모두 → 우리 스토리만 (12-05 사장님 "태그한건 스토리로만 리그램", 피드에 절대 안 올림). 묶음은 장마다 스토리 한 장씩 순서대로. media = 원본 파일들 (묶음은 모든 장, 순서 그대로)
 type FoundMedia = { url: string | null; video: boolean; thumb: string | null };
 type Found = { src: 'tag' | 'mention'; kind: 'feed' | 'story'; src_id: string; username: string | null; link: string | null; taken_at: string | null; media: FoundMedia[] };
 
@@ -355,7 +355,7 @@ async function regramCollect(acc: Acc, pageId: string, skipDm = false): Promise<
     for (const m of j.data ?? []) {
       const one = (x: any): FoundMedia => ({ url: x?.media_url ?? null, video: x?.media_type === 'VIDEO', thumb: x?.thumbnail_url ?? null });
       const media = m.media_type === 'CAROUSEL_ALBUM' ? ((m.children?.data ?? []) as any[]).slice(0, MAX_MEDIA).map(one) : [one(m)];
-      items.push({ src: 'tag', kind: 'feed', src_id: String(m.id), username: m.username ?? null, link: m.permalink ?? null, taken_at: m.timestamp ?? null, media });
+      items.push({ src: 'tag', kind: 'story', src_id: String(m.id), username: m.username ?? null, link: m.permalink ?? null, taken_at: m.timestamp ?? null, media });
     }
   } catch (e) { errors.push(`태그: ${errMsg(e)}`); }
   if (skipDm) errors.push(DM_BLOCKED);
@@ -927,6 +927,7 @@ Deno.serve(async (req) => {
       return await regramScan(req);
     }
     const body = await req.json().catch(() => ({}));
+    if (route === 'delete' && (await isCron(req))) return await remove(req, body);   // 관리용 (12-05 잘못 올린 리그램 정리)
     if (!(await pinOk(body))) return reply(req, 401, { ok: false, error: '오피스 접속 코드가 맞지 않아요.' });
     if (route === 'status') return await status(req);
     if (route === 'upload-url') return await uploadUrl(req, body);
