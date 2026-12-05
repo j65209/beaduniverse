@@ -56,13 +56,13 @@ async function sha256(s: string) {
   return [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
 }
 
-type Config = { pin_sha256: string | null; gemini_key: string | null; enabled: boolean };
+type Config = { pin_sha256: string | null; gemini_key: string | null; claude_secret: string | null; enabled: boolean };
 let cfgCache: { at: number; v: Config } | null = null;
 async function config(): Promise<Config> {
   if (cfgCache && Date.now() - cfgCache.at < 60_000) return cfgCache.v;
-  const { data, error } = await sb.from('ig_dm_config').select('pin_sha256, gemini_key, enabled').eq('id', 1).maybeSingle();
+  const { data, error } = await sb.from('ig_dm_config').select('pin_sha256, gemini_key, claude_secret, enabled').eq('id', 1).maybeSingle();
   if (error) throw error;
-  const v = (data ?? { pin_sha256: null, gemini_key: null, enabled: false }) as Config;
+  const v = (data ?? { pin_sha256: null, gemini_key: null, claude_secret: null, enabled: false }) as Config;
   cfgCache = { at: Date.now(), v };
   return v;
 }
@@ -151,7 +151,7 @@ async function status(req: Request) {
     brands.push({ brand: k, name, ig: a?.ig_username ?? null, linked: !!a, today: today[k] ?? 0 });
   }
   const need = NEED_SCOPES.filter((s) => !sc.includes(s));
-  return reply(req, 200, { ok: true, perm, need, scopes: sc, enabled: c.enabled, draft: !!c.gemini_key, day_max: DAY_MAX, max_to: MAX_TO, brands });
+  return reply(req, 200, { ok: true, perm, need, scopes: sc, enabled: c.enabled, draft: !!(c.gemini_key || c.claude_secret), day_max: DAY_MAX, max_to: MAX_TO, brands });
 }
 
 function shapeThread(t: any, igId: string) {
@@ -293,7 +293,7 @@ async function send(req: Request) {
 
 async function draft(req: Request) {
   const c = await config();
-  if (!c.gemini_key) return reply(req, 400, { ok: false, error: '초안 기능이 아직 꺼져 있어요.' });
+  if (!c.gemini_key && !c.claude_secret) return reply(req, 400, { ok: false, error: '초안 기능이 아직 꺼져 있어요.' });
   const body = await req.json().catch(() => ({}));
   const brand = String(body?.brand ?? '');
   const goal = String(body?.goal ?? '').trim().slice(0, 500);
@@ -306,6 +306,21 @@ async function draft(req: Request) {
     `보낼 내용: ${goal}`,
     context ? `최근 대화(참고만):\n${context}` : '',
   ].filter(Boolean).join('\n');
+  // 2026-12-05 사장님 "다 오푸스로" — 맥미니 프록시의 Opus 5.5 로 먼저 쓰고, 안 되면 아래 Gemini
+  if (c.claude_secret) {
+    try {
+      const r = await fetch('http://host.docker.internal:8787/agent/text', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Claude-Secret': c.claude_secret },
+        body: JSON.stringify({ prompt, who: 'igdm' }),
+        signal: AbortSignal.timeout(45_000),
+      });
+      const j = await r.json().catch(() => ({}));
+      const text = String(j?.text ?? '').trim();
+      if (r.ok && j?.ok && text) return reply(req, 200, { ok: true, text: text.slice(0, TEXT_MAX) });
+    } catch { /* Gemini 로 */ }
+  }
+  if (!c.gemini_key) return reply(req, 400, { ok: false, error: '초안을 못 만들었어요.' });
   // 모델은 바뀌므로 차례로 시도 (12-02 gemini-2.5-flash 는 새 사용자에게 닫힘)
   let last = '초안을 못 만들었어요.';
   for (const model of ['gemini-3.1-flash-lite', 'gemini-flash-latest', 'gemini-flash-lite-latest']) {
