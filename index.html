@@ -6557,6 +6557,28 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
   .adv-a{background:var(--bg-0);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:12.5px;color:var(--text-2);line-height:1.65;white-space:pre-wrap;min-width:0}
   .adv-a b{display:block;color:var(--text-0);margin-bottom:4px;white-space:normal}
   .adv-wait{font-size:12px;color:var(--text-3)}
+  .adv-target{font-size:13px;color:var(--text-1);font-weight:600;padding:10px 14px;border:1px dashed var(--line-2);border-radius:8px;background:var(--bg-1)}
+  .adv-target b{color:var(--text-3);font-weight:500;margin-right:6px}
+  .adv-bench td:nth-child(1){color:var(--text-1);font-weight:600;white-space:nowrap}
+  .adv-bench td:nth-child(2),.adv-bench td:nth-child(3){white-space:nowrap;font-variant-numeric:tabular-nums}
+  .adv-bench td:nth-child(2){color:var(--text-0);font-weight:700}
+  .adv-vd{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--line-2);color:var(--text-2);white-space:nowrap}
+  .adv-vd.is-good{background:var(--text-0);border-color:var(--text-0);color:#fff}
+  .adv-vd.is-bad{border-color:var(--danger);color:var(--danger)}
+  .adv-bench small{color:var(--text-3)}
+  .adv-bets{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}
+  .adv-bet{border:1px solid var(--line-2);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:5px;background:var(--bg-0)}
+  .adv-bet-t{font-size:14px;font-weight:700;color:var(--text-0);line-height:1.45}
+  .adv-bet p{margin:0;font-size:12px;color:var(--text-2);line-height:1.6}
+  .adv-bet p b{color:var(--text-1);margin-right:4px}
+  .adv-bet .adv-bet-up{font-size:13px;color:var(--text-0);font-weight:700}
+  @media (max-width:720px){
+    .adv-bench tr:first-child{display:none}
+    .adv-bench tr{display:block;border-bottom:1px solid var(--line);padding:8px 0}
+    .adv-bench td{display:block;border:0;padding:2px 0;white-space:normal!important}
+    .adv-bench td:nth-child(2)::before{content:'우리 '}
+    .adv-bench td:nth-child(3)::before{content:'업계 평균 '}
+  }
   @media (max-width:720px){   /* 휴대폰은 옆으로 밀지 않고 줄마다 카드로 접기 */
     .adv-plan tr:first-child{display:none}
     .adv-plan tr{display:block;border-bottom:1px solid var(--line);padding:8px 0}
@@ -17302,7 +17324,18 @@ if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel
         <div class="ably-status" id="advStatus" hidden></div>
         <div id="advBody" hidden>
           <div class="adv-headline" id="advHeadline"></div>
+          <div class="adv-target" id="advTarget" hidden></div>
           <div class="ably-kpis adv-kpis" id="advKpis"></div>
+          <!-- 업계 평균과 비교 (12-05 사장님 "인원 대비 많이 남는다던지 · 다른 사업자 대비 어디서 많이 돈이 나간다던지") -->
+          <section class="ably-sec" id="advBenchSec" hidden>
+            <h2>업계 평균과 비교 <span>같은 업종(온라인 패션 · 잡화 · 주얼리, 비슷한 규모) 평균 대비 — 어디서 더 남고 어디서 더 나가는지</span></h2>
+            <div class="ably-tbl-wrap"><table class="ably-tbl adv-bench" id="advBench"></table></div>
+          </section>
+          <!-- 성장 베팅 (12-05 사장님 "조금 더 진취적으로") -->
+          <section class="ably-sec" id="advBetsSec" hidden>
+            <h2>성장 베팅 <span>크게 키우는 한 수 — 투자 · 기대 효과 · 회수 · 첫 걸음</span></h2>
+            <div class="adv-bets" id="advBets"></div>
+          </section>
           <section class="ably-sec">
             <h2>이번 주 할 일 <span>전략지원팀이 네 분 의견을 묶어 우선순위로</span></h2>
             <div class="ably-tbl-wrap"><table class="ably-tbl adv-plan" id="advPlan"></table></div>
@@ -57821,6 +57854,20 @@ ${pv ? '.pre .pp{visibility:visible}' : ''}
     sub.innerHTML=`${_advE(rep.week)} 주 보고 · ${when} 작성 (${_advE(rep.reason||'')})`+(snapAt?'':' · <span class="sb-warn">메인보드 숫자 없이 일별 보고서로만 분석했어요 — 손익 탭을 한 번 열면 다음 분석부터 반영돼요</span>');
     const p=rep.plan||{};
     const hl=document.getElementById('advHeadline'); hl.textContent=p.headline||''; hl.hidden=!p.headline;
+    const tg=document.getElementById('advTarget'); tg.hidden=!p.target; tg.innerHTML=p.target?'<b>목표</b>'+_advE(p.target):'';
+    const bench=p.bench||[];
+    document.getElementById('advBenchSec').hidden=!bench.length;
+    document.getElementById('advBench').innerHTML=bench.length?'<tr><th>항목</th><th class="n">우리</th><th class="n">업계 평균</th><th>판정</th><th>그래서</th></tr>'+bench.map(b=>{
+      const v=String(b.verdict||''), cls=/좋/.test(v)?' is-good':/나쁘|나쁨|높음|많이/.test(v)?' is-bad':'';
+      return `<tr><td>${_advE(b.item)}</td><td class="n">${_advE(b.ours)}</td><td class="n">${_advE(b.avg)}</td><td><span class="adv-vd${cls}">${_advE(v)}</span></td><td>${_advE(b.note)}${b.src?` <small>· ${_advE(b.src)}</small>`:''}</td></tr>`;
+    }).join(''):'';
+    const bets=p.bets||[];
+    document.getElementById('advBetsSec').hidden=!bets.length;
+    document.getElementById('advBets').innerHTML=bets.map(b=>`<div class="adv-bet"><div class="adv-bet-t">${_advE(b.title)}</div>`
+      +(b.upside?`<p class="adv-bet-up">${_advE(b.upside)}</p>`:'')
+      +(b.invest?`<p><b>투자</b>${_advE(b.invest)}</p>`:'')+(b.payback?`<p><b>회수</b>${_advE(b.payback)}</p>`:'')
+      +(b.start?`<p><b>출발 조건</b>${_advE(b.start)}</p>`:'')+(b.first?`<p><b>이번 주 첫 걸음</b>${_advE(b.first)}</p>`:'')
+      +(b.from?`<p><small>${_advE(b.from)}</small></p>`:'')+'</div>').join('');
     document.getElementById('advKpis').innerHTML=(p.kpis||[]).map(k=>`<div class="ably-kpi"><div class="ably-kpi-l">${_advE(k.label)}</div><div class="ably-kpi-v">${_advE(k.value)}</div><div class="ably-kpi-s">${_advE(k.note)}</div></div>`).join('');
     const plan=p.plan||[];
     document.getElementById('advPlan').innerHTML=plan.length?'<tr><th>언제</th><th>할 일</th><th>담당</th><th>기한</th><th>성공 기준</th><th>누구 제안</th></tr>'+plan.map(x=>`<tr><td><span class="adv-when${_advWhenCls(x.when)}">${_advE(x.when)}</span></td><td>${_advE(x.what)}</td><td>${_advE(x.owner)}</td><td>${_advE(x.by)}</td><td>${_advE(x.goal)}</td><td>${_advE(x.from)}</td></tr>`).join(''):'<tr><td>'+(p.error?'전략지원팀 정리를 못 했어요 — 다시 분석해 주세요.':'할 일 없음')+'</td></tr>';
