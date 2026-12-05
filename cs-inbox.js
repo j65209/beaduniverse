@@ -20,7 +20,8 @@
 (function () {
   'use strict';
   try { if (window.parent !== window) return; } catch (e) { return; }
-  if (/[?&](app|embed)=/.test(location.search)) return;
+  /* 12-05 사장님 "데스크탑은 완벽해야" — 데스크탑 CS팀은 새 탭 ?app=cs 로 열림. 예전엔 여기서 꺼져 데스크탑에 처리 요청 · 급건이 아예 없었음. CS팀 새 탭은 켬, 다른 팀 새 탭 · embed 만 끔 */
+  if (/[?&]embed=/.test(location.search) || (/[?&]app=/.test(location.search) && !/[?&]app=cs(&|$)/.test(location.search))) return;
   if (window.CsInbox) return;
 
   var OWNER = '지희선';
@@ -29,7 +30,7 @@
   var RAGE = /화남|욕설|욕|불쾌|신고|바통|발악/;
   var PID = {_VpxjXX: '코즈미', _qcvPn: '아페티', _GKbxjX: '아코이하우스', _Nbben: '클리어타입', _KlATG: '프로덕트피알', _iadxfX: '야르', _xjKWYG: '코페리', _ThVzb: '식스에이'};   // 카카오 채널 → 브랜드
   var BR = {kop: '코페리', apt: '아페티', koz: '코즈미', '6a': '식스에이', yar: '야르', akoi: '아코이하우스', pp: '프로덕트피알', ct: '클리어타입'};
-  var S = {items: [], marks: {}, rsRows: [], rsMarks: {}, faq: null, faqAt: 0, res: {}, sendOff: true, tab: 'todo', err: '', note: '', busy: {}, at: 0, more: {}};
+  var S = {items: [], marks: {}, rsRows: [], rsMarks: {}, faq: null, faqAt: 0, res: {}, sendOff: true, tab: 'todo', err: '', note: '', busy: {}, at: 0, more: {}, uOpen: {}};
   var timer = null;
 
   function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
@@ -301,7 +302,19 @@
       + '@media print{#csReqBox{display:none}}';
     s.textContent = s.textContent.replace(/#csReqBox \./g, ':is(#csReqBox,#csUrgBar) .')
       + '#csUrgBar{background:#fff5f4;border:2px solid #c0392b;border-radius:14px;padding:12px 16px;margin:0 0 14px}'
-      + '#csUrgBar .cq-uh{font-size:15px;font-weight:800;color:#c0392b;margin:0 0 8px}#csUrgBar .cq-uh small{font-weight:500;font-size:12px;color:#6b7580;margin-left:8px}';
+      + '#csUrgBar .cq-uh{font-size:15px;font-weight:800;color:#c0392b;margin:0 0 8px}#csUrgBar .cq-uh small{font-weight:500;font-size:12px;color:#6b7580;margin-left:8px}'
+      + '#csUrgBar .cu-list{display:flex;flex-direction:column;gap:4px;max-height:min(46vh,420px);overflow:auto}'
+      + '#csUrgBar .cu-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;background:#fff;border:1px solid #f0d4d0;border-radius:10px}'
+      + '#csUrgBar .cu-row.on{border-color:#c0392b}'
+      + '#csUrgBar .cu-line{flex:1;min-width:0;display:flex;align-items:center;gap:12px;border:0;background:none;padding:9px 12px;font:inherit;text-align:left;cursor:pointer;border-radius:10px}'
+      + '#csUrgBar .cu-line:hover{background:#fdf0ee}'
+      + '#csUrgBar .cu-br{flex:0 0 84px;font-weight:700;font-size:13px;color:#1f2a37}'
+      + '#csUrgBar .cu-n{flex:0 1 auto;font-weight:800;font-size:14px;color:#c0392b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46%}'
+      + '#csUrgBar .cu-t{flex:1 1 0;min-width:0;font-size:13px;color:#4a5562;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+      + '#csUrgBar .cu-a{flex:0 0 auto;font-size:12px;color:#6b7580}'
+      + '#csUrgBar .cu-x{flex:0 0 auto;font-size:12.5px;font-weight:700;color:#1f2a37}'
+      + '#csUrgBar .cu-c{flex:0 0 auto;margin-right:10px;border:1px solid #d5dae1;background:#fff;border-radius:8px;padding:5px 12px;font:inherit;font-size:13px;cursor:pointer}'
+      + '#csUrgBar .cu-body{flex:0 0 100%;padding:0 8px 8px}#csUrgBar .cu-body .cq-row{border:0;margin:0}#csUrgBar .cu-body .cq-urg{display:none}';
       s.textContent += '@media (max-width:720px){#csUrgBar{padding:10px 12px}}';
     document.head.appendChild(s);
   }
@@ -401,7 +414,16 @@
       u.addEventListener('click', onClick); u.addEventListener('change', onChange);
     }
     if (!U.length) { u.hidden = true; u.innerHTML = ''; u.__html = ''; return; }
-    var html = '<div class="cq-uh">🚨 급건 ' + U.length + '<small>사장님이 급건으로 넘긴 것 — 끝내면 [완료] · 카톡 [처리함]</small></div><div class="cq-list">' + U.map(row).join('') + '</div>';
+    /* 데스크탑에서 한 건 = 한 줄 (12-05 사장님 "데스크탑은 완벽해야") — 줄을 누르면 그 자리에서 펼쳐 [처리함] · [완료] */
+    var html = '<div class="cq-uh">🚨 급건 ' + U.length + '<small>사장님이 급건으로 넘긴 것 — 줄을 누르면 펼쳐져요 · 끝내면 [완료] · 카톡 [처리함]</small></div><div class="cu-list">'
+      + U.map(function (it) {
+        var k = it.key, on = !!S.uOpen[k];
+        return '<div class="cu-row' + (on ? ' on' : '') + '"><button type="button" class="cu-line" data-a="uopen" data-k="' + esc(k) + '" aria-expanded="' + on + '">'
+          + '<span class="cu-br">' + esc(it.label) + '</span><span class="cu-n">' + esc(it.urg || String(it.title || '').replace(/^🚨 급건 — /, '')) + '</span>'
+          + '<span class="cu-t">' + esc(it.kind === 'urg' ? '' : it.title) + '</span><span class="cu-a">' + esc(ago(it.at)) + '</span><span class="cu-x">' + (on ? '접기 ▴' : '처리 ▾') + '</span></button>'
+          + (it.chat && !on ? '<button type="button" class="cu-c" data-a="chat" data-k="' + esc(k) + '">대화</button>' : '')
+          + (on ? '<div class="cu-body">' + row(it) + '</div>' : '') + '</div>';
+      }).join('') + '</div>';
     u.hidden = false;
     if (u.__html !== html) { var ae = document.activeElement; if (ae && ae.tagName === 'SELECT' && u.contains(ae)) return; u.__html = html; u.innerHTML = html; }
   }
@@ -417,6 +439,7 @@
     if (a === 'perm') { try { Notification.requestPermission().then(function () { kick(); draw(); }); } catch (x) { /* noop */ } return; }
     if (a === 'ref') { S.note = ''; tick(); return; }
     if (a === 'more') { S.more[k] = !S.more[k]; draw(); return; }
+    if (a === 'uopen') { S.uOpen[k] = !S.uOpen[k]; draw(); return; }
     if (a === 'chat') { openChat(find(k)); return; }
     if (a === 'copy') { var it = find(k); if (it && it.order) copyText(it.order).then(function () { S.note = '주문번호 ' + it.order + ' 복사했어요 — 식스샵프로 주문 관리에서 붙여 넣어 찾기'; draw(); }); return; }
     if (a === 'done') { done(k); return; }
