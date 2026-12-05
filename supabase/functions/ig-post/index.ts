@@ -204,6 +204,11 @@ async function advance(row: Row, deadline: number) {
   };
   const cap = row.caption ?? '';
   const media = row.media ?? [];
+  // 12-05 사장님 "피드는 인스타 업로드에서만, 자동 업로드는 절대 없어야" — 스토리가 아니면 화면(screen)에서 넣은 줄만 올린다
+  if (row.kind !== 'story' && (row as any).source !== 'screen') {
+    await sb.from('ig_post_queue').update({ status: 'failed', error: '피드 · 릴스는 인스타 업로드 화면에서 사람이 넣은 것만 올려요 — 자동은 스토리만', updated_at: new Date().toISOString() }).eq('id', row.id);
+    return;
+  }
 
   // 1) 컨테이너 만들기
   if (!s.items) {
@@ -677,9 +682,8 @@ async function regramBrand(conf: any, deadline: number) {
         ...base(it), status: 'queued', media_path: first.path, media_type: first.type, phash: fp,
       }).select('id').single();
       if (cErr || !claim) { await drop(); continue; }   // 이미 다른 실행이 넣음
-      const credit = it.username ? `📷 @${it.username}` : null;
       const { data: q, error } = await sb.from('ig_post_queue').insert({
-        brand, kind: it.kind, media, caption: it.kind === 'feed' ? credit : null, scheduled_at: new Date(slot).toISOString(), status: 'scheduled',
+        brand, kind: 'story', media, caption: null,   // 태그 · 언급 모두 스토리로만 (12-05 사장님) scheduled_at: new Date(slot).toISOString(), status: 'scheduled',
         by_name: `리그램 @${it.username ?? '?'}`.slice(0, 40), source: 'regram', also_story: false,
       }).select('id').single();
       if (error) {
@@ -806,7 +810,7 @@ async function queue(req: Request, body: any, bg: (p: Promise<unknown>) => void)
   const { data, error } = await sb.from('ig_post_queue').insert({
     brand, kind, media, caption: kind === 'story' ? null : caption || null,
     scheduled_at: new Date(Math.max(when, now)).toISOString(), status: 'scheduled',
-    by_name: String(body?.by ?? '').slice(0, 40) || null, source: String(body?.source ?? 'screen').slice(0, 20),
+    by_name: String(body?.by ?? '').slice(0, 40) || null, source: kind === 'story' ? String(body?.source ?? 'screen').slice(0, 20) : 'screen',   // 피드 · 릴스는 화면에서 사람이 넣은 것만 (12-05 사장님)
     also_story: kind !== 'story' && body?.also_story === true,
   }).select('id').single();
   if (error) return reply(req, 500, { ok: false, error: error.message });
