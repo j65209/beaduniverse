@@ -167,7 +167,9 @@
       if (d < y && !said) { older++; return; }
       if (p.orderId) seen[p.orderId] = 1;
       out.push({r: {id: p.id, pick: 1, src: 'kakao', brand: p.brand || '', pkind: p.kind || '', wbl: (p.wbls || [])[0] || S.pkw[p.id] || '', wbls: p.wbls || [], key: p.pid && p.chatId ? p.pid + ':' + p.chatId : '', label: p.label || '', kind: p.title || '회수', goods: p.goods || '', nm: p.nick || '', orderId: p.orderId || '', day: d, at: p.at || 0,
-        stop: p.state === 'stop', said: !!said, after: p.after || '', st: said ? '수거 완료' : '수거 접수 필요', why: String(p.why || '').replace(/^사장님 \d+-\d+:\s*/, '').split(' — ')[0].slice(0, 40) + ((p.wbls || []).length ? ' · 운송장 ' + p.wbls.join(' / ') : ''),
+        stop: p.state === 'stop', said: !!said, after: p.after || '', auto: p.state === 'wait' && !!(p.pid && p.chatId),
+        /* 12-05 사장님 "꺼내놨다고 말한 대화만 자동수거 자동으로" — 대화가 있는 줄은 고객이 '꺼냈어요' 하면 맥미니가 바로 접수 (버튼 없음) */
+        st: said ? '수거 완료' : p.state === 'wait' && p.pid && p.chatId ? ((p.cf && p.cf.okAt) ? '꺼냈어요 · 접수 중' : (p.cf && p.cf.n) ? '꺼냈어요 답 기다림 (' + p.cf.n + '번 여쭘)' : '자동 접수 대기 · 고객 안내 중') : '수거 접수 필요', why: String(p.why || '').replace(/^사장님 \d+-\d+:\s*/, '').split(' — ')[0].slice(0, 40) + ((p.wbls || []).length ? ' · 운송장 ' + p.wbls.join(' / ') : ''),
         summary: (said ? '[수거 완료 · ' + (AFTER[p.after] || '확인') + '] 고객이 채팅으로 보냈다고 했어요\n' : '[수거 접수 필요] ') + (p.title || '회수') + ' · 카톡 자동 수거\n' + (p.why ? '확인할 것: ' + p.why + '\n' : '') + '상품: ' + (p.goods || '확인 필요') + (p.orderId ? '\n주문 ' + p.orderId : '') + ((p.wbls || []).length ? '\n보낸 운송장 ' + p.wbls.join(' · ') : '')}});
     });
     ((S.ret || {}).rows || []).forEach(function (r) {
@@ -457,7 +459,7 @@
           + (r.wd === 'now' && r.canRe ? '<button type="button" class="rs-go rs-cj rs-pkre" data-id="' + esc(r.id) + '" title="고객께 물건을 내놓아 달라고 안내했으면 눌러요 — 대한통운에 다시 회수 접수해요 (5분 안)">다시 자동접수</button>' : '')
           + (r.wd === 'now' ? '<button type="button" class="rs-go rs-pkdone" data-id="' + esc(r.id) + '" data-wd="1" title="회수하지 않기로 했거나 따로 처리했으면 표에서 빼요">처리 끝</button>' : '')
           + (r.said ? '<button type="button" class="rs-go rs-pkdone" data-id="' + esc(r.id) + '" title="환불 · 교환까지 끝냈으면 표에서 빼요">처리 끝</button>' : '')
-          + (!r.said && (!r.wd || (r.wd === 'now' && !r.canRe)) && typeof window.cjbFromPickup === 'function' ? '<button type="button" class="rs-go rs-cj rs-pkreq" data-id="' + esc(r.id) + '" title="CJ 건별 접수(반품 회수)로 바로 넣어요 — 받는 분 · 주소 · 회수할 송장 · 상품">자동수거 요청</button>' : '')
+          + (!r.said && !r.auto && (!r.wd || (r.wd === 'now' && !r.canRe)) && typeof window.cjbFromPickup === 'function' ? '<button type="button" class="rs-go rs-cj rs-pkreq" data-id="' + esc(r.id) + '" title="CJ 건별 접수(반품 회수)로 바로 넣어요 — 받는 분 · 주소 · 회수할 송장 · 상품">자동수거 요청</button>' : '')
           + (r.key ? '<button type="button" class="rs-go" data-k="' + esc(r.key) + '" title="대화 보기 — 오피스 안 채팅방">대화</button>' + directBtn(r.key) + '' : (r.link ? '<a class="rs-go rs-link rs-direct" href="' + esc(r.link) + '" target="_blank" rel="noopener" title="카카오 파트너센터 채팅방에서 직접 대화">직접 대화</a>' : '')) + '</td></tr>';
   }
   /** 수거 줄 받는 분 정보 — 주문마다 한 번 (실패 · 사무실 밖이면 다시 묻지 않음) */
