@@ -27,6 +27,7 @@
   var VIEW = ['지희선', '전승훈', '전수빈'];
   var POLL = 60000, MK = 'cs_inbox_marks';
   var RAGE = /화남|욕설|욕|불쾌|신고|바통|발악/;
+  var PID = {_VpxjXX: '코즈미', _qcvPn: '아페티', _GKbxjX: '아코이하우스', _Nbben: '클리어타입', _KlATG: '프로덕트피알', _iadxfX: '야르', _xjKWYG: '코페리', _ThVzb: '식스에이'};   // 카카오 채널 → 브랜드
   var BR = {kop: '코페리', apt: '아페티', koz: '코즈미', '6a': '식스에이', yar: '야르', akoi: '아코이하우스', pp: '프로덕트피알', ct: '클리어타입'};
   var S = {items: [], marks: {}, rsRows: [], rsMarks: {}, faq: null, faqAt: 0, res: {}, sendOff: true, tab: 'todo', err: '', note: '', busy: {}, at: 0, more: {}};
   var timer = null;
@@ -43,7 +44,17 @@
   /* 반품 현황(/cs/returns)의 할 일 중 식스샵프로에서 끝내야 하는 것 (12-02 사장님 "반품 완료 처리 요청은 따로 빼야") */
   var RET_TODO = {refund: '물류 도착 — 검품 · 반품 완료 · 환불', hold: '반품 보류 — 반품비 · 검품 확인 뒤 보류 풀고 반품 완료', close: '교환 재발송 끝 — 교환 완료 처리'};
   var CLAIM_KO = {returnRequested: '반품 요청', returnAccepted: '반품 접수', returnHoldback: '반품 보류', returnReturning: '반품 회수 중', returnReturnArrived: '반품 도착', exchangeReturnArrived: '교환 도착', fulfillmentShipped: '교환 재발송'};
+  /* 12-05 사장님 "빨리 처리해야 하는 것만 다" — 한 주문의 상품 여러 줄(같은 할 일)은 한 줄로 */
   function retItems(rb) {
+    var seen = {};
+    return retItems0(rb).filter(function (it) {
+      var g = it.order ? it.order + '|' + it.title : '';
+      if (!g) return true;
+      if (seen[g]) { seen[g].text = seen[g].text.split('\n')[0] + ' / ' + it.text.split('\n')[0] + (seen[g].text.indexOf('\n') >= 0 ? seen[g].text.slice(seen[g].text.indexOf('\n')) : ''); seen[g].late = seen[g].late || it.late; return false; }
+      seen[g] = it; return true;
+    });
+  }
+  function retItems0(rb) {
     return ((rb && rb.rows) || []).filter(function (r) { return r && RET_TODO[r.todo]; }).map(function (r) {
       var t = Date.parse(String(r.lastAt || '').replace(' ', 'T') + (r.lastAt && !/[zZ+]/.test(r.lastAt) ? '+09:00' : '')); if (isNaN(t)) t = Date.parse(r.requestedAt) || Date.now();
       var ck = r.chat && r.chat.pid && r.chat.chatId ? {key: r.chat.pid + ':' + r.chat.chatId, pid: r.chat.pid, chatId: r.chat.chatId, link: r.chat.link} : r.chat && /^https:\/\//.test(r.chat.link || '') ? {link: r.chat.link} : null;
@@ -70,6 +81,20 @@
       if (ck && byChat[ck]) { byChat[ck].picks.push(p); byChat[ck].sig += '|pk:' + p.id + ':' + p.state; return; }
       out.push({key: 'p:' + p.id, chat: ck ? {key: ck, pid: p.pid, chatId: p.chatId, link: p.link} : null, kind: 'pick', label: p.label || BR[p.brand] || '',
         title: (p.title || '회수') + ' — 수거 ' + (p.state === 'stop' ? '확인 필요' : '접수 대기'), text: '', at: Number(p.at || Date.now()), first: Number(p.at || 0), sig: 'pk|' + p.state, picks: [p]});
+    });
+    /* 급건 (12-05 사장님 "카카오채팅 바로 위에 빨리 처리해야 하는 것 다 띄우고" · "급건으로 반품완료 눌러야 하는 것 왜 안 보이지") —
+       에이전트 장부 urgent(사장님 · 직원이 넣은 급건, 직원이 [처리함] 누르기 전까지)는 맨 위 '급건' 칸으로. 그 방의 요청 · 반품 줄도 같이 올리고, 걸린 줄이 없으면 급건 한 줄을 따로 만듦 */
+    var urg = {}; ((drafts && drafts.urgent) || []).forEach(function (u) { if (u && u.key) urg[u.key] = u; });
+    var hit = {};
+    out.forEach(function (it) {
+      var ck = it.chat && it.chat.key, u = ck && urg[ck];
+      if (u || (it.chat && it.chat.urgent)) { it.urg = (u && u.note) || '급건'; if (ck) hit[ck] = 1; }
+    });
+    Object.keys(urg).forEach(function (ck) {
+      if (hit[ck]) return;
+      var u = urg[ck], kk = ck.split(':');
+      out.push({key: 'u:' + ck + '|' + u.at, chat: {key: ck, pid: kk[0], chatId: kk[1]}, kind: 'urg', urg: u.note || '급건', label: PID[kk[0]] || '카톡',
+        title: '🚨 급건 — ' + (u.note || ''), text: '', at: Number(u.at) || Date.now(), first: Number(u.at) || 0, sig: 'urg|' + u.at, picks: []});
     });
     out.sort(function (a, b) { return a.at - b.at; });
     return out;
@@ -236,12 +261,13 @@
        직원 호출(빨강 · 주황) → 반품 완료 처리(식스샵프로 반품 현황: 물류 도착 · 보류 · 교환 재발송 끝) → 카톡 처리할 일 → 수거.
      [완료] · [처리함] · [삭제] 하면 줄이 바로 빠지고 '완료함'에 14일 남음(되돌리기). 반품 줄은 식스샵프로에서 반품 완료를 누르면 반품 현황(10분)에서도 저절로 빠짐. */
   var GROUPS = [
+    ['urg', '🚨 급건', '사장님이 급건으로 넘긴 것 — 가장 먼저 (끝내면 [완료] · 카톡 [처리함])'],
     ['call', '직원 호출', '화난 고객 · 사람이 바로 봐야 하는 것'],
     ['ret', '반품 완료 처리', '식스샵프로 관리자에서 검품 → 반품 완료 · 환불 (보류는 반품비 · 검품 확인 뒤 보류 풀기)'],
     ['todo', '카톡 처리할 일', '에이전트가 손님과 대화하고 넘긴 일'],
     ['pick', '수거', '자동 수거 접수 대기 · 확인 필요']
   ];
-  function grpOf(it) { return it.kind === 'hot' || it.kind === 'call' ? 'call' : it.kind; }
+  function grpOf(it) { if (it.urg || it.kind === 'urg') return 'urg'; return it.kind === 'hot' || it.kind === 'call' ? 'call' : it.kind; }
   function css() {
     if (document.getElementById('csInboxCss')) return;
     var s = document.createElement('style'); s.id = 'csInboxCss';
@@ -254,7 +280,7 @@
       + '#csReqBox .cq-sub{margin:16px 0 6px;font-size:14px;font-weight:800;color:#1f2a37}#csReqBox .cq-sub small{font-weight:600;color:#8a94a0;font-size:12px;margin-left:8px}'
       + '#csReqBox .cq-list{display:flex;flex-direction:column;gap:6px}'
       + '#csReqBox .cq-row{display:grid;grid-template-columns:86px minmax(0,1fr) 92px auto;gap:12px;align-items:start;padding:10px 12px;border:1px solid #eceef2;border-radius:10px;background:#fff}'
-      + '#csReqBox .cq-row.hot{border-left:4px solid #c0392b}#csReqBox .cq-row.call{border-left:4px solid #9aa3ad}#csReqBox .cq-row.gone{opacity:.7}'
+      + '#csReqBox .cq-row.hot,#csReqBox .cq-row.urg{border-left:4px solid #c0392b}#csReqBox .cq-urg{font-size:12.5px;font-weight:800;color:#b42318;margin-bottom:2px}#csReqBox .cq-row.call{border-left:4px solid #9aa3ad}#csReqBox .cq-row.gone{opacity:.7}'
       + '#csReqBox .cq-br{font-weight:700;font-size:13px}#csReqBox .cq-br small{display:block;font-weight:600;color:#6b7580;font-size:11.5px;margin-top:2px}'
       + '#csReqBox .cq-t{font-weight:700;font-size:14px}#csReqBox .cq-tx{white-space:pre-wrap;font-size:13px;line-height:1.5;color:#374151;margin-top:3px;word-break:break-word}'
       + '#csReqBox .cq-tx.cut{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}'
@@ -283,9 +309,9 @@
   function row(it) {
     var k = it.key, busy = !!S.busy[k], long = String(it.text || '').split('\n').length > 2 || String(it.text || '').length > 120;
     var td = todoOf(it) && S.faq;
-    return '<div class="cq-row ' + it.kind + '">'
+    return '<div class="cq-row ' + it.kind + (it.urg ? ' urg' : '') + '">'
       + '<div class="cq-br">' + esc(it.label) + (it.sub ? '<small>' + esc(it.sub) + '</small>' : '') + '</div>'
-      + '<div class="cq-main"><div class="cq-t">' + esc(it.title) + '</div>'
+      + '<div class="cq-main">' + (it.urg && it.kind !== 'urg' ? '<div class="cq-urg">🚨 급건 — ' + esc(it.urg) + '</div>' : '') + '<div class="cq-t">' + esc(it.title) + '</div>'
       + (it.text ? '<div class="cq-tx' + (long && !S.more[k] ? ' cut' : '') + '">' + esc(it.text) + '</div>' + (long ? '<button type="button" class="cq-mo" data-a="more" data-k="' + esc(k) + '">' + (S.more[k] ? '접기' : '더 보기') + '</button>' : '') : '')
       + it.picks.map(function (p) { return '<div class="cq-pk">' + esc(pickLine(p)) + '</div>'; }).join('') + '</div>'
       + '<div class="cq-tm">' + (it.late ? '<b>늦음</b>' : '') + esc(ago(it.at)) + '<br>' + esc(hm(it.at)) + '</div>'
@@ -341,7 +367,7 @@
     var L = live(), n = L.length, html;
     var hist = Object.keys(S.marks).map(function (k) { return [k, S.marks[k]]; }).filter(function (x) { return x[1] && (x[1].st === 'done' || x[1].st === 'del'); })
       .sort(function (a, b2) { return (b2[1].at || 0) - (a[1].at || 0); }).slice(0, 80);
-    var cnt = GROUPS.map(function (g) { var m = L.filter(function (it) { return grpOf(it) === g[0]; }).length; return m ? '<span class="' + (g[0] === 'call' ? 'hot' : '') + '">' + g[1] + ' ' + m + '</span>' : ''; }).join('');
+    var cnt = GROUPS.map(function (g) { var m = L.filter(function (it) { return grpOf(it) === g[0]; }).length; return m ? '<span class="' + (g[0] === 'call' || g[0] === 'urg' ? 'hot' : '') + '">' + g[1] + ' ' + m + '</span>' : ''; }).join('');
     var body;
     if (S.tab === 'hist') body = hist.length ? '<div class="cq-sub">완료함<small>완료 · 삭제한 건 14일 보관 — 잘못 눌렀으면 되돌리기</small></div><div class="cq-list">' + hist.map(function (x) { return histRow(x[0], x[1]); }).join('') + '</div>' : '<div class="cq-empty">완료 · 삭제한 건이 없어요</div>';
     else body = n ? GROUPS.map(function (g) {
