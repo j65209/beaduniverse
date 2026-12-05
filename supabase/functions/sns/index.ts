@@ -174,7 +174,10 @@ function reply(req: Request, status: number, body: unknown): Response {
 }
 
 // Graph API 호출 — 토큰은 GET 은 쿼리, POST 는 본문으로만 보낸다 (로그에 남기지 않는다)
+// 페이지 토큰(EAA…)이면 인스타 로그인 주소 대신 페이스북 그래프 주소로 (12-05 꿀꿀집 — 인스타 로그인이 막혀 페이지 연결로)
+const isPageToken = (t: string) => /^EAA/.test(t || '');
 async function graph(method: 'GET' | 'POST', url: string, token: string, params: Record<string, string> = {}) {
+  if (isPageToken(token) && url.startsWith(IG + '/')) url = 'https://graph.facebook.com/' + url.slice(IG.length + 1);
   let res: Response;
   if (method === 'GET') {
     const u = new URL(url);
@@ -196,6 +199,12 @@ async function whoAmI(platform: Platform, token: string) {
   if (platform === 'threads') {
     const j = await graph('GET', `${TH}/${TH_VER}/me`, token, { fields: 'id,username' });
     return { id: String(j.id ?? ''), username: String(j.username ?? ''), type: null as string | null };
+  }
+  if (isPageToken(token)) { // 페이지 토큰: 페이지에 이어진 인스타 계정
+    const p = await graph('GET', `${IG}/${IG_VER}/me`, token, { fields: 'instagram_business_account{id,username}' });
+    const ig = p.instagram_business_account ?? {};
+    if (!ig.id) throw new ApiError('이 페이지에 이어진 인스타 계정이 없어요');
+    return { id: String(ig.id), username: String(ig.username ?? ''), type: 'BUSINESS' as string | null };
   }
   const j = await graph('GET', `${IG}/${IG_VER}/me`, token, { fields: 'user_id,username,account_type' });
   return { id: String(j.user_id ?? j.id ?? ''), username: String(j.username ?? ''), type: (j.account_type ?? null) as string | null };
@@ -268,7 +277,7 @@ async function saveToken(req: Request) {
   }
 
   const now = new Date();
-  const expires = new Date(now.getTime() + 60 * DAY_MS); // 대시보드에서 받은 장기 토큰 = 60일 (연장할 때 정확한 값으로 바뀜)
+  const expires = new Date(now.getTime() + (isPageToken(token) ? 3650 : 60) * DAY_MS); // 페이지 토큰은 만료 없음 · 대시보드에서 받은 장기 토큰 = 60일 (연장할 때 정확한 값으로 바뀜)
   const { error } = await sb
     .from('sns_accounts')
     .update({
@@ -628,6 +637,7 @@ async function refreshDue(req: Request) {
       catch { results.push({ username: acc.username, ok: false }); }
       continue;
     }
+    if (isPageToken(acc.access_token!)) continue; // 페이지 토큰은 만료 없음
     const url = acc.platform === 'threads' ? `${TH}/refresh_access_token` : `${IG}/refresh_access_token`;
     const grant = acc.platform === 'threads' ? 'th_refresh_token' : 'ig_refresh_token';
     try {
