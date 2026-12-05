@@ -1592,7 +1592,8 @@ async function llmAgent(c, userText){
        Flash 는 빠르지만 판단력 낮음, Pro 는 판단력 좋으나 무료 티어 부하 커서 자주 fallback. */
     const model = res && res.model || '';
     const isPro = /pro/i.test(model);
-    const tag = isPro ? '🧠 Pro' : '⚡ Flash' + (res.fallbackReason ? ` (${res.fallbackReason})` : '');
+    // 2026-12-05 사장님 "다 오푸스로" — 클로드(Opus)가 답하면 Opus, 클로드가 안 돼 Gemini 로 넘어가면 예전처럼
+    const tag = /claude|opus/i.test(model) ? '🧠 Opus' : isPro ? '🧠 Pro' : '⚡ Flash' + (res.fallbackReason ? ` (${res.fallbackReason})` : '');
     say('agent', `${reply}\n— ${tag}`);
   }catch(e){
     say('agent', `죄송합니다, 지금 답을 못 내겠어요. 잠시 뒤 다시 말씀해 주시겠어요? (${e.message||e})`);
@@ -3073,6 +3074,8 @@ async function receiveAgent(c, raw, t){
     await rcvToday(c, has(t, ['이번달','이번 달']) ? 'month' : has(t, ['이번주','이번 주']) ? 'week' : 'today');
     return;
   }
+  /* --- 새 지시: Opus 가 먼저 읽는다 (2026-12-05 사장님 "다 오푸스로"). 못 읽으면 아래 원래 규칙 그대로 --- */
+  if(!raw.startsWith('#') && await rcvAi(c, raw)) return;
   const wantsCheck = has(t, ['재고','몇 개','몇개','얼마','남았','조회','체크','확인']) && !RCV_IN.test(t) && !RCV_OUT.test(t);
 
   /* --- 새 지시 --- */
@@ -3106,6 +3109,66 @@ async function receiveAgent(c, raw, t){
   await rcvNext(c, R);
 }
 
+/* Opus 에 넘길 후보 상품 — 원래 규칙 찾기 · 비슷한 이름 · 영문 낱말 조각을 넉넉히 모은다 (최대 70개, ERP 전체를 보내지 않음) */
+function rcvAiCands(products, raw){
+  const out = new Map();
+  const add = arr => (arr || []).forEach(p => { if(out.size < 70 && !out.has(p.key)) out.set(p.key, p); });
+  const qs = rcvSegments(raw).map(rcvParse).filter(x => x.q).map(x => [x.q, x.brand]);
+  if(!qs.length) qs.push([raw, rcvBrandOf(raw)]);
+  for(const [q, b] of qs){
+    const pool = b ? products.filter(p => p.b === b) : products;
+    for(const v of [q, rcvTranslit(q)].filter((x, i, a) => x && a.indexOf(x) === i)){
+      add(rcvFind1(pool, v).hits.slice(0, 15));
+      add(nearestProducts(pool, v, 8));
+      v.split(/\s+/).forEach(w => { const wt = tight(w); if(wt.length >= 3 && /[a-z]/.test(wt)) add(pool.filter(p => tight(p.name).includes(wt)).slice(0, 10)); });
+    }
+  }
+  return [...out.values()];
+}
+/* Opus 로 읽기 — 고른 상품 · 옵션 · 수량을 원래 흐름(R.items)에 그대로 넣는다. 애매한 것은 원래 흐름이 되묻고, 수락 전엔 아무것도 안 바꾼다.
+   true = 처리함, false = 못 읽음(원래 규칙으로) */
+async function rcvAi(c, raw){
+  let products;
+  try{ ({products} = await getErp()); }catch(e){ return false; }
+  const cands = rcvAiCands(products, raw);
+  let res = null;
+  try{
+    res = await Promise.race([
+      api('/agent/receive-parse', {method:'POST', body:{
+        text: raw, history: (llmHist[c.id] || []).slice(-4),
+        cands: cands.map((p, i) => ({i, b: p.b, n: p.name, o: p.options.map(o => o.o || '')})),
+      }}),
+      new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 45000)),
+    ]);
+  }catch(e){ return false; }
+  if(!res || !res.ok || !Array.isArray(res.items)) return false;
+  if(res.check && !res.items.some(x => x.qty)){
+    await rcvCheck(c, res.q || (res.items[0] && res.items[0].q) || '', rcvBrandOf(raw));
+    return true;
+  }
+  if(!res.items.length) return false;
+  const items = res.items.map(x => {
+    const p = x.cand != null ? cands[x.cand] : null;
+    const picks = (x.picks || []).map(i => cands[i]).filter(Boolean);
+    const it = {
+      seg: x.seg || raw, q: p ? p.name : (x.q || (picks[0] && picks[0].name) || ''), qty: x.qty || null,
+      brand: x.brand || (p && p.b) || rcvBrandOf(raw),
+      kind: x.dest ? 'out' : (x.kind || 'in'), kindAuto: !x.kind && !x.dest, dest: x.dest || null, ai: true,
+    };
+    if(p){
+      it.prod = p;
+      const o = x.opt ? p.options.find(o2 => (o2.o || '') === x.opt) : null;
+      if(o) it.opt = o;
+    } else if(picks.length > 1) it.preCands = picks;
+    else if(picks.length === 1) it.prod = picks[0];
+    return it;
+  });
+  sess[c.id] = {raw: raw.trim().slice(0, 300), items, cur: 0, stage: null, ai: true};
+  if(items.length > 1) say('agent', `${items.length}건으로 나눠서 볼게요.`);
+  await rcvNext(c, sess[c.id]);
+  return true;
+}
+
 /* 아직 덜 정해진 첫 건부터: 상품 → 옵션 → 수량. 다 정해지면 이름 → 수락 받기 */
 async function rcvNext(c, R){
   const act = R.items.filter(it => !it.skip);
@@ -3114,6 +3177,12 @@ async function rcvNext(c, R){
     const it = R.items[i];
     if(it.skip) continue;
     R.cur = i;
+    if(!it.prod && it.preCands && it.preCands.length){
+      // Opus 가 둘 이상으로 좁힌 것 (브랜드만 다른 같은 이름 등) — 그 안에서 되묻는다
+      const pc = it.preCands; it.preCands = null; it.pool = pc;
+      await rcvAskProduct(c, R, it, pc, false);
+      return;
+    }
     if(!it.prod){
       if(!it.q){ R.stage = 'pick'; it.cands = []; it.pool = [];
         say('agent', `${num(it.qty)}개 ${it.kind === 'out' ? '차감' : '입고'}이군요. 어떤 상품인가요? 상품명 일부만 말씀하셔도 찾아볼게요.`);
