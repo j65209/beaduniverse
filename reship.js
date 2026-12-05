@@ -159,7 +159,7 @@
         return;
       }
       // 고객이 채팅으로 '수거했어요 · 보냈어요' = 수거 완료 → 환불 · 교환 요청 (11-27 사장님), [처리 끝] 전까지 날짜와 상관없이 남김
-      var said = p.state === 'picked' && p.custSaid;
+      var said = p.state === 'picked' && p.custSaid && !(p.bookingId || p.invc);   // 12-05 접수된 회수는 아래 '회수 따라가기'로 (도착까지)
       // 12-03 — 자동 수거가 접수 · 진행 중인 주문은 반품 현황 '수거 접수 필요' 줄을 띄우지 않음 (반품 현황 줄도 자동 접수)
       if (p.orderId && ['asking', 'asked', 'picked', 'arrived', 'checked'].indexOf(p.state) >= 0) seen[p.orderId] = 1;
       if (p.state !== 'wait' && p.state !== 'stop' && !said) return;
@@ -378,9 +378,34 @@
     return {html: top + body, rows: all.map(function (y) { return y.led ? {r: y.led} : y.pk; })};
   }
   /* 자동수거 필요 — 따로 카드 (11-27 사장님 "자동수거는 따로 빼줘. 사고접수하는것밑에"). 줄 모양 · 버튼은 재배송 표의 수거 줄(pkRow) 그대로, 건이 없으면 카드를 숨김 */
+  /* 회수 따라가기 (12-05 사장님 "수거요청된 모든건은 수거완료되어 상암까지 도착을 잘 했는지 확인해야해. 중간에 끊기면안돼" · "상암도착해서 회수완료되면 그때 숨겨도돼")
+     접수된 뒤(기사님 대기 · 이동 중 · 도착)도 계속 띄움. 숨김 = 도착 뒤 [처리 끝]만. 접수 다음 영업일까지 대한통운 집화 기록이 없으면 빨강 */
+  function bdaysSince(ms) { var n = 0, t = Number(ms) || Date.now(); while (t + 86400000 <= Date.now()) { t += 86400000; var w = new Date(t + 9 * 3600000).getUTCDay(); if (w !== 0 && w !== 6) n++; } return n; }
+  function trackRows() {
+    return ((S.pick || {}).items || []).filter(function (p) { return (p.state === 'asked' || p.state === 'asking' || p.state === 'arrived' || p.state === 'picked') && (p.bookingId || p.invc); })
+      .map(function (p) {
+        var t = p.trk || {}, bd = bdaysSince(p.askedAt || p.at), noScan = !t.code && (p.state === 'asked' || p.state === 'asking' || p.state === 'picked');
+        var st = p.state === 'arrived' ? '물류 도착 — 물건 확인 뒤 [처리 끝]' : p.state === 'picked' && noScan ? '고객은 보냈다고 함 · 대한통운 기록 없음 ' + bd + '영업일' : p.state === 'picked' ? '이동 중 · ' + (t.name || '집화') : noScan ? (bd >= 1 ? '집화 기록 없음 ' + bd + '영업일 — 대한통운 지점 확인' : '기사님 대기') : (t.name || '접수됨');
+        return {p: p, st: st, bad: noScan && bd >= 1, bd: bd};
+      }).sort(function (a, b) { return (b.bad ? 1 : 0) - (a.bad ? 1 : 0) || (a.p.askedAt || a.p.at) - (b.p.askedAt || b.p.at); });
+  }
+  function trackView() {
+    var T = trackRows(); if (!T.length) return '';
+    var bad = T.filter(function (x) { return x.bad; }).length, arr = T.filter(function (x) { return x.p.state === 'arrived'; }).length;
+    return '<div class="rs-sub" style="margin:18px 0 6px;font-weight:800">회수 따라가기 ' + T.length + '<small style="font-weight:500;color:#6b7580;margin-left:8px">접수 → 기사님 집화 → 이동 → 물류 도착 · 도착해서 [처리 끝]을 눌러야 빠져요</small>'
+      + (bad ? ' <span style="color:#c62828">· 집화 기록 없음 ' + bad + '</span>' : '') + (arr ? ' <span>· 도착 ' + arr + '</span>' : '') + '</div>'
+      + '<div class="rs-tblw"><table class="rs-tbl"><thead><tr><th>브랜드</th><th>건</th><th>주문</th><th>접수</th><th>회수 송장</th><th>지금 단계</th><th></th></tr></thead><tbody>'
+      + T.map(function (x) {
+        var p = x.p, t = p.trk || {};
+        return '<tr' + (x.bad ? ' style="background:#fdecea"' : '') + '><td>' + esc(p.label || ({kop: '코페리', apt: '아페티', koz: '코즈미', '6a': '식스에이', yar: '야르', akoi: '아코이하우스', pp: '프로덕트피알'})[p.brand] || p.brand || '') + '</td><td>' + esc(p.title || '회수') + '</td><td>' + esc(p.orderId || '') + (p.plat ? ' <small>' + esc(p.plat.mall) + '</small>' : '') + '</td>'
+          + '<td>' + esc(p.askedAt ? kst(p.askedAt).slice(5) : '') + '</td><td>' + esc(p.invc || '아직 없음') + '</td>'
+          + '<td' + (x.bad ? ' style="color:#c62828;font-weight:700"' : '') + '>' + esc(x.st) + (t.at ? ' <small>' + esc(String(t.at).slice(5, 16)) + (t.place ? ' · ' + esc(t.place) : '') + '</small>' : '') + '</td>'
+          + '<td>' + (p.state === 'arrived' ? '<button type="button" class="rs-go rs-pkdone" data-id="' + esc(p.id) + '">처리 끝</button>' : '') + '</td></tr>';
+      }).join('') + '</tbody></table></div>';
+  }
   function pickView() {
-    var pk = pickRows();
-    if (!pk.rows.length && !pk.older) return {html: '', rows: []};
+    var pk = pickRows(), tv = trackView();
+    if (!pk.rows.length && !pk.older && !tv) return {html: '', rows: []};
     var wdN = pk.rows.filter(function (x) { return x.r.wd === 'now'; }).length, reN = pk.rows.filter(function (x) { return x.r.wd === 're'; }).length;
     var stop = pk.rows.filter(function (x) { return !x.r.said && !x.r.wd; }).length, said = pk.rows.length - stop - wdN - reN;
     var top = '<div class="rs-head"><span class="rs-title">자동수거 필요<small>회수 운송장이 잡히면 저절로 빠져요 · 고객이 채팅으로 보냈다고 하면 수거 완료 · 줄에 마우스를 올리면 대화 · 사진</small></span>'
@@ -393,7 +418,7 @@
     var grp = function (x) { var b = x.r.label || '-'; if (b === lastBr) return ''; lastBr = b; return '<tr class="rs-grp"><td colspan="' + (VIEW.length + 1) + '">' + esc(b) + '<small>' + nBr[b] + '건</small></td></tr>'; };
     var body = all.length ? '<div class="rs-tblw"><table class="rs-tbl"><thead><tr>' + VIEW.map(function (h) { return '<th>' + h[1] + '</th>'; }).join('') + '<th></th></tr></thead><tbody>'
       + all.map(function (x, i) { return grp(x) + pkRow(x, i); }).join('') + '</tbody></table></div>' : '';
-    return {html: top + body, rows: all};
+    return {html: top + body + tv, rows: all};
   }
   function ledRow(r, i) {
         var c = cols(r), m = r.mark || {};
